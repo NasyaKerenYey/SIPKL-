@@ -10,6 +10,8 @@ use App\Http\Controllers\Api\Admin\SekolahController;
 use App\Http\Controllers\Api\Admin\SiswaController;
 use App\Http\Controllers\Api\Admin\UserController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\Student\AttendanceController as StudentAttendanceController;
+use App\Http\Controllers\Api\Mentor\AttendanceController as MentorAttendanceController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -38,4 +40,16 @@ Route::middleware(['auth:sanctum', 'active', 'role:admin'])->prefix('admin')->gr
     Route::post('placements/{placement}/transfer', [PlacementController::class, 'transfer']);
     Route::post('placements/{placement}/terminate', [PlacementController::class, 'terminate']);
     Route::apiResource('placements', PlacementController::class);
+});
+
+Route::middleware(['auth:sanctum', 'active', 'role:siswa'])->prefix('student')->group(function () {
+    Route::get('attendance', [StudentAttendanceController::class, 'index']);
+    Route::post('attendance/check-in', [StudentAttendanceController::class, 'checkIn']);
+    Route::post('attendance/{attendanceDay}/check-out', [StudentAttendanceController::class, 'checkOut']);
+});
+
+Route::middleware(['auth:sanctum', 'active', 'role:mentor'])->prefix('mentor')->group(function () {
+    Route::get('attendance', [MentorAttendanceController::class, 'index']);
+    Route::patch('attendance/{attendanceDay}/validate', [MentorAttendanceController::class, 'validate']);
+    Route::patch('attendance/{attendanceDay}/correct', [MentorAttendanceController::class, 'correct']);
 });

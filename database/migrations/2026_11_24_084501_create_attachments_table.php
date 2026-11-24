@@ -16,7 +16,7 @@ return new class extends Migration
             $table->unsignedBigInteger('size');
             $table->string('hash');
             $table->foreignId('uploader_id')->constrained('users')->restrictOnDelete();
-            $table->morphs('ownable');
+            $table->nullableMorphs('ownable');
             $table->timestamps();
         });
     }

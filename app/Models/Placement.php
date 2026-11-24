@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable(['siswa_id', 'pkl_period_id', 'perusahaan_id', 'teacher_id', 'mentor_id', 'start_date', 'end_date', 'status', 'reason'])]
 class Placement extends Model
