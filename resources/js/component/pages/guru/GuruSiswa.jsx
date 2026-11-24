@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link } from '../../../utils/router';
 import { getGuruSession } from "../../../utils/guruAuth";
 import {
   fmtTanggal,

@@ -3,17 +3,54 @@ import { createRoot } from "react-dom/client";
 import { OutletContext } from "./utils/router";
 import ProtectedRoute from "./component/ProtectedRoute";
 import MentorRoute from "./component/MentorRoute";
+import GuruGuard from "./component/GuruGuard";
+import GuruLayout from "./component/layout/GuruLayout";
 import Footer from "./component/layout/Footer";
 
-// Penjaga halaman (dulu dipasang di App.jsx lama)
-const penjaga = (name) => {
-    if (name.startsWith("mentor/")) return MentorRoute;
-    if (
-        ["Dashboard", "ProfileSiswa", "Absensi", "Journal", "Info"].includes(
-            name,
-        )
-    )
-        return ProtectedRoute;
+const HALAMAN_SISWA = [
+    "Dashboard",
+    "ProfileSiswa",
+    "Absensi",
+    "Journal",
+    "Info",
+];
+
+// Penjaga + layout tiap halaman (dulu dipasang di App.jsx lama)
+const layoutUntuk = (name) => {
+    if (name === "LandingPage") {
+        return (page) => (
+            <>
+                {page}
+                <Footer />
+            </>
+        );
+    }
+    if (name === "guru/GuruGantiPassword") {
+        return (page) => <GuruGuard allowTemp>{page}</GuruGuard>;
+    }
+    if (name.startsWith("guru/")) {
+        return (page) => (
+            <GuruGuard>
+                <OutletContext.Provider value={page}>
+                    <GuruLayout />
+                </OutletContext.Provider>
+            </GuruGuard>
+        );
+    }
+    if (name.startsWith("mentor/")) {
+        return (page) => (
+            <OutletContext.Provider value={page}>
+                <MentorRoute />
+            </OutletContext.Provider>
+        );
+    }
+    if (HALAMAN_SISWA.includes(name)) {
+        return (page) => (
+            <OutletContext.Provider value={page}>
+                <ProtectedRoute />
+            </OutletContext.Provider>
+        );
+    }
     return null;
 };
 
@@ -28,22 +65,8 @@ createInertiaApp({
             pages[`./Pages/${name}.jsx`];
         const module = await loader();
 
-        const Guard = penjaga(name);
-        if (Guard) {
-            module.default.layout = (page) => (
-                <OutletContext.Provider value={page}>
-                    <Guard />
-                </OutletContext.Provider>
-            );
-        }
-        if (name === "LandingPage") {
-            module.default.layout = (page) => (
-                <>
-                    {page}
-                    <Footer />
-                </>
-            );
-        }
+        const layout = layoutUntuk(name);
+        if (layout) module.default.layout = layout;
         return module;
     },
     setup({ el, App, props }) {
