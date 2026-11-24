@@ -10,7 +10,7 @@ return new class extends Migration
     {
         Schema::create('journal_reviews', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('journal_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('journal_id')->constrained('daily_journals')->cascadeOnDelete();
             $table->foreignId('reviewer_id')->constrained('users')->restrictOnDelete();
             $table->enum('decision', ['approved', 'revision_required']);
             $table->text('comment')->nullable();

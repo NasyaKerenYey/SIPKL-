@@ -16,7 +16,7 @@ class JournalReview extends Model
 
     public function journal(): BelongsTo
     {
-        return $this->belongsTo(DailyJournal::class);
+        return $this->belongsTo(DailyJournal::class, 'journal_id');
     }
 
     public function reviewer(): BelongsTo
