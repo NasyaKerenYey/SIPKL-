@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable('user_id', 'perusahaan_id', 'jabatan', 'no_telp')]
+#[Fillable(['user_id', 'perusahaan_id', 'jabatan', 'no_telp'])]
 class Mentor extends Model
 {
     public function user(): BelongsTo

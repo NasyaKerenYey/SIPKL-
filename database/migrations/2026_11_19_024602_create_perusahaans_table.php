@@ -13,15 +13,15 @@ return new class extends Migration
     {
         Schema::create('perusahaans', function (Blueprint $table) {
             $table->id();
-            $table->string('nama')->required();
+            $table->string('nama');
             $table->string('bidang_usaha')->nullable();
-            $table->text('alamat')->required();
+            $table->text('alamat');
             $table->string('no_telp', 20)->nullable();
             $table->string('email')->nullable();
             $table->string('website')->nullable();
             $table->decimal('latitude', 10, 7)->nullable();
             $table->decimal('longitude', 10, 7)->nullable();
-            $table->unsignedInteger('radius_absensei')->nullable();
+            $table->unsignedInteger('radius_absensi')->nullable();
             $table->boolean('is_active')->default(true);
             $table->timestamps();
         });

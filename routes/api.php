@@ -9,6 +9,9 @@ Route::get('/user', function (Request $request) {
 })->middleware('auth:sanctum');
 
 # Auth
-Route::post('/api/v1/login', [AuthController::class, 'login']);   // Login umum
-Route::post('/api/v1/logout');  // Logout dan menghapus token aktif
-Route::get('/api/v1/me');       // Mengambil profil pengguna login
+Route::post('/v1/login', [AuthController::class, 'login']);   // Login umum
+
+Route::middleware('auth:sanctum')->group(function () {
+    Route::post('/v1/logout', [AuthController::class, 'logout']);  // Logout dan menghapus token aktif
+    Route::get('/v1/me', [AuthController::class, 'me']);       // Mengambil profil pengguna login
+});
