@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Resources\UserResource;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -29,7 +30,7 @@ class AuthController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'User berhasil dibuat',
-            'data' => $user->load('siswa', 'guru', 'mentor', 'admin')
+            'data' => new UserResource($user->load('siswa', 'guru', 'mentor', 'admin'))
         ], 201);
     }
 
@@ -65,7 +66,7 @@ class AuthController extends Controller
             'success' => true,
             'message' => 'Login berhasil',
             'data' => [
-                'user' => $user->load('siswa', 'guru', 'mentor', 'admin'),
+                'user' => new UserResource($user->load('siswa', 'guru', 'mentor', 'admin')),
                 'token' => $token
             ]
         ], 200);
@@ -85,7 +86,7 @@ class AuthController extends Controller
     {
         return response()->json([
             'success' => true,
-            'data' => $request->user()->load('siswa', 'guru', 'mentor', 'admin')
+            'data' => new UserResource($request->user()->load('siswa', 'guru', 'mentor', 'admin'))
         ], 200);
     }
     
