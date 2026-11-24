@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::create('sekolahs', function (Blueprint $table) {
             $table->id();
             $table->string('npsn', 8)->unique();
-            $table->string('nama')->required();
+            $table->string('nama');
             $table->enum('jenjang', ['SMK', 'MAK']);
             $table->text('alamat');
             $table->boolean('is_active')->default(true);

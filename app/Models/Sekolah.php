@@ -18,4 +18,9 @@ class Sekolah extends Model
     {
         return $this->hasMany(Guru::class);
     }
+
+    public function admin(): HasMany
+    {
+        return $this->hasMany(Admin::class);
+    }
 }

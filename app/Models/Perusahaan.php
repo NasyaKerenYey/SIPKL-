@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable('nama', 'bidang_usaha', 'alamat', 'no_telp', 'email', 'website', 'latitude', 'longitude', 'radiu_absensi', 'is_active')]
+#[Fillable(['nama', 'bidang_usaha', 'alamat', 'no_telp', 'email', 'website', 'latitude', 'longitude', 'radius_absensi', 'is_active'])]
 class Perusahaan extends Model
 {
     public function mentors(): HasMany

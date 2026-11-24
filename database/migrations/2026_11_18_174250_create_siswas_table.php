@@ -16,7 +16,7 @@ return new class extends Migration
             $table->foreignId('user_id')->unique()->constrained()->cascadeOnDelete();
             $table->string('nis', 20)->unique();
             $table->foreignId('sekolah_id')->constrained()->restrictOnDelete();
-            $table->string('jurusan')->required();
+            $table->string('jurusan');
             $table->string('no_telp', 20)->nullable();
             $table->text('alamat')->nullable(); 
             $table->timestamps();
