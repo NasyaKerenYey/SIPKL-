@@ -27,4 +27,4 @@ export const mockLogin = async (email, password) => {
 
   const token = makeDevToken({ email: account.email, nama: account.nama });
   return { ok: true, status: 200, json: async () => ({ token }) };
-};
+}; 
