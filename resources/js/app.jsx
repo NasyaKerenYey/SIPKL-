@@ -1,4 +1,4 @@
-import { createInertiaApp } from "@inertiajs/react";
+import { createInertiaApp, Head } from "@inertiajs/react";
 import { createRoot } from "react-dom/client";
 import { OutletContext } from "./utils/router";
 import ProtectedRoute from "./component/ProtectedRoute";
@@ -6,6 +6,8 @@ import MentorRoute from "./component/MentorRoute";
 import GuruGuard from "./component/GuruGuard";
 import GuruLayout from "./component/layout/GuruLayout";
 import Footer from "./component/layout/Footer";
+
+const NAMA_APP = "SIPKL SMKN 2 Pekanbaru";
 
 const HALAMAN_SISWA = [
     "Dashboard",
@@ -77,30 +79,7 @@ const layoutUntuk = (name) => {
 };
 
 createInertiaApp({
-    title: (title) => {
-        if (title) return `${title} — SIPKL SMKN 2 Pekanbaru`;
-        const path = window.location.pathname;
-        const petaPath = {
-            "/": "Beranda",
-            "/login": "Masuk Akun",
-            "/dashboard": "Dashboard Siswa",
-            "/profile": "Profil Siswa",
-            "/absensi": "Presensi Harian",
-            "/jurnal": "Jurnal Kegiatan",
-            "/nilai": "Penilaian & Sertifikat",
-            "/info": "Informasi & Pedoman PKL",
-            "/mentor": "Dashboard Mentor",
-            "/mentor/jurnal": "Validasi Jurnal",
-            "/mentor/nilai": "Penilaian Industri",
-            "/mentor/lapor": "Laporan Kendala",
-            "/guru/dashboard": "Dashboard Guru",
-            "/guru/siswa": "Siswa Bimbingan",
-            "/guru/laporan": "Laporan Monitoring",
-            "/guru/profil": "Profil Guru",
-        };
-        const label = petaPath[path] || (path.startsWith("/guru/siswa/") ? "Detail Siswa" : "Sistem Informasi PKL");
-        return `${label} — SIPKL SMKN 2 Pekanbaru`;
-    },
+    title: (title) => (title ? `${title} — ${NAMA_APP}` : NAMA_APP),
     resolve: async (name) => {
         const pages = import.meta.glob([
             "./Pages/**/*.jsx",
@@ -109,10 +88,25 @@ createInertiaApp({
         const loader =
             pages[`./Pages/${name}.jsx`] ??
             pages[`./component/pages/${name}.jsx`];
+        if (!loader) {
+            throw new Error(`Halaman Inertia tidak ditemukan: ${name}`);
+        }
         const module = await loader();
 
-        const layout = layoutUntuk(name);
-        if (layout) module.default.layout = layout;
+        // Judul tab dipasang di sini supaya selalu cocok dengan halaman yang tampil
+        const judul = JUDUL_HALAMAN[name];
+        const penjaga = layoutUntuk(name);
+        const bawaan = module.default.layout;
+        module.default.layout = (page) => (
+            <>
+                {judul && <Head title={judul} />}
+                {penjaga
+                    ? penjaga(page)
+                    : typeof bawaan === "function"
+                      ? bawaan(page)
+                      : page}
+            </>
+        );
         return module;
     },
     setup({ el, App, props }) {
