@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Outlet, useNavigate } from "react-router-dom";
+import { Outlet, useNavigate } from '../../utils/router';
 import { Flag, House, LogOut, Menu, User, Users } from "lucide-react";
 import { getGuruSession, logoutGuru } from "../../utils/guruAuth";
 import { ringkasanGuru } from "../../utils/guruData";
