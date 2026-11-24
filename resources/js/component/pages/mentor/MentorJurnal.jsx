@@ -1,0 +1,358 @@
+import { useReducer, useState } from "react";
+import { useSearchParams } from '../../../utils/router';
+import { Calendar, CheckCircle2, FileText, Info, Lock } from "lucide-react";
+import MentorLayout from "../../layout/MentorLayout";
+import {
+  Badge,
+  EmptyState,
+  Modal,
+  formatTanggal,
+  formatWaktu,
+  inputClass,
+} from "../../mentor/ui";
+import useToast from "../../../hooks/useToast";
+import { getCurrentMentor } from "../../../utils/mentorAuth";
+import {
+  JURNAL_ERRORS,
+  approveJurnal,
+  listJurnal,
+  listPenempatan,
+} from "../../../utils/mentorData";
+
+function Row({ label, bold = false, children }) {
+  return (
+    <div>
+      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+        {label}
+      </span>
+      <p
+        className={`mt-0.5 break-words ${bold ? "font-bold text-slate-800" : "text-slate-600"}`}
+      >
+        {children}
+      </p>
+    </div>
+  );
+}
+
+const SEGMENT = (active) =>
+  `px-3.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition-colors ${
+    active
+      ? "bg-emerald-800 text-white"
+      : "bg-white border border-slate-300 text-slate-600 hover:bg-slate-50"
+  }`;
+
+export default function MentorJurnal() {
+  const mentor = getCurrentMentor();
+  const [, refresh] = useReducer((x) => x + 1, 0);
+  const [params, setParams] = useSearchParams();
+  const { toastEl, showToast } = useToast();
+
+  const [tipe, setTipe] = useState("semua"); // semua | harian | project
+  const [status, setStatus] = useState("Menunggu"); // Menunggu | Disetujui | semua
+  const [target, setTarget] = useState(null);
+  const [catatan, setCatatan] = useState("");
+  const [galeri, setGaleri] = useState(null);
+
+  const siswaFilter = params.get("siswa") ?? "";
+  const penempatan = listPenempatan(mentor.id);
+  const semua = listJurnal(mentor.id);
+
+  const diSiswa = semua.filter(
+    (j) => !siswaFilter || j.penempatanId === siswaFilter,
+  );
+  const filtered = diSiswa.filter(
+    (j) =>
+      (tipe === "semua" || j.tipe === tipe) &&
+      (status === "semua" || j.status === status),
+  );
+  const jumlahMenunggu = diSiswa.filter((j) => j.status === "Menunggu").length;
+
+  const closeApprove = () => {
+    setTarget(null);
+    setCatatan("");
+  };
+
+  const confirmApprove = () => {
+    const res = approveJurnal(mentor.id, {
+      tipe: target.tipe,
+      id: target.id,
+      catatan,
+      versi: target.updatedAt,
+    });
+    if (res.ok) showToast("Jurnal disetujui dan sekarang terkunci.");
+    else
+      showToast(
+        JURNAL_ERRORS[res.reason] ?? "Gagal menyetujui jurnal.",
+        "error",
+      );
+    closeApprove();
+    refresh();
+  };
+
+  return (
+    <MentorLayout
+      title="Jurnal Siswa"
+      subtitle="Baca jurnal siswa lalu setujui. Jurnal tidak bisa ditolak, dan setelah disetujui langsung terkunci."
+      toastEl={toastEl}
+    >
+      {/* FILTER */}
+      <section className="space-y-3">
+        <div className="flex flex-col sm:flex-row gap-3 sm:items-center justify-between">
+          <select
+            value={siswaFilter}
+            onChange={(e) =>
+              setParams(e.target.value ? { siswa: e.target.value } : {})
+            }
+            aria-label="Filter siswa"
+            className="w-full sm:w-auto px-4 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-700 shadow-xs focus:outline-emerald-500 cursor-pointer"
+          >
+            <option value="">Semua siswa</option>
+            {penempatan.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.siswa.nama}
+                {p.terkunci ? " (riwayat)" : ""}
+              </option>
+            ))}
+          </select>
+
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className={SEGMENT(tipe === "semua")}
+              onClick={() => setTipe("semua")}
+            >
+              Semua jenis
+            </button>
+            <button
+              type="button"
+              className={SEGMENT(tipe === "harian")}
+              onClick={() => setTipe("harian")}
+            >
+              Harian
+            </button>
+            <button
+              type="button"
+              className={SEGMENT(tipe === "project")}
+              onClick={() => setTipe("project")}
+            >
+              Project
+            </button>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className={SEGMENT(status === "Menunggu")}
+            onClick={() => setStatus("Menunggu")}
+          >
+            Menunggu ({jumlahMenunggu})
+          </button>
+          <button
+            type="button"
+            className={SEGMENT(status === "Disetujui")}
+            onClick={() => setStatus("Disetujui")}
+          >
+            Disetujui
+          </button>
+          <button
+            type="button"
+            className={SEGMENT(status === "semua")}
+            onClick={() => setStatus("semua")}
+          >
+            Semua status
+          </button>
+        </div>
+      </section>
+
+      {/* DAFTAR JURNAL */}
+      <section className="space-y-4">
+        {filtered.length === 0 && (
+          <EmptyState
+            icon={FileText}
+            title={
+              status === "Menunggu"
+                ? "Tidak ada jurnal yang menunggu"
+                : "Belum ada jurnal"
+            }
+            text="Jurnal baru dari siswa akan muncul di sini."
+          />
+        )}
+
+        {filtered.map((j) => {
+          const disetujui = j.status === "Disetujui";
+          const bisaDisetujui = !disetujui && !j.penempatan.terkunci;
+          return (
+            <article
+              key={`${j.tipe}-${j.id}`}
+              className="bg-white p-5 sm:p-6 rounded-3xl shadow-xs border border-slate-100 space-y-4"
+            >
+              <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 pb-3">
+                <Calendar className="w-4 h-4 text-emerald-600" />
+                <span className="text-xs font-bold text-slate-800">
+                  {formatTanggal(j.tanggal)}
+                </span>
+                <div className="ml-auto flex items-center gap-1.5">
+                  <Badge tone="slate">
+                    {j.tipe === "project" ? "Project" : "Harian"}
+                  </Badge>
+                  <Badge tone={disetujui ? "emerald" : "amber"}>
+                    {j.status}
+                  </Badge>
+                </div>
+              </div>
+
+              <p className="text-xs font-bold text-emerald-800">
+                {j.penempatan.siswa.nama}{" "}
+                <span className="font-medium text-slate-400">
+                  &bull; {j.penempatan.siswa.kelas}
+                </span>
+              </p>
+
+              {j.tipe === "harian" ? (
+                <Row label="Uraian Pekerjaan / Rutinitas :">{j.uraian}</Row>
+              ) : (
+                <div className="space-y-3 text-xs">
+                  <Row label="Nama Pekerjaan / Project :" bold>
+                    {j.namaProject}
+                  </Row>
+                  <Row label="Perencanaan Kegiatan :">{j.perencanaan}</Row>
+                  <Row label="Catatan Instruktur :">{j.catatanInstruktur}</Row>
+                  <Row label="Pelaksanaan Kegiatan / Hasil :">
+                    {j.pelaksanaan}
+                  </Row>
+                  {j.fotos.length > 0 ? (
+                    <div className="space-y-2">
+                      <div className="flex gap-2">
+                        {j.fotos.slice(0, 4).map((f, i) => (
+                          <img
+                            key={f.id}
+                            src={f.url}
+                            alt={`Foto ${i + 1}`}
+                            className="w-14 h-14 rounded-xl object-cover border border-slate-200"
+                          />
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setGaleri(j)}
+                        className="text-[11px] font-bold text-emerald-600 hover:text-emerald-700 cursor-pointer"
+                      >
+                        See All ({j.fotos.length}) &gt;
+                      </button>
+                    </div>
+                  ) : (
+                    <span className="text-[11px] text-slate-400">
+                      Tidak ada foto
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {/* STATUS & AKSI */}
+              {disetujui ? (
+                <div className="bg-emerald-50 border border-emerald-100 rounded-2xl p-3 text-[11px] text-emerald-900 space-y-1">
+                  <p className="font-bold flex items-center gap-1.5">
+                    <CheckCircle2 className="w-4 h-4" /> Disetujui{" "}
+                    {formatWaktu(j.disetujuiPada)}
+                    <Lock className="w-3 h-3 ml-1 text-emerald-700" />
+                  </p>
+                  {j.catatanMentor && <p>Catatan kamu: {j.catatanMentor}</p>}
+                </div>
+              ) : bisaDisetujui ? (
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setTarget(j)}
+                    className="px-4 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold active:scale-95 transition-transform cursor-pointer"
+                  >
+                    Setujui
+                  </button>
+                </div>
+              ) : (
+                <p className="text-[11px] text-slate-400 flex items-center gap-1">
+                  <Lock className="w-3 h-3" /> Periode PKL siswa ini sudah
+                  berakhir, jurnal tidak bisa disetujui lagi.
+                </p>
+              )}
+            </article>
+          );
+        })}
+      </section>
+
+      {/* MODAL SETUJUI */}
+      {target && (
+        <Modal title="Setujui jurnal" onClose={closeApprove}>
+          <div className="space-y-4">
+            <div className="bg-slate-50 rounded-2xl p-3 text-xs text-slate-700 space-y-1">
+              <p className="font-bold">
+                {target.penempatan.siswa.nama} &bull;{" "}
+                {formatTanggal(target.tanggal)}
+              </p>
+              <p className="break-words">
+                {target.tipe === "project" ? target.pelaksanaan : target.uraian}
+              </p>
+            </div>
+
+            <div className="flex gap-2 bg-amber-50 border border-amber-100 rounded-2xl p-3 text-[11px] text-amber-900">
+              <Info className="w-4 h-4 shrink-0" />
+              <p>
+                Setelah disetujui, jurnal langsung terkunci dan tidak bisa
+                diubah oleh siapa pun, termasuk siswa.
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-[11px] font-bold text-slate-500">
+                Catatan untuk siswa (opsional)
+              </label>
+              <textarea
+                rows={3}
+                value={catatan}
+                onChange={(e) => setCatatan(e.target.value)}
+                className={inputClass(false)}
+              />
+            </div>
+
+            <div className="flex gap-3 pt-1">
+              <button
+                type="button"
+                onClick={closeApprove}
+                className="flex-1 px-4 py-2.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={confirmApprove}
+                className="flex-1 px-4 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold active:scale-95 transition-transform cursor-pointer"
+              >
+                Ya, setujui
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* MODAL GALERI */}
+      {galeri && (
+        <Modal
+          title={`Dokumentasi - ${formatTanggal(galeri.tanggal)}`}
+          onClose={() => setGaleri(null)}
+          wide
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {galeri.fotos.map((f, i) => (
+              <img
+                key={f.id}
+                src={f.url}
+                alt={`Foto ${i + 1}`}
+                className="w-full rounded-2xl border border-slate-200"
+              />
+            ))}
+          </div>
+        </Modal>
+      )}
+    </MentorLayout>
+  );
+}

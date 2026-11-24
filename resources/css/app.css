@@ -1,9 +1,78 @@
-@import 'tailwindcss';
+@import "tailwindcss";
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-sans:
+        "Instrument Sans", ui-sans-serif, system-ui, sans-serif,
+        "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol",
+        "Noto Color Emoji";
+
+    --color-bgpink: #e584a9;
+    --color-greenmat: #3e7e69;
+    --color-grayblek: #2c2c2c;
+    --font-poppins: "Poppins", sans-serif;
+    --color-bluesky: #2762ac;
+    --color-sky: #9ddeff;
+    --color-darkbluesky: #0957a1;
+}
+
+@font-face {
+    font-family: "Poppins";
+    src: url("../js/assets/fonts/Poppins/Poppins-Bold.woff") format("woff");
+}
+
+/* Custom Swiper Pagination Dots */
+.swiper-pagination-bullet {
+    width: 10px !important;
+    height: 10px !important;
+    background-color: #888888 !important;
+    opacity: 0.5;
+    transition: all 0.3s ease;
+}
+
+/* Dots yang sedang aktif berbentuk kapsul panjang */
+.swiper-pagination-bullet-active {
+    width: 28px !important;
+    border-radius: 999px !important;
+    background-color: #555555 !important;
+    opacity: 1;
+}
+
+/* Kunci ketat struktur grid aplikasi */
+html,
+body {
+    width: 100vw;
+    height: 100vh;
+    max-width: 100%;
+    max-height: 100%;
+    overflow-x: hidden !important;
+    position: relative;
+    margin: 0;
+    padding: 0;
+}
+
+/* Inertia memasang React ke #app (di project lama: #root) */
+#app {
+    width: 100%;
+    height: 100%;
+    max-width: 100%;
+    overflow-x: hidden !important;
+}
+
+/* Biarkan gambar/asset tidak bisa pernah melebihi pembungkusnya */
+img {
+    max-width: 100%;
+    max-height: 100%;
+}
+
+/* Mencegah animasi AOS merusak lebar layout (bikin area putih kanan) */
+[data-aos] {
+    pointer-events: auto !important;
+}
+
+body,
+html {
+    overflow-x: clip;
 }
