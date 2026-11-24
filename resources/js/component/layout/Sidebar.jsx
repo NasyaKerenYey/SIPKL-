@@ -1,6 +1,7 @@
 import { Link, usePage, router } from '@inertiajs/react';
-import { House, Calendar, FileText, BarChart3, Info, Settings, LogOut } from 'lucide-react';
+import { House, Calendar, FileText, BarChart3, Info, LogOut } from 'lucide-react';
 import { clearSession } from '../../utils/auth';
+import { api } from '../../utils/api';
 import Logo from '../../assets/logo smkn2 hd.png';
 
 const menuItems = [
@@ -24,14 +25,12 @@ function NavItem({ icon: Icon, label, path, onClick }) {
         isActive ? 'text-emerald-600' : 'text-slate-600 hover:text-emerald-600 focus-visible:text-emerald-600'
       }`}
     >
-      {/* Indikator menu aktif */}
       {isActive && (
         <span className="absolute left-0 w-1.5 h-8 bg-emerald-600 rounded-r-full" />
       )}
 
       <Icon className="w-6 h-6 sm:w-7 sm:h-7 " />
 
-      {/* Tooltip: hanya di desktop (lg) supaya tidak nyangkut di layar sentuh */}
       <span
         role="tooltip"
         className="absolute left-full ml-3 top-1/2.5 -translate-y-1/2 hidden lg:group-hover:flex lg:group-focus-visible:flex items-center px-3 py-1.5 bg-emerald-900 text-white text-xs font-semibold rounded-lg whitespace-nowrap shadow-md pointer-events-none"
@@ -43,8 +42,9 @@ function NavItem({ icon: Icon, label, path, onClick }) {
 }
 
 function Sidebar({ isOpen = false, onClose = () => {} }) {
-  const keluar = () => {
+  const keluar = async () => {
     onClose();
+    await api('/api/v1/logout', { method: 'POST' });
     clearSession();
     router.visit('/login', { replace: true });
   };
@@ -55,7 +55,6 @@ function Sidebar({ isOpen = false, onClose = () => {} }) {
         rounded-r-2xl shadow-[4px_0_20px_rgba(0,0,0,0.08)] transition-transform duration-300
         ${isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
     >
-      {/* Atas: logo & menu */}
       <div className="flex flex-col items-center w-full space-y-8">
         <div className="w-10 h-14 flex items-center justify-center">
           <img src={Logo} alt="Logo SMKN 2 Pekanbaru" className="w-full h-full object-contain" />
@@ -68,9 +67,7 @@ function Sidebar({ isOpen = false, onClose = () => {} }) {
         </nav>
       </div>
 
-           {/* Bawah: settings & keluar */}
       <div className="flex flex-col items-center w-full gap-2">
-        <NavItem icon={Settings} label="Settings" path="/settings" onClick={onClose} />
         <button
           type="button"
           onClick={keluar}
