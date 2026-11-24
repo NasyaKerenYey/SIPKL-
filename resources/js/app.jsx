@@ -15,7 +15,7 @@ const HALAMAN_SISWA = [
     "Info",
 ];
 
-// Penjaga + layout tiap halaman (dulu dipasang di App.jsx lama)
+// Penjaga + layout tiap halaman
 const layoutUntuk = (name) => {
     if (name === "LandingPage") {
         return (page) => (
@@ -60,9 +60,10 @@ createInertiaApp({
             "./Pages/**/*.jsx",
             "./component/pages/**/*.jsx",
         ]);
+        // Prioritaskan halaman terbaru di ./Pages/ terlebih dahulu, lalu fallback ke ./component/pages/
         const loader =
-            pages[`./component/pages/${name}.jsx`] ??
-            pages[`./Pages/${name}.jsx`];
+            pages[`./Pages/${name}.jsx`] ??
+            pages[`./component/pages/${name}.jsx`];
         const module = await loader();
 
         const layout = layoutUntuk(name);
@@ -70,10 +71,6 @@ createInertiaApp({
         return module;
     },
     setup({ el, App, props }) {
-        createRoot(el).render(
-            <div className="w-full max-w-full overflow-x-clip min-h-screen bg-gray-50 relative">
-                <App {...props} />
-            </div>,
-        );
+        createRoot(el).render(<App {...props} />);
     },
 });
