@@ -4,6 +4,8 @@ use App\Http\Controllers\Api\Admin\AdminController;
 use App\Http\Controllers\Api\Admin\GuruController;
 use App\Http\Controllers\Api\Admin\MentorController;
 use App\Http\Controllers\Api\Admin\PerusahaanController;
+use App\Http\Controllers\Api\Admin\PklPeriodController;
+use App\Http\Controllers\Api\Admin\PlacementController;
 use App\Http\Controllers\Api\Admin\SekolahController;
 use App\Http\Controllers\Api\Admin\SiswaController;
 use App\Http\Controllers\Api\Admin\UserController;
@@ -30,4 +32,10 @@ Route::middleware(['auth:sanctum', 'active', 'role:admin'])->prefix('admin')->gr
     Route::apiResource('mentors', MentorController::class);
     Route::apiResource('guru', GuruController::class);
     Route::apiResource('siswa', SiswaController::class);
+    Route::apiResource('periods', PklPeriodController::class);
+    
+    // Placements
+    Route::post('placements/{placement}/transfer', [PlacementController::class, 'transfer']);
+    Route::post('placements/{placement}/terminate', [PlacementController::class, 'terminate']);
+    Route::apiResource('placements', PlacementController::class);
 });
