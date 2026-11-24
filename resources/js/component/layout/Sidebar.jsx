@@ -4,7 +4,7 @@ import { clearSession } from '../../utils/auth';
 import { api } from '../../utils/api';
 import Logo from '../../assets/logo smkn2 hd.png';
 
-const menuItems = [
+const defaultMenuItems = [
   { icon: House, label: 'Home', path: '/dashboard' },
   { icon: Calendar, label: 'Absensi', path: '/absensi' },
   { icon: FileText, label: 'Jurnal', path: '/jurnal' },
@@ -12,9 +12,12 @@ const menuItems = [
   { icon: Info, label: 'Info', path: '/info' },
 ];
 
-function NavItem({ icon: Icon, label, path, onClick }) {
+function NavItem({ icon: Icon, label, path, end = false, badge = 0, onClick }) {
   const { url } = usePage();
-  const isActive = url === path || (path !== '/' && url.startsWith(path));
+  const pathname = url.split('?')[0];
+  const isActive = end
+    ? pathname === path
+    : pathname === path || (path !== '/' && pathname.startsWith(path + '/'));
 
   return (
     <Link
@@ -29,7 +32,14 @@ function NavItem({ icon: Icon, label, path, onClick }) {
         <span className="absolute left-0 w-1.5 h-8 bg-emerald-600 rounded-r-full" />
       )}
 
-      <Icon className="w-6 h-6 sm:w-7 sm:h-7 " />
+      <div className="relative">
+        <Icon className="w-6 h-6 sm:w-7 sm:h-7" />
+        {badge > 0 && (
+          <span className="absolute -top-1.5 -right-2 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center">
+            {badge > 99 ? '99+' : badge}
+          </span>
+        )}
+      </div>
 
       <span
         role="tooltip"
@@ -41,7 +51,9 @@ function NavItem({ icon: Icon, label, path, onClick }) {
   );
 }
 
-function Sidebar({ isOpen = false, onClose = () => {} }) {
+function Sidebar({ isOpen = false, onClose = () => {}, menu, bottom }) {
+  const items = menu ?? defaultMenuItems;
+
   const keluar = async () => {
     onClose();
     await api('/api/v1/logout', { method: 'POST' });
@@ -61,27 +73,54 @@ function Sidebar({ isOpen = false, onClose = () => {} }) {
         </div>
 
         <nav className="flex flex-col items-center gap-4 w-full">
-          {menuItems.map((item) => (
-            <NavItem key={item.label} {...item} onClick={onClose} />
+          {items.map((item) => (
+            <NavItem key={item.path || item.label} {...item} onClick={onClose} />
           ))}
         </nav>
       </div>
 
       <div className="flex flex-col items-center w-full gap-2">
-        <button
-          type="button"
-          onClick={keluar}
-          aria-label="Keluar"
-          className="relative group flex items-center justify-center w-full py-2 text-slate-600 hover:text-rose-600 focus-visible:text-rose-600 outline-none transition-colors cursor-pointer"
-        >
-          <LogOut className="w-6 h-6 sm:w-7 sm:h-7" />
-          <span
-            role="tooltip"
-            className="absolute left-full ml-3 top-1/2 -translate-y-1/2 hidden lg:group-hover:flex lg:group-focus-visible:flex items-center px-3 py-1.5 bg-rose-700 text-white text-xs font-semibold rounded-lg whitespace-nowrap shadow-md pointer-events-none"
+        {bottom && bottom.length > 0 ? (
+          bottom.map(({ icon: Icon, label, onClick, path }) =>
+            path ? (
+              <NavItem key={path} icon={Icon} label={label} path={path} onClick={onClose} />
+            ) : (
+              <button
+                key={label}
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onClick?.();
+                }}
+                aria-label={label}
+                className="relative group flex items-center justify-center w-full py-2 text-slate-600 hover:text-rose-600 focus-visible:text-rose-600 outline-none transition-colors cursor-pointer"
+              >
+                <Icon className="w-6 h-6 sm:w-7 sm:h-7" />
+                <span
+                  role="tooltip"
+                  className="absolute left-full ml-3 top-1/2 -translate-y-1/2 hidden lg:group-hover:flex lg:group-focus-visible:flex items-center px-3 py-1.5 bg-rose-700 text-white text-xs font-semibold rounded-lg whitespace-nowrap shadow-md pointer-events-none"
+                >
+                  {label}
+                </span>
+              </button>
+            )
+          )
+        ) : (
+          <button
+            type="button"
+            onClick={keluar}
+            aria-label="Keluar"
+            className="relative group flex items-center justify-center w-full py-2 text-slate-600 hover:text-rose-600 focus-visible:text-rose-600 outline-none transition-colors cursor-pointer"
           >
-            Keluar
-          </span>
-        </button>
+            <LogOut className="w-6 h-6 sm:w-7 sm:h-7" />
+            <span
+              role="tooltip"
+              className="absolute left-full ml-3 top-1/2 -translate-y-1/2 hidden lg:group-hover:flex lg:group-focus-visible:flex items-center px-3 py-1.5 bg-rose-700 text-white text-xs font-semibold rounded-lg whitespace-nowrap shadow-md pointer-events-none"
+            >
+              Keluar
+            </span>
+          </button>
+        )}
       </div>
     </aside>
   );

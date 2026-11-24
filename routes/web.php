@@ -13,6 +13,7 @@ Route::inertia('/dashboard', 'Dashboard');
 Route::inertia('/profile', 'ProfileSiswa');
 Route::inertia('/absensi', 'Absensi');
 Route::inertia('/jurnal', 'Journal');
+Route::inertia('/nilai', 'Nilai');
 Route::inertia('/info', 'Info');
 
 // Mentor
