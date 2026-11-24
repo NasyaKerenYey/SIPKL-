@@ -10,6 +10,7 @@ Route::get('/user', function (Request $request) {
 
 # Auth
 Route::post('/v1/login', [AuthController::class, 'login']);   // Login umum
+Route::post('/v1/register', [AuthController::class, 'register']); // Register user
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/v1/logout', [AuthController::class, 'logout']);  // Logout dan menghapus token aktif
