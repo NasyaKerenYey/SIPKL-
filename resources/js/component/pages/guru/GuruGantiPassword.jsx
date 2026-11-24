@@ -1,4 +1,4 @@
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from '../../../utils/router';
 import GantiPasswordForm from "../../guru/GantiPasswordForm";
 import { Card } from "../../guru/ui";
 
