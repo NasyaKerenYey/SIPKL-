@@ -8,6 +8,9 @@ use App\Http\Requests\CheckInRequest;
 use App\Http\Requests\CheckOutRequest;
 use App\Http\Resources\AttendanceDayResource;
 use App\Models\AttendanceDay;
+use App\Models\DailyJournal;
+use App\Models\EarlyLeaveRequest;
+use App\Models\LeaveRequest;
 use App\Models\Placement;
 use App\Services\AttachmentService;
 use Carbon\Carbon;
@@ -70,6 +73,15 @@ class AttendanceController extends Controller
 
         if ($existingAttendance) {
             return response()->json(['message' => 'Already checked in today'], 409);
+        }
+
+        $hasApprovedLeave = LeaveRequest::where('placement_id', $activePlacement->id)
+            ->whereDate('local_date', $today)
+            ->where('status', 'approved')
+            ->exists();
+
+        if ($hasApprovedLeave) {
+            return response()->json(['message' => 'Cannot check in on an approved leave date'], 409);
         }
 
         $distance = GeoHelper::haversineDistance(
@@ -159,6 +171,10 @@ class AttendanceController extends Controller
             return response()->json(['message' => 'Unauthorized'], 403);
         }
 
+        if (!$attendanceDay->check_in_at) {
+            return response()->json(['message' => 'Cannot check out without check-in'], 409);
+        }
+
         if ($attendanceDay->check_out_at) {
             return response()->json(['message' => 'Already checked out'], 409);
         }
@@ -168,6 +184,23 @@ class AttendanceController extends Controller
 
         if ($attendanceDay->local_date->format('Y-m-d') !== $today) {
             return response()->json(['message' => 'Cannot check out for past dates'], 422);
+        }
+
+        $approvedEarlyLeave = EarlyLeaveRequest::where('placement_id', $attendanceDay->placement_id)
+            ->whereDate('date', $attendanceDay->local_date->format('Y-m-d'))
+            ->where('status', 'approved')
+            ->first();
+
+        if ($approvedEarlyLeave) {
+            $hasJournal = DailyJournal::where('placement_id', $attendanceDay->placement_id)
+                ->whereDate('local_date', $attendanceDay->local_date->format('Y-m-d'))
+                ->exists();
+
+            if (!$hasJournal) {
+                return response()->json([
+                    'message' => 'Daily journal for this date is required before early check-out',
+                ], 409);
+            }
         }
 
         $distance = GeoHelper::haversineDistance(
@@ -200,7 +233,7 @@ class AttendanceController extends Controller
             ->first();
 
         $checkoutStatus = 'on_time';
-        if ($scheduleDay && $scheduleDay->end_time) {
+        if (!$approvedEarlyLeave && $scheduleDay && $scheduleDay->end_time) {
             $scheduledEnd = Carbon::parse($scheduleDay->end_time);
             $now = Carbon::now();
 

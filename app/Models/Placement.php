@@ -51,6 +51,11 @@ class Placement extends Model
         return $this->hasMany(LeaveRequest::class);
     }
 
+    public function earlyLeaveRequests(): HasMany
+    {
+        return $this->hasMany(EarlyLeaveRequest::class);
+    }
+
     public function journals(): HasMany
     {
         return $this->hasMany(DailyJournal::class);

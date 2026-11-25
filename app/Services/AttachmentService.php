@@ -16,7 +16,9 @@ class AttachmentService
         ?int $ownableId = null
     ): Attachment {
         $disk = config('filesystems.default', 'local');
-        $randomKey = Str::random(40) . '.' . $file->getClientOriginalExtension();
+        $extension = $file->guessExtension() ?: $file->extension() ?: 'bin';
+        $safeExtension = preg_replace('/[^a-zA-Z0-9]/', '', $extension) ?: 'bin';
+        $randomKey = Str::random(40) . '.' . strtolower($safeExtension);
         $path = 'attachments/' . date('Y/m/d') . '/' . $randomKey;
 
         Storage::disk($disk)->put($path, file_get_contents($file->getRealPath()));
@@ -26,7 +28,7 @@ class AttachmentService
         return Attachment::create([
             'disk' => $disk,
             'key' => $path,
-            'mime_type' => $file->getMimeType(),
+            'mime_type' => $file->getMimeType() ?? 'application/octet-stream',
             'size' => $file->getSize(),
             'hash' => $hash,
             'uploader_id' => $uploaderId,
@@ -37,12 +39,27 @@ class AttachmentService
 
     public function delete(Attachment $attachment): void
     {
-        Storage::disk($attachment->disk)->delete($attachment->key);
+        if (Storage::disk($attachment->disk)->exists($attachment->key)) {
+            Storage::disk($attachment->disk)->delete($attachment->key);
+        }
         $attachment->delete();
     }
 
-    public function download(Attachment $attachment)
+    public function exists(Attachment $attachment): bool
     {
-        return Storage::disk($attachment->disk)->download($attachment->key);
+        return Storage::disk($attachment->disk)->exists($attachment->key);
+    }
+
+    public function streamResponse(Attachment $attachment)
+    {
+        return Storage::disk($attachment->disk)->response(
+            $attachment->key,
+            basename($attachment->key),
+            [
+                'Content-Type' => $attachment->mime_type,
+                'Cache-Control' => 'private, no-store, max-age=0',
+                'X-Content-Type-Options' => 'nosniff',
+            ]
+        );
     }
 }

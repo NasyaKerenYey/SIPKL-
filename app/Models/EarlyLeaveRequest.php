@@ -6,10 +6,11 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['placement_id', 'date', 'requested_time', 'reason', 'status', 'approved_by', 'approved_at'])]
+#[Fillable(['placement_id', 'date', 'requested_time', 'reason', 'status', 'approved_by', 'approved_at', 'decision_reason'])]
 class EarlyLeaveRequest extends Model
 {
     protected $casts = [
+        'date' => 'date',
         'requested_time' => 'datetime:H:i',
         'approved_at' => 'datetime',
     ];

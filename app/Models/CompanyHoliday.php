@@ -11,8 +11,7 @@ class CompanyHoliday extends Model
 {
     protected $casts = [
         'date' => 'date',
-        'start_time' => 'datetime:H:i',
-        'end_time' => 'datetime:H:i',
+        'is_full_day' => 'boolean',
     ];
 
     public function schedule(): BelongsTo

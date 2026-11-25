@@ -15,6 +15,7 @@ class CompanyWorkSchedule extends Model
         'effective_to' => 'date',
         'grace_minutes' => 'integer',
         'radius' => 'integer',
+        'active_revision' => 'integer',
     ];
 
     public function perusahaan(): BelongsTo
@@ -24,11 +25,11 @@ class CompanyWorkSchedule extends Model
 
     public function scheduleDays(): HasMany
     {
-        return $this->hasMany(CompanyScheduleDay::class);
+        return $this->hasMany(CompanyScheduleDay::class, 'perusahaan_schedule_id');
     }
 
     public function holidays(): HasMany
     {
-        return $this->hasMany(CompanyHoliday::class);
+        return $this->hasMany(CompanyHoliday::class, 'perusahaan_schedule_id');
     }
 }
