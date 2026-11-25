@@ -33,7 +33,7 @@ export default function AdminLayout() {
 
   useEffect(() => {
     syncAdminFromApi();
-  }, [url]);
+  }, []);
 
   const keluar = async () => {
     setBuka(false);

@@ -21,6 +21,7 @@ class PerusahaanResource extends JsonResource
             'longitude' => $this->longitude,
             'radius_absensi' => $this->radius_absensi,
             'is_active' => $this->is_active,
+            'schedules' => CompanyWorkScheduleResource::collection($this->whenLoaded('workSchedules')),
             'created_at' => $this->created_at?->toIso8601String(),
         ];
     }

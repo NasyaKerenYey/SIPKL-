@@ -13,7 +13,7 @@ class PerusahaanController extends BaseController
 {
     public function index(Request $request)
     {
-        $perusahaans = Perusahaan::query()
+        $perusahaans = Perusahaan::with(['workSchedules' => fn ($q) => $q->with(['scheduleDays', 'holidays'])->orderByDesc('effective_from')])
             ->when($request->input('search'), function ($q, $s) {
                 $q->where(function ($sub) use ($s) {
                     $sub->where('nama', 'like', "%{$s}%")

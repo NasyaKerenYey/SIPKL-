@@ -1,6 +1,6 @@
 import { api } from "./api";
 
-const STORAGE_KEY = "sipkl_admin_state_v2";
+const SESSION_CACHE_KEY = "sipkl_admin_snapshot_v1";
 const EVENT_NAME = "admin-data-changed";
 
 const DAY_INDEX_TO_NAME = [
@@ -37,7 +37,23 @@ const EMPTY_STATE = {
   auditLogs: [],
 };
 
-let memoryState = { ...EMPTY_STATE };
+function loadInitialState() {
+  try {
+    const raw = sessionStorage.getItem(SESSION_CACHE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object" && parsed.loaded) {
+        return { ...EMPTY_STATE, ...parsed };
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return { ...EMPTY_STATE };
+}
+
+let memoryState = loadInitialState();
+let inflightSyncPromise = null;
 
 function normalizeUserRecord(u) {
   if (!u || typeof u !== "object") return u;
@@ -205,6 +221,13 @@ export function saveAdminState(nextState) {
     ...memoryState,
     ...nextState,
   };
+  try {
+    if (memoryState.loaded) {
+      sessionStorage.setItem(SESSION_CACHE_KEY, JSON.stringify(memoryState));
+    }
+  } catch {
+    // ignore storage quota errors
+  }
   window.dispatchEvent(new Event(EVENT_NAME));
 }
 
@@ -232,6 +255,7 @@ export function getAdminSummary() {
   });
 
   return {
+    loaded: s.loaded,
     tahunAjaranAktif: s.tahunAjaranAktif,
     totalSiswaAktif: penempatanAktif.length,
     totalMutasiHistoris: penempatanHistori.length,
@@ -272,6 +296,9 @@ export const adminApi = {
     const rawCompanies = unwrapList(companiesRes);
     const schedulePairs = await Promise.all(
       rawCompanies.map(async (comp) => {
+        if (Array.isArray(comp.schedules)) {
+          return [comp.id, comp.schedules];
+        }
         const schRes = await api(`/api/admin/companies/${comp.id}/schedules`);
         return [comp.id, unwrapList(schRes)];
       })
@@ -431,30 +458,40 @@ export const adminApi = {
 };
 
 export async function syncAdminFromApi() {
-  try {
-    localStorage.removeItem("sipkl_admin_state_v1");
-    localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    // ignore storage errors
+  if (inflightSyncPromise) {
+    return inflightSyncPromise;
   }
 
-  const remote = await adminApi.fetchAll();
-  if (!remote.ok) return memoryState;
+  inflightSyncPromise = (async () => {
+    try {
+      localStorage.removeItem("sipkl_admin_state_v1");
+      localStorage.removeItem("sipkl_admin_state_v2");
+    } catch {
+      // ignore storage errors
+    }
 
-  const next = {
-    ...memoryState,
-    loaded: true,
-    users: remote.users,
-    perusahaans: remote.perusahaans,
-    hariLiburs: remote.hariLiburs,
-    penempatans: remote.penempatans,
-    penilaianAkhirs: remote.penilaianAkhirs,
-    auditLogs: remote.auditLogs,
-    periods: remote.periods,
-    activePeriodId: remote.activePeriodId,
-    tahunAjaranAktif: remote.tahunAjaranAktif,
-  };
-  next.peringatanDini = buildSystemWarnings(next);
-  saveAdminState(next);
-  return next;
+    const remote = await adminApi.fetchAll();
+    if (!remote.ok) return memoryState;
+
+    const next = {
+      ...memoryState,
+      loaded: true,
+      users: remote.users,
+      perusahaans: remote.perusahaans,
+      hariLiburs: remote.hariLiburs,
+      penempatans: remote.penempatans,
+      penilaianAkhirs: remote.penilaianAkhirs,
+      auditLogs: remote.auditLogs,
+      periods: remote.periods,
+      activePeriodId: remote.activePeriodId,
+      tahunAjaranAktif: remote.tahunAjaranAktif,
+    };
+    next.peringatanDini = buildSystemWarnings(next);
+    saveAdminState(next);
+    return next;
+  })().finally(() => {
+    inflightSyncPromise = null;
+  });
+
+  return inflightSyncPromise;
 }
