@@ -20,6 +20,7 @@ Route::inertia('/mentor', 'mentor/MentorSiswa');
 Route::inertia('/mentor/jurnal', 'mentor/MentorJurnal');
 Route::inertia('/mentor/nilai', 'mentor/MentorNilai');
 Route::inertia('/mentor/lapor', 'mentor/MentorLapor');
+Route::inertia('/mentor/profil', 'mentor/MentorProfil');
 
 // Guru pembimbing
 Route::redirect('/guru', '/guru/dashboard');

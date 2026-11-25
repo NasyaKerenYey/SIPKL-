@@ -7,6 +7,7 @@ import {
   Flag,
   LogOut,
   Menu,
+  User,
   Users,
   X,
 } from "lucide-react";
@@ -33,6 +34,7 @@ export default function MentorLayout({ title, subtitle, toastEl, children }) {
     { icon: FileText, label: "Jurnal", path: "/mentor/jurnal", badge: pending },
     { icon: BarChart3, label: "Nilai", path: "/mentor/nilai" },
     { icon: Flag, label: "Lapor", path: "/mentor/lapor" },
+    { icon: User, label: "Profil", path: "/mentor/profil" },
   ];
   const bottom = [{ icon: LogOut, label: "Keluar", onClick: logout }];
 

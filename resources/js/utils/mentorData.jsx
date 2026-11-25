@@ -95,6 +95,9 @@ function seed() {
         id: "m1",
         nama: "Bpk. Ahmad Fauzi, S.T.",
         email: "ahmad@netviro.co.id",
+        telepon: "+62 812-7654-3210",
+        jabatan: "Senior Network Engineer",
+        foto: svg("AF", "#059669"),
         password: "mentor123",
         perusahaanId: "c1",
         aktif: true,
@@ -104,6 +107,9 @@ function seed() {
         id: "m2",
         nama: "Ibu Sari Wulandari",
         email: "sari@riaudigital.co.id",
+        telepon: "+62 813-6543-2109",
+        jabatan: "Lead QA Engineer",
+        foto: svg("SW", "#0ea5e9"),
         password: "sementara1",
         perusahaanId: "c2",
         aktif: true,
@@ -392,7 +398,50 @@ export function getMentor(id) {
   if (!m || m.aktif === false) return null;
   const perusahaan =
     db().perusahaan.find((c) => c.id === m.perusahaanId) ?? null;
-  return { id: m.id, nama: m.nama, email: m.email, perusahaan };
+  return {
+    id: m.id,
+    nama: m.nama,
+    email: m.email,
+    telepon: m.telepon ?? "",
+    jabatan: m.jabatan ?? "",
+    foto: m.foto ?? "",
+    perusahaan,
+  };
+}
+
+export function updateMentorKontak(mentorId, telepon) {
+  const m = db().mentors.find((x) => x.id === mentorId);
+  if (!m || m.aktif === false) return { ok: false, reason: "notfound" };
+  const clean = String(telepon ?? "").trim();
+  if (!/^(\+62|62|0)8\d{7,11}$/.test(clean.replace(/[\s-]/g, "")))
+    return { ok: false, reason: "invalid" };
+  m.telepon = clean;
+  if (!commit()) return { ok: false, reason: "storage" };
+  return { ok: true };
+}
+
+export function updateMentorFoto(mentorId, dataUrl) {
+  const m = db().mentors.find((x) => x.id === mentorId);
+  if (!m || m.aktif === false) return { ok: false, reason: "notfound" };
+  if (typeof dataUrl !== "string" || !dataUrl.startsWith("data:image/"))
+    return { ok: false, reason: "invalid" };
+  m.foto = dataUrl;
+  if (!commit()) return { ok: false, reason: "storage" };
+  return { ok: true };
+}
+
+export function ubahPasswordMentor(mentorId, passwordLama, passwordBaru) {
+  const m = db().mentors.find((x) => x.id === mentorId);
+  if (!m || m.aktif === false) return { ok: false, reason: "notfound" };
+  if (m.password !== passwordLama) return { ok: false, reason: "wrong_old" };
+  if (String(passwordBaru ?? "").length < 6)
+    return { ok: false, reason: "short" };
+  if (passwordBaru === passwordLama || passwordBaru === m.password)
+    return { ok: false, reason: "same" };
+  m.password = passwordBaru;
+  m.mustChange = false;
+  if (!commit()) return { ok: false, reason: "storage" };
+  return { ok: true };
 }
 
 /* ============================== SISWA & PENEMPATAN ============================== */
