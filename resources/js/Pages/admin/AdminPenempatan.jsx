@@ -17,10 +17,9 @@ import {
 import { getAdminSession } from "../../utils/adminAuth";
 import {
   adminApi,
-  appendAuditLog,
   loadAdminState,
   onAdminDataChange,
-  saveAdminState,
+  syncAdminFromApi,
 } from "../../utils/adminData";
 
 const STATUS_META = {
@@ -222,56 +221,26 @@ export default function AdminPenempatan() {
     const perusahaan = companyMap[perusahaanId];
     const guru = userMap[guruId];
 
+    const current = loadAdminState();
+    if (!current.activePeriodId) {
+      setCreateError("Periode PKL aktif belum tersedia di sistem.");
+      return;
+    }
+
     setSubmitting(true);
     try {
-      await adminApi.createPlacement({
+      const res = await adminApi.createPlacement({
         siswa_id: siswa?.profile?.id ?? siswaId,
+        pkl_period_id: current.activePeriodId,
         perusahaan_id: perusahaanId,
         teacher_id: guru?.profile?.id ?? guruId,
         start_date: createForm.tanggal_mulai,
       });
-
-      const current = loadAdminState();
-      const newPlacementId = Date.now();
-      const newPlacement = {
-        id: newPlacementId,
-        siswa_id: siswaId,
-        perusahaan_id: perusahaanId,
-        guru_id: guruId,
-        tahun_ajaran: current.tahunAjaranAktif || "2026/2027",
-        tanggal_mulai: createForm.tanggal_mulai,
-        tanggal_selesai: null,
-        status: "Aktif",
-        alasan_perubahan: null,
-      };
-
-      const newPenilaian = {
-        id: newPlacementId + 1,
-        penempatan_id: newPlacementId,
-        siswa_id: siswaId,
-        nilai_mentor: null,
-        nilai_guru: null,
-        nilai_akhir: null,
-        catatan_mentor: null,
-        catatan_guru: null,
-        is_override_admin: false,
-        bukti_override_nama: null,
-        finalized_at: null,
-      };
-
-      const nextAudit = appendAuditLog(current, {
-        actor_name: admin?.name || "Admin Pokja PKL",
-        action: "placement.created",
-        target_label: `${siswa?.name || "Siswa"} (NISN ${siswa?.nisn || "-"})`,
-        summary: `Menempatkan ${siswa?.name || "Siswa"} ke ${perusahaan?.nama || "Perusahaan"} dengan Guru Pembimbing ${guru?.name || "-"} mulai ${createForm.tanggal_mulai}.`,
-      });
-
-      saveAdminState({
-        ...current,
-        penempatans: [newPlacement, ...(current.penempatans || [])],
-        penilaianAkhirs: [newPenilaian, ...(current.penilaianAkhirs || [])],
-        auditLogs: nextAudit,
-      });
+      if (!res || !res.ok) {
+        setCreateError(res?.data?.message || `Gagal menyimpan penempatan (HTTP ${res?.status || "Offline"}).`);
+        return;
+      }
+      await syncAdminFromApi();
       setCreateOpen(false);
     } finally {
       setSubmitting(false);
@@ -329,30 +298,16 @@ export default function AdminPenempatan() {
       setSubmitting(true);
       try {
         const newGuru = userMap[Number(actionForm.new_guru_id)];
-        await adminApi.changePlacementTeacher(penempatan.id, {
+        const res = await adminApi.changePlacementTeacher(penempatan.id, {
           teacher_id: newGuru?.profile?.id ?? Number(actionForm.new_guru_id),
           effective_date: actionForm.tanggal_selesai,
           reason: alasan,
         });
-
-        const current = loadAdminState();
-        const nextPlacements = (current.penempatans || []).map((item) =>
-          item.id === penempatan.id
-            ? { ...item, guru_id: Number(actionForm.new_guru_id) }
-            : item
-        );
-        const nextAudit = appendAuditLog(current, {
-          actor_name: admin?.name || "Admin Pokja PKL",
-          action: "placement.teacher_changed",
-          target_label: `${penempatan.siswa?.name || "Siswa"}`,
-          summary: `Mengganti guru pembimbing ${penempatan.siswa?.name} menjadi ${newGuru?.name || "-"} (efektif ${actionForm.tanggal_selesai}). Alasan: ${alasan}`,
-        });
-
-        saveAdminState({
-          ...current,
-          penempatans: nextPlacements,
-          auditLogs: nextAudit,
-        });
+        if (!res || !res.ok) {
+          setActionError(res?.data?.message || "Gagal mengganti guru pembimbing.");
+          return;
+        }
+        await syncAdminFromApi();
         setActionModal(null);
       } finally {
         setSubmitting(false);
@@ -385,104 +340,35 @@ export default function AdminPenempatan() {
 
     setSubmitting(true);
     try {
-      const current = loadAdminState();
-      const siswaName = `${penempatan.siswa?.name || "Siswa"} (NISN ${penempatan.siswa?.nisn || "-"})`;
-      const oldCompanyName = penempatan.perusahaan?.nama || "Perusahaan lama";
-
-      let nextPlacements = (current.penempatans || []).map((item) => {
-        if (item.id !== penempatan.id) return item;
-        return {
-          ...item,
-          status: mode,
-          tanggal_selesai: actionForm.tanggal_selesai,
-          alasan_perubahan:
-            mode === "Selesai"
-              ? alasan || "Menyelesaikan masa PKL sesuai jadwal."
-              : alasan,
-        };
-      });
-
-      let nextPenilaians = [...(current.penilaianAkhirs || [])];
-      let auditAction = "placement.updated";
-      let auditDetail = "";
-
+      let res;
       if (mode === "Pindah") {
-        const newId = Date.now();
         const newPerusahaanId = Number(actionForm.new_perusahaan_id);
         const newGuruId = Number(actionForm.new_guru_id);
         const newGuru = userMap[newGuruId];
-        const newCompanyName = companyMap[newPerusahaanId]?.nama || "Perusahaan baru";
-
-        await adminApi.transferPlacement(penempatan.id, {
+        res = await adminApi.transferPlacement(penempatan.id, {
           transfer_date: actionForm.new_tanggal_mulai,
           reason: alasan,
           new_perusahaan_id: newPerusahaanId,
           new_teacher_id: newGuru?.profile?.id ?? newGuruId,
         });
-
-        nextPlacements = [
-          {
-            id: newId,
-            siswa_id: Number(penempatan.siswa_id),
-            perusahaan_id: newPerusahaanId,
-            guru_id: newGuruId,
-            tahun_ajaran: penempatan.tahun_ajaran || current.tahunAjaranAktif || "2026/2027",
-            tanggal_mulai: actionForm.new_tanggal_mulai,
-            tanggal_selesai: null,
-            status: "Aktif",
-            alasan_perubahan: null,
-          },
-          ...nextPlacements,
-        ];
-
-        nextPenilaians = [
-          {
-            id: newId + 1,
-            penempatan_id: newId,
-            siswa_id: Number(penempatan.siswa_id),
-            nilai_mentor: null,
-            nilai_guru: null,
-            nilai_akhir: null,
-            catatan_mentor: null,
-            catatan_guru: null,
-            is_override_admin: false,
-            bukti_override_nama: null,
-            finalized_at: null,
-          },
-          ...nextPenilaians,
-        ];
-
-        auditAction = "placement.transferred";
-        auditDetail = `Status lama di ${oldCompanyName} diubah ke Pindah (${actionForm.tanggal_selesai}); baris Aktif baru dibuat di ${newCompanyName}. Alasan: ${alasan}`;
       } else if (mode === "Diputus") {
-        await adminApi.terminatePlacement(penempatan.id, {
+        res = await adminApi.terminatePlacement(penempatan.id, {
           end_date: actionForm.tanggal_selesai,
           reason: alasan,
         });
-        auditAction = "placement.terminated";
-        auditDetail = `Penempatan di ${oldCompanyName} diubah menjadi Diputus pada ${actionForm.tanggal_selesai} (arsip tetap disimpan). Alasan: ${alasan}`;
       } else {
-        await adminApi.completePlacement(penempatan.id, {
+        res = await adminApi.completePlacement(penempatan.id, {
           end_date: actionForm.tanggal_selesai,
           reason: alasan || "Masa PKL selesai.",
         });
-        auditAction = "placement.completed";
-        auditDetail = `Penempatan di ${oldCompanyName} ditandai Selesai pada ${actionForm.tanggal_selesai}.`;
       }
 
-      const nextAudit = appendAuditLog(current, {
-        actor_name: admin?.name || "Admin Pokja PKL",
-        action: auditAction,
-        target_label: siswaName,
-        summary: auditDetail,
-      });
+      if (!res || !res.ok) {
+        setActionError(res?.data?.message || "Gagal memproses perubahan status penempatan.");
+        return;
+      }
 
-      saveAdminState({
-        ...current,
-        penempatans: nextPlacements,
-        penilaianAkhirs: nextPenilaians,
-        auditLogs: nextAudit,
-      });
+      await syncAdminFromApi();
       setActionModal(null);
     } finally {
       setSubmitting(false);

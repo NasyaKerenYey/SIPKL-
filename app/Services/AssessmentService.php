@@ -14,7 +14,7 @@ use Illuminate\Validation\ValidationException;
 
 class AssessmentService
 {
-    public const REQUIRED_CATEGORIES = ['technical', 'attitude', 'academic', 'report'];
+    public const REQUIRED_CATEGORIES = ['technical', 'attitude'];
     public const INDUSTRY_CATEGORIES = ['technical', 'attitude'];
 
     public function __construct(private AttachmentService $attachmentService)
@@ -255,13 +255,12 @@ class AssessmentService
         }
 
         $scheme =$assessment->scheme;
+        $totalWeight = ($scheme->weight_technical +$scheme->weight_attitude) ?: 100;
 
         $weightedSum =
             ($scoresByCategory['technical']->score * $scheme->weight_technical) +
-            ($scoresByCategory['attitude']->score * $scheme->weight_attitude) +
-            ($scoresByCategory['academic']->score * $scheme->weight_academic) +
-            ($scoresByCategory['report']->score * $scheme->weight_report);
+            ($scoresByCategory['attitude']->score * $scheme->weight_attitude);
 
-        return (int) round($weightedSum / 100);
+        return (int) round($weightedSum / $totalWeight);
     }
 }

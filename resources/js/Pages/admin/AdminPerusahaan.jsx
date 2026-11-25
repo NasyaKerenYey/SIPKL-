@@ -17,10 +17,11 @@ import {
 } from "lucide-react";
 import { getAdminSession } from "../../utils/adminAuth";
 import {
-  appendAuditLog,
+  adminApi,
+  DAY_NAME_TO_INDEX,
   loadAdminState,
   onAdminDataChange,
-  saveAdminState,
+  syncAdminFromApi,
 } from "../../utils/adminData";
 
 const HARI_OPTIONS = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"];
@@ -66,6 +67,7 @@ export default function AdminPerusahaan() {
   const [companyForm, setCompanyForm] = useState(EMPTY_COMPANY_FORM);
   const [companyError, setCompanyError] = useState("");
   const [locatingGps, setLocatingGps] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   const [holidayModalOpen, setHolidayModalOpen] = useState(false);
   const [holidayForm, setHolidayForm] = useState(EMPTY_HOLIDAY_FORM);
@@ -190,7 +192,7 @@ export default function AdminPerusahaan() {
     );
   }
 
-  function handleSaveCompany(e) {
+  async function handleSaveCompany(e) {
     e.preventDefault();
     setCompanyError("");
 
@@ -216,149 +218,151 @@ export default function AdminPerusahaan() {
     const radius = Math.max(10, Number(companyForm.radius_absensi) || 100);
     const toleransi = Math.max(0, Number(companyForm.toleransi_telat) || 0);
 
-    const payload = {
-      nama,
-      bidang_usaha: companyForm.bidang_usaha.trim() || "Teknologi Informasi & Digital",
-      alamat,
-      no_telp: companyForm.no_telp.trim(),
-      email: companyForm.email.trim().toLowerCase(),
-      latitude: Number(lat.toFixed(6)),
-      longitude: Number(lng.toFixed(6)),
-      radius_absensi: radius,
-      jam_masuk: companyForm.jam_masuk || "08:00",
-      jam_pulang: companyForm.jam_pulang || "17:00",
-      toleransi_telat: toleransi,
-      hari_kerja: companyForm.hari_kerja,
-      mode_kerja: companyForm.mode_kerja,
-      is_active: Boolean(companyForm.is_active),
-    };
+    const companyPayload = {
+  nama,
+  bidang_usaha: companyForm.bidang_usaha.trim() || "Teknologi Informasi & Digital",
+  alamat,
+  no_telp: companyForm.no_telp.trim() || null,
+  email: companyForm.email.trim().toLowerCase() || null,
+  latitude: Number(lat.toFixed(6)),
+  longitude: Number(lng.toFixed(6)),
+  radius_absensi: radius,
+  is_active: Boolean(companyForm.is_active),
+};
 
-    const current = loadAdminState();
-    let nextCompanies;
-    let nextAudit;
+const daysPayload = HARI_OPTIONS.map((hari) => {
+  const isWorkday = companyForm.hari_kerja.includes(hari);
+  return {
+    day_of_week: DAY_NAME_TO_INDEX[hari],
+    is_workday: isWorkday,
+    start_time: isWorkday ? (companyForm.jam_masuk || "08:00") : null,
+    end_time: isWorkday ? (companyForm.jam_pulang || "17:00") : null,
+  };
+});
 
-    if (editingCompany) {
-      nextCompanies = (current.perusahaans || []).map((c) =>
-        c.id === editingCompany.id ? { ...c, ...payload } : c
-      );
-      nextAudit = appendAuditLog(current, {
-        actor_name: admin?.name || "Admin Pokja PKL",
-        action: "perusahaan.updated",
-        target: nama,
-        detail: `Jadwal (${payload.jam_masuk}-${payload.jam_pulang}, ${payload.mode_kerja}) & geofencing (${payload.radius_absensi}m) diperbarui.`,
-      });
-    } else {
-      const newCompany = {
-        id: Date.now(),
-        ...payload,
-      };
-      nextCompanies = [newCompany, ...(current.perusahaans || [])];
-      nextAudit = appendAuditLog(current, {
-        actor_name: admin?.name || "Admin Pokja PKL",
-        action: "perusahaan.created",
-        target: nama,
-        detail: `Mitra DUDI baru ditambahkan dengan mode ${payload.mode_kerja} dan radius ${payload.radius_absensi}m.`,
-      });
-    }
+const schedulePayload = {
+  effective_from: new Date().toISOString().slice(0, 10),
+  mode: String(companyForm.mode_kerja || "WFO").toLowerCase(),
+  timezone: "Asia/Jakarta",
+  grace_minutes: toleransi,
+  radius,
+  days: daysPayload,
+};
 
-    saveAdminState({
-      ...current,
-      perusahaans: nextCompanies,
-      auditLogs: nextAudit,
-    });
-    setCompanyModalOpen(false);
-  }
+setSubmitting(true);
+try {
+  const res = editingCompany
+    ? await adminApi.updatePerusahaan(editingCompany.id, companyPayload)
+    : await adminApi.createPerusahaan(companyPayload);
 
-  function handleToggleCompanyActive(comp) {
-    const nextStatus = !comp.is_active;
-    const current = loadAdminState();
-    const nextCompanies = (current.perusahaans || []).map((c) =>
-      c.id === comp.id ? { ...c, is_active: nextStatus } : c
+  if (!res || !res.ok) {
+    setCompanyError(
+      res?.data?.message || `Gagal menyimpan data perusahaan (HTTP ${res?.status || "Offline"}).`
     );
-    const nextAudit = appendAuditLog(current, {
-      actor_name: admin?.name || "Admin Pokja PKL",
-      action: nextStatus ? "perusahaan.activated" : "perusahaan.deactivated",
-      target: comp.nama,
-      detail: nextStatus
-        ? "Status mitra perusahaan diaktifkan kembali."
-        : "Status mitra perusahaan dinonaktifkan (riwayat penempatan siswa tetap terjaga).",
-    });
-
-    saveAdminState({
-      ...current,
-      perusahaans: nextCompanies,
-      auditLogs: nextAudit,
-    });
+    return;
   }
 
-  function openAddHoliday(defaultCompanyId = "") {
-    setHolidayError("");
-    setHolidayForm({
-      perusahaan_id: defaultCompanyId ? String(defaultCompanyId) : "",
-      tanggal: "",
-      keterangan: "",
-    });
-    setHolidayModalOpen(true);
-  }
+  const companyId = res.data?.data?.id ?? editingCompany?.id;
+  if (companyId) {
+    const schRes = editingCompany?.schedule_id
+      ? await adminApi.updateCompanySchedule(companyId, editingCompany.schedule_id, schedulePayload)
+      : await adminApi.saveCompanySchedule(companyId, schedulePayload);
 
-  function handleSaveHoliday(e) {
-    e.preventDefault();
-    setHolidayError("");
-
-    if (!holidayForm.tanggal || !holidayForm.keterangan.trim()) {
-      setHolidayError("Tanggal dan keterangan hari libur wajib diisi.");
+    if (schRes && !schRes.ok) {
+      await syncAdminFromApi();
+      setCompanyError(
+        schRes.data?.message || "Perusahaan tersimpan, namun gagal menyimpan jadwal kerja."
+      );
       return;
     }
-
-    const current = loadAdminState();
-    const companyId = holidayForm.perusahaan_id ? Number(holidayForm.perusahaan_id) : null;
-    const companyName = companyId
-      ? (current.perusahaans || []).find((c) => Number(c.id) === companyId)?.nama || "Perusahaan"
-      : "Seluruh Perusahaan (Nasional/Sekolah)";
-
-    const newHoliday = {
-      id: Date.now(),
-      perusahaan_id: companyId,
-      tanggal: holidayForm.tanggal,
-      keterangan: holidayForm.keterangan.trim(),
-    };
-
-    const nextHolidays = [newHoliday, ...(current.hariLiburs || [])].sort((a, b) =>
-      a.tanggal.localeCompare(b.tanggal)
-    );
-    const nextAudit = appendAuditLog(current, {
-      actor_name: admin?.name || "Admin Pokja PKL",
-      action: "hari_libur.created",
-      target: `${newHoliday.tanggal} — ${newHoliday.keterangan}`,
-      detail: `Diterapkan untuk ${companyName}.`,
-    });
-
-    saveAdminState({
-      ...current,
-      hariLiburs: nextHolidays,
-      auditLogs: nextAudit,
-    });
-    setHolidayModalOpen(false);
   }
 
-  function handleDeleteHoliday(holiday) {
-    const current = loadAdminState();
-    const nextHolidays = (current.hariLiburs || []).filter((h) => h.id !== holiday.id);
-    const nextAudit = appendAuditLog(current, {
-      actor_name: admin?.name || "Admin Pokja PKL",
-      action: "hari_libur.deleted",
-      target: `${holiday.tanggal} — ${holiday.keterangan}`,
-      detail: "Entri hari libur dihapus dari kalender absensi.",
-    });
+  await syncAdminFromApi();
+  setCompanyModalOpen(false);
+} finally {
+  setSubmitting(false);
+}
+}
 
-    saveAdminState({
-      ...current,
-      hariLiburs: nextHolidays,
-      auditLogs: nextAudit,
-    });
+async function handleToggleCompanyActive(comp) {
+const res = await adminApi.updatePerusahaan(comp.id, {
+  is_active: !comp.is_active,
+});
+if (!res || !res.ok) {
+  window.alert(res?.data?.message || "Gagal mengubah status aktif perusahaan.");
+  return;
+}
+await syncAdminFromApi();
+}
+
+function openAddHoliday(defaultCompanyId = "") {
+setHolidayError("");
+setHolidayForm({
+  perusahaan_id: defaultCompanyId ? String(defaultCompanyId) : "",
+  tanggal: "",
+  keterangan: "",
+});
+setHolidayModalOpen(true);
+}
+
+async function handleSaveHoliday(e) {
+e.preventDefault();
+setHolidayError("");
+
+if (!holidayForm.tanggal || !holidayForm.keterangan.trim()) {
+  setHolidayError("Tanggal dan keterangan hari libur wajib diisi.");
+  return;
+}
+
+const current = loadAdminState();
+const targets = holidayForm.perusahaan_id
+  ? (current.perusahaans || []).filter(
+      (c) => Number(c.id) === Number(holidayForm.perusahaan_id)
+    )
+  : current.perusahaans || [];
+
+if (targets.length === 0) {
+  setHolidayError("Tambahkan minimal satu perusahaan mitra terlebih dahulu.");
+  return;
+}
+
+setSubmitting(true);
+try {
+  const results = await Promise.all(
+    targets.map((c) =>
+      adminApi.createCompanyHoliday(c.id, {
+        perusahaan_schedule_id: c.schedule_id || null,
+        date: holidayForm.tanggal,
+        label: holidayForm.keterangan.trim(),
+        is_full_day: true,
+      })
+    )
+  );
+
+  const failed = results.find((r) => !r || !r.ok);
+  if (failed && targets.length === 1) {
+    setHolidayError(failed.data?.message || "Gagal menyimpan tanggal hari libur.");
+    return;
   }
 
-  const companyMap = useMemo(() => {
+  await syncAdminFromApi();
+  setHolidayModalOpen(false);
+} finally {
+  setSubmitting(false);
+}
+}
+
+async function handleDeleteHoliday(holiday) {
+if (!holiday.perusahaan_id) return;
+const res = await adminApi.deleteCompanyHoliday(holiday.perusahaan_id, holiday.id);
+if (!res || !res.ok) {
+  window.alert(res?.data?.message || "Gagal menghapus hari libur.");
+  return;
+}
+await syncAdminFromApi();
+}
+
+const companyMap = useMemo(() => {
     const map = {};
     (state.perusahaans || []).forEach((c) => {
       map[Number(c.id)] = c;
@@ -733,7 +737,7 @@ export default function AdminPerusahaan() {
 
       {/* Modal Tambah / Edit Perusahaan */}
       {companyModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
           <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-slate-200 bg-white p-6 shadow-xl">
             <div className="flex items-start justify-between border-b border-slate-100 pb-4">
               <div>
@@ -975,7 +979,7 @@ export default function AdminPerusahaan() {
 
       {/* Modal Tambah Hari Libur */}
       {holidayModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
           <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-xl">
             <div className="flex items-start justify-between border-b border-slate-100 pb-3">
               <div>

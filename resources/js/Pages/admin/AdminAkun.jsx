@@ -18,10 +18,9 @@ import {
 import { getAdminSession } from "../../utils/adminAuth";
 import {
   adminApi,
-  appendAuditLog,
   loadAdminState,
   onAdminDataChange,
-  saveAdminState,
+  syncAdminFromApi,
 } from "../../utils/adminData";
 
 const ROLE_META = {
@@ -315,78 +314,35 @@ export default function AdminAkun() {
 
     setSubmitting(true);
     try {
-      const current = loadAdminState();
-      let nextUsers;
-      let nextAudit;
-
       if (editingUser) {
         const res = await adminApi.updateUser(editingUser.id, basePayload);
         if (!res || !res.ok) {
           setFormError(res?.data?.message || `Gagal menyimpan akun ke server (HTTP ${res?.status || "Offline"}).`);
           return;
         }
-
-        nextUsers = current.users.map((u) =>
-          u.id === editingUser.id ? { ...u, ...basePayload } : u
-        );
-        const companyInfo =
-          form.role === "mentor"
-            ? ` pada ${companyMap[Number(form.perusahaan_id)]?.nama || "Perusahaan"}`
-            : "";
-        nextAudit = appendAuditLog(current, {
-          actor_name: admin?.name || "Admin Pokja PKL",
-          action: "user.updated",
-          target_label: `${name} <${email}>`,
-          summary: `Memperbarui data akun ${name} (${ROLE_META[form.role]?.label || form.role})${companyInfo}.`,
-        });
+        await syncAdminFromApi();
+        setModalOpen(false);
       } else {
         const res = await adminApi.createUser(basePayload);
         if (!res || !res.ok) {
           setFormError(res?.data?.message || `Gagal menyimpan akun ke server (HTTP ${res?.status || "Offline"}).`);
           return;
         }
-
-        const apiData = res?.ok ? res.data?.data : null;
-        const tempPassword = apiData?.temporary_password || generateTempPassword();
-        const createdId = apiData?.user?.id || Date.now();
-
-        const newUser = {
-          id: createdId,
-          ...basePayload,
-          role: form.role,
-          must_change_password: true,
-        };
-        nextUsers = [newUser, ...current.users];
-        const detailText =
-          form.role === "mentor"
-            ? `Akun mentor dibuat untuk ${companyMap[Number(form.perusahaan_id)]?.nama || "DUDI"} berdasarkan surat balasan ${form.nomor_surat_balasan.trim()}.`
-            : `Menerbitkan akun baru untuk ${name} (${ROLE_META[form.role]?.label || form.role}).`;
-
-        nextAudit = appendAuditLog(current, {
-          actor_name: admin?.name || "Admin Pokja PKL",
-          action: "user.created",
-          target_label: `${name} <${email}>`,
-          summary: detailText,
-        });
-
-        setIssuedCredential({
-          title: "Akun Berhasil Diterbitkan",
-          name,
-          email,
-          roleLabel: ROLE_META[form.role]?.label || form.role,
-          tempPassword,
-        });
-        setCopied(false);
+        const apiData = res.data?.data || {};
+        const tempPassword = apiData.temporary_password;
+        await syncAdminFromApi();
+        if (tempPassword) {
+          setIssuedCredential({
+            title: "Akun Berhasil Diterbitkan",
+            name,
+            email,
+            roleLabel: ROLE_META[form.role]?.label || form.role,
+            tempPassword,
+          });
+          setCopied(false);
+        }
+        setModalOpen(false);
       }
-
-      const draftState = {
-        ...current,
-        users: nextUsers,
-        auditLogs: nextAudit,
-      };
-      draftState.peringatanDini = syncSystemWarnings(draftState);
-      saveAdminState(draftState);
-      setModalOpen(false);
     } finally {
       setSubmitting(false);
     }
@@ -396,65 +352,36 @@ export default function AdminAkun() {
     if (user.role === "admin") return;
 
     const res = await adminApi.resetUserPassword(user.id);
-    const tempPassword = res?.ok
-      ? res.data?.data?.temporary_password || generateTempPassword()
-      : generateTempPassword();
+    if (!res || !res.ok) {
+      window.alert(res?.data?.message || "Gagal mereset kata sandi pengguna.");
+      return;
+    }
 
-    const current = loadAdminState();
-    const nextUsers = current.users.map((u) =>
-      u.id === user.id ? { ...u, must_change_password: true } : u
-    );
-    const nextAudit = appendAuditLog(current, {
-      actor_name: admin?.name || "Admin Pokja PKL",
-      action: "user.password_reset",
-      target_label: `${user.name} <${user.email}>`,
-      summary: `Mereset kata sandi sementara untuk ${user.name} (${ROLE_META[user.role]?.label || user.role}).`,
-    });
+    const tempPassword = res.data?.data?.temporary_password;
+    await syncAdminFromApi();
 
-    const draftState = {
-      ...current,
-      users: nextUsers,
-      auditLogs: nextAudit,
-    };
-    draftState.peringatanDini = syncSystemWarnings(draftState);
-    saveAdminState(draftState);
-
-    setIssuedCredential({
-      title: "Password Sementara Berhasil Dibuat",
-      name: user.name,
-      email: user.email,
-      roleLabel: ROLE_META[user.role]?.label || user.role,
-      tempPassword,
-    });
-    setCopied(false);
+    if (tempPassword) {
+      setIssuedCredential({
+        title: "Password Sementara Berhasil Dibuat",
+        name: user.name,
+        email: user.email,
+        roleLabel: ROLE_META[user.role]?.label || user.role,
+        tempPassword,
+      });
+      setCopied(false);
+    }
   }
 
   async function handleToggleActive(user) {
     if (user.role === "admin" || (admin?.email && user.email === admin.email)) return;
 
-    await adminApi.toggleUserStatus(user.id);
+    const res = await adminApi.toggleUserStatus(user.id);
+    if (!res || !res.ok) {
+      window.alert(res?.data?.message || "Gagal mengubah status aktif akun.");
+      return;
+    }
 
-    const nextStatus = !user.is_active;
-    const current = loadAdminState();
-    const nextUsers = current.users.map((u) =>
-      u.id === user.id ? { ...u, is_active: nextStatus } : u
-    );
-    const nextAudit = appendAuditLog(current, {
-      actor_name: admin?.name || "Admin Pokja PKL",
-      action: nextStatus ? "user.activated" : "user.deactivated",
-      target_label: `${user.name} <${user.email}>`,
-      summary: nextStatus
-        ? `Mengaktifkan kembali akun ${user.name} (${user.role}).`
-        : `Menonaktifkan akun ${user.name} (${user.role}) tanpa menghapus riwayat data.`,
-    });
-
-    const draftState = {
-      ...current,
-      users: nextUsers,
-      auditLogs: nextAudit,
-    };
-    draftState.peringatanDini = syncSystemWarnings(draftState);
-    saveAdminState(draftState);
+    await syncAdminFromApi();
   }
 
   function copyCredentialText() {

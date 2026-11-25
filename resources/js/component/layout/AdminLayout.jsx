@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, router, usePage } from "@inertiajs/react";
 import {
   Building2,
@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { Outlet } from "../../utils/router";
 import { getAdminSession, logoutAdmin } from "../../utils/adminAuth";
+import { syncAdminFromApi } from "../../utils/adminData";
 import Logo from "../../assets/logo smkn2 hd.png";
 
 const MENU_ADMIN = [
@@ -29,6 +30,10 @@ export default function AdminLayout() {
   const [buka, setBuka] = useState(false);
 
   const menu = useMemo(() => MENU_ADMIN, []);
+
+  useEffect(() => {
+    syncAdminFromApi();
+  }, [url]);
 
   const keluar = async () => {
     setBuka(false);

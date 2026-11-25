@@ -39,6 +39,34 @@ class ScheduleController extends BaseController
         );
     }
 
+    public function update(\Illuminate\Http\Request $request, Perusahaan $company, CompanyWorkSchedule $schedule)
+    {
+        if ($schedule->perusahaan_id !== $company->id) {
+            return $this->errorResponse('Schedule does not belong to this company.', 404);
+        }
+
+        $validated = $request->validate([
+            'effective_from' => ['sometimes', 'date'],
+            'effective_to' => ['nullable', 'date'],
+            'mode' => ['sometimes', 'in:wfo,wfh,hybrid'],
+            'timezone' => ['sometimes', 'string', 'timezone:all'],
+            'grace_minutes' => ['sometimes', 'integer', 'min:0', 'max:180'],
+            'radius' => ['nullable', 'integer', 'min:10', 'max:10000'],
+            'days' => ['sometimes', 'array', 'min:1', 'max:7'],
+            'days.*.day_of_week' => ['required_with:days', 'integer', 'between:0,6', 'distinct'],
+            'days.*.is_workday' => ['required_with:days', 'boolean'],
+            'days.*.start_time' => ['nullable', 'date_format:H:i'],
+            'days.*.end_time' => ['nullable', 'date_format:H:i'],
+        ]);
+
+        $updated = $this->scheduleService->updateSchedule($schedule, $validated);
+
+        return $this->successResponse(
+            new CompanyWorkScheduleResource($updated),
+            'Jadwal kerja perusahaan berhasil diperbarui'
+        );
+    }
+
     public function storeHoliday(StoreCompanyHolidayRequest $request, Perusahaan $company)
     {
         if ($request->filled('perusahaan_schedule_id')) {

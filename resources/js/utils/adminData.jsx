@@ -1,283 +1,43 @@
 import { api } from "./api";
 
-const STORAGE_KEY = "sipkl_admin_state_v1";
+const STORAGE_KEY = "sipkl_admin_state_v2";
 const EVENT_NAME = "admin-data-changed";
 
-const INITIAL_STATE = {
-  tahunAjaranAktif: "2026/2027",
-  users: [
-    {
-      id: 1,
-      name: "Admin Pokja PKL",
-      email: "admin@sipkl.sch.id",
-      role: "admin",
-      is_active: true,
-      must_change_password: false,
-      jabatan: "Ketua Pokja PKL",
-      no_telp: "081275001100",
-    },
-    {
-      id: 2,
-      name: "Budi Santoso, S.Kom",
-      email: "budi.guru@sipkl.sch.id",
-      role: "guru",
-      is_active: true,
-      must_change_password: false,
-      nip: "198704122015031002",
-      nuptk: "4744765666130102",
-      bidang_keahlian: "Rekayasa Perangkat Lunak (PPLG)",
-      no_telp: "081365002211",
-    },
-    {
-      id: 3,
-      name: "Rina Marlina, M.Pd",
-      email: "rina.guru@sipkl.sch.id",
-      role: "guru",
-      is_active: true,
-      must_change_password: true,
-      nip: "199008212018022004",
-      nuptk: "5153768669230113",
-      bidang_keahlian: "Pengembangan Gim & Web",
-      no_telp: "081266113322",
-    },
-    {
-      id: 4,
-      name: "Andi Pratama",
-      email: "andi.mentor@netviro.id",
-      role: "mentor",
-      is_active: true,
-      must_change_password: false,
-      perusahaan_id: 1,
-      jabatan: "Lead Frontend Engineer",
-      no_telp: "082170004455",
-      nomor_surat_balasan: "SB/NVR/2026/014",
-    },
-    {
-      id: 5,
-      name: "Dedi Kurniawan",
-      email: "dedi.mentor@netviro.id",
-      role: "mentor",
-      is_active: true,
-      must_change_password: false,
-      perusahaan_id: 1,
-      jabatan: "Backend & DevOps Mentor",
-      no_telp: "082170004499",
-      nomor_surat_balasan: "SB/NVR/2026/014",
-    },
-    {
-      id: 6,
-      name: "Siti Rahmawati",
-      email: "siti.mentor@riautech.co.id",
-      role: "mentor",
-      is_active: false,
-      must_change_password: false,
-      perusahaan_id: 2,
-      jabatan: "IT Supervisor",
-      no_telp: "085271008899",
-      nomor_surat_balasan: "SB/RT/2026/009",
-    },
-    {
-      id: 7,
-      name: "Nasya Putri",
-      email: "nasya.siswa@sipkl.sch.id",
-      role: "siswa",
-      is_active: true,
-      must_change_password: false,
-      nisn: "0082301045",
-      kelas: "XI PPLG 1",
-      jurusan: "PPLG",
-      no_telp: "082284001201",
-    },
-    {
-      id: 8,
-      name: "Rizky Ramadhan",
-      email: "rizky.siswa@sipkl.sch.id",
-      role: "siswa",
-      is_active: true,
-      must_change_password: true,
-      nisn: "0082301046",
-      kelas: "XI PPLG 1",
-      jurusan: "PPLG",
-      no_telp: "082284001202",
-    },
-    {
-      id: 9,
-      name: "Fajar Nugroho",
-      email: "fajar.siswa@sipkl.sch.id",
-      role: "siswa",
-      is_active: true,
-      must_change_password: false,
-      nisn: "0082301047",
-      kelas: "XI PPLG 2",
-      jurusan: "PPLG",
-      no_telp: "082284001203",
-    },
-  ],
-  perusahaans: [
-    {
-      id: 1,
-      nama: "PT Netviro Digital Nusantara",
-      bidang_usaha: "Software House & IT Consultant",
-      alamat: "Jl. Jend. Sudirman No. 188, Pekanbaru",
-      no_telp: "0761-889900",
-      email: "hr@netviro.id",
-      latitude: 0.507068,
-      longitude: 101.447779,
-      radius_absensi: 100,
-      jam_masuk: "08:00",
-      jam_pulang: "17:00",
-      toleransi_telat: 15,
-      hari_kerja: ["Senin", "Selasa", "Rabu", "Kamis", "Jumat"],
-      mode_kerja: "Hybrid",
-      is_active: true,
-    },
-    {
-      id: 2,
-      nama: "CV Riau Tech Solusindo",
-      bidang_usaha: "Infrastruktur Jaringan & Sistem Informasi",
-      alamat: "Jl. HR. Soebrantas Km. 10, Panam, Pekanbaru",
-      no_telp: "0761-771122",
-      email: "info@riautech.co.id",
-      latitude: 0.464821,
-      longitude: 101.385412,
-      radius_absensi: 150,
-      jam_masuk: "08:30",
-      jam_pulang: "16:30",
-      toleransi_telat: 10,
-      hari_kerja: ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"],
-      mode_kerja: "WFO",
-      is_active: true,
-    },
-  ],
-  penempatans: [
-    {
-      id: 101,
-      siswa_id: 7,
-      perusahaan_id: 1,
-      guru_id: 2,
-      tahun_ajaran: "2026/2027",
-      tanggal_mulai: "2026-07-01",
-      tanggal_selesai: null,
-      status: "Aktif",
-      alasan_perubahan: null,
-    },
-    {
-      id: 102,
-      siswa_id: 8,
-      perusahaan_id: 2,
-      guru_id: 2,
-      tahun_ajaran: "2026/2027",
-      tanggal_mulai: "2026-07-01",
-      tanggal_selesai: "2026-08-15",
-      status: "Pindah",
-      alasan_perubahan: "Penyesuaian divisi pengembangan aplikasi web atas persetujuan sekolah & DUDI.",
-    },
-    {
-      id: 103,
-      siswa_id: 8,
-      perusahaan_id: 1,
-      guru_id: 2,
-      tahun_ajaran: "2026/2027",
-      tanggal_mulai: "2026-08-16",
-      tanggal_selesai: null,
-      status: "Aktif",
-      alasan_perubahan: null,
-    },
-    {
-      id: 104,
-      siswa_id: 9,
-      perusahaan_id: 2,
-      guru_id: 3,
-      tahun_ajaran: "2026/2027",
-      tanggal_mulai: "2026-07-01",
-      tanggal_selesai: null,
-      status: "Aktif",
-      alasan_perubahan: null,
-    },
-  ],
-  hariLiburs: [
-    {
-      id: 1,
-      perusahaan_id: null,
-      tanggal: "2026-08-17",
-      keterangan: "Hari Kemerdekaan RI",
-    },
-  ],
-  penilaianAkhirs: [
-    {
-      id: 1,
-      penempatan_id: 101,
-      siswa_id: 7,
-      nilai_technical: 92,
-      nilai_attitude: 90,
-      nilai_academic: 88,
-      nilai_report: 90,
-      nilai_mentor: 91,
-      nilai_guru: 89,
-      nilai_akhir: 90,
-      status: "finalized",
-      catatan_mentor: "Sangat baik dalam slicing UI React dan kolaborasi tim.",
-      catatan_guru: "Laporan lengkap dan sesuai kompetensi PPLG.",
-      is_override_admin: false,
-      bukti_override_nama: null,
-      finalized_at: "2026-11-20 10:15",
-    },
-    {
-      id: 2,
-      penempatan_id: 104,
-      siswa_id: 9,
-      nilai_technical: null,
-      nilai_attitude: null,
-      nilai_academic: 87,
-      nilai_report: 85,
-      nilai_mentor: null,
-      nilai_guru: 86,
-      nilai_akhir: null,
-      status: "scoring",
-      catatan_mentor: null,
-      catatan_guru: "Nilai akademik & laporan sudah diinput guru pembimbing.",
-      is_override_admin: false,
-      bukti_override_nama: null,
-      finalized_at: null,
-    },
-  ],
-  peringatanDini: [
-    {
-      id: "warn-1",
-      tingkat: "tinggi",
-      judul: "Mentor Industri Tidak Aktif Menjelang Penilaian",
-      deskripsi: "Fajar Nugroho (CV Riau Tech Solusindo) belum memiliki nilai industri karena akun mentor nonaktif.",
-      tautan: "/admin/monitoring",
-      labelAksi: "Tinjau Finalisasi Darurat",
-    },
-    {
-      id: "warn-2",
-      tingkat: "sedang",
-      judul: "2 Akun Masih Menggunakan Password Sementara",
-      deskripsi: "Rina Marlina, M.Pd (Guru) dan Rizky Ramadhan (Siswa) belum mengganti password awal.",
-      tautan: "/admin/akun",
-      labelAksi: "Cek Status Akun",
-    },
-  ],
-  auditLogs: [
-    {
-      id: 1,
-      actor_name: "Admin Pokja PKL",
-      action: "placement.transferred",
-      target_label: "Rizky Ramadhan (NISN 0082301046)",
-      summary: "Status penempatan lama diubah ke Pindah; baris penempatan baru Aktif dibuat di PT Netviro Digital Nusantara.",
-      created_at: "2026-08-16 09:10",
-    },
-    {
-      id: 2,
-      actor_name: "Admin Pokja PKL",
-      action: "user.created",
-      target_label: "Andi Pratama (Mentor Industri)",
-      summary: "Akun mentor dibuat berdasarkan surat balasan resmi SB/NVR/2026/014.",
-      created_at: "2026-06-28 14:22",
-    },
-  ],
+const DAY_INDEX_TO_NAME = [
+  "Minggu",
+  "Senin",
+  "Selasa",
+  "Rabu",
+  "Kamis",
+  "Jumat",
+  "Sabtu",
+];
+
+export const DAY_NAME_TO_INDEX = {
+  Minggu: 0,
+  Senin: 1,
+  Selasa: 2,
+  Rabu: 3,
+  Kamis: 4,
+  Jumat: 5,
+  Sabtu: 6,
 };
+
+const EMPTY_STATE = {
+  loaded: false,
+  tahunAjaranAktif: "2026/2027",
+  activePeriodId: null,
+  periods: [],
+  users: [],
+  perusahaans: [],
+  hariLiburs: [],
+  penempatans: [],
+  penilaianAkhirs: [],
+  peringatanDini: [],
+  auditLogs: [],
+};
+
+let memoryState = { ...EMPTY_STATE };
 
 function normalizeUserRecord(u) {
   if (!u || typeof u !== "object") return u;
@@ -291,7 +51,8 @@ function normalizeUserRecord(u) {
     nuptk: u.nuptk ?? p.nuptk ?? "",
     bidang_keahlian: u.bidang_keahlian ?? p.bidang_keahlian ?? "",
     perusahaan_id: u.perusahaan_id ?? p.perusahaan_id ?? null,
-    nomor_surat_balasan: u.nomor_surat_balasan ?? p.nomor_surat_balasan ?? u.surat_balasan_ref ?? "",
+    nomor_surat_balasan:
+      u.nomor_surat_balasan ?? p.nomor_surat_balasan ?? u.surat_balasan_ref ?? "",
     jabatan: u.jabatan ?? p.jabatan ?? "",
     no_telp: u.no_telp ?? p.no_telp ?? "",
     alamat: u.alamat ?? p.alamat ?? "",
@@ -310,6 +71,7 @@ function normalizePlacementRecord(p) {
     ...p,
     siswa_id: p.siswa?.user_id ?? p.siswa_id,
     guru_id: p.teacher?.user_id ?? p.guru_id,
+    mentor_id: p.mentor?.user_id ?? p.mentor_id,
     tanggal_mulai: p.tanggal_mulai ?? p.start_date,
     tanggal_selesai: p.tanggal_selesai ?? p.end_date ?? null,
     status: statusMap[p.status] || p.status || "Aktif",
@@ -318,50 +80,136 @@ function normalizePlacementRecord(p) {
   };
 }
 
-export function loadAdminState() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(INITIAL_STATE));
-      return INITIAL_STATE;
-    }
-    const parsed = JSON.parse(raw);
-    return {
-      ...INITIAL_STATE,
-      ...parsed,
-      users: (parsed.users || INITIAL_STATE.users).map(normalizeUserRecord),
-      penempatans: (parsed.penempatans || INITIAL_STATE.penempatans).map(normalizePlacementRecord),
-    };
-  } catch {
-    return INITIAL_STATE;
+function normalizeAssessmentRecord(a) {
+  if (!a || typeof a !== "object") return a;
+  const scores = Array.isArray(a.scores) ? a.scores : [];
+  const tech = scores.find((s) => s.category === "technical");
+  const att = scores.find((s) => s.category === "attitude");
+  const finalizations = Array.isArray(a.finalizations) ? a.finalizations : [];
+  const emergencyEntry = finalizations.find((f) => f.source === "emergency");
+  const latestFinalization = finalizations[finalizations.length - 1] || null;
+
+  const industryAvg =
+    tech && att
+      ? Math.round((Number(tech.score) + Number(att.score)) / 2)
+      : tech
+      ? Number(tech.score)
+      : att
+      ? Number(att.score)
+      : null;
+
+  return {
+    ...a,
+    penempatan_id: a.placement_id ?? a.penempatan_id,
+    siswa_id: a.placement?.siswa?.user_id ?? a.siswa_id ?? null,
+    nilai_technical: tech ? Number(tech.score) : null,
+    nilai_attitude: att ? Number(att.score) : null,
+    nilai_mentor: industryAvg,
+    nilai_akhir:
+      a.calculated_total !== null && a.calculated_total !== undefined
+        ? Number(a.calculated_total)
+        : null,
+    catatan_mentor:
+      emergencyEntry?.reason || tech?.comment || att?.comment || null,
+    is_override_admin: Boolean(emergencyEntry),
+    bukti_override_nama: emergencyEntry ? "Dokumen Bukti Terverifikasi" : null,
+    finalized_at: a.finalized_at ?? latestFinalization?.created_at ?? null,
+  };
+}
+
+function normalizeCompanyWithSchedules(company, schedules = []) {
+  const modeLabelMap = { wfo: "WFO", wfh: "WFH", hybrid: "Hybrid" };
+  const activeSchedule = Array.isArray(schedules) && schedules.length > 0 ? schedules[0] : null;
+  const days = Array.isArray(activeSchedule?.days) ? activeSchedule.days : [];
+  const workdays = days.filter((d) => d.is_workday);
+  const firstWorkday = workdays[0] || days[0] || null;
+
+  const hariKerja =
+    workdays.length > 0
+      ? workdays
+          .sort((a, b) => Number(a.day_of_week) - Number(b.day_of_week))
+          .map((d) => DAY_INDEX_TO_NAME[Number(d.day_of_week)])
+          .filter(Boolean)
+      : ["Senin", "Selasa", "Rabu", "Kamis", "Jumat"];
+
+  return {
+    ...company,
+    schedule_id: activeSchedule?.id ?? null,
+    mode_kerja:
+      modeLabelMap[String(activeSchedule?.mode || "").toLowerCase()] ||
+      company.mode_kerja ||
+      "WFO",
+    jam_masuk: firstWorkday?.start_time ? String(firstWorkday.start_time).slice(0, 5) : "08:00",
+    jam_pulang: firstWorkday?.end_time ? String(firstWorkday.end_time).slice(0, 5) : "17:00",
+    toleransi_telat: Number(activeSchedule?.grace_minutes ?? 15),
+    hari_kerja: hariKerja,
+    is_active: Boolean(company.is_active),
+  };
+}
+
+function buildSystemWarnings(state) {
+  const warnings = [];
+  const pendingNoMentor = (state.penempatans || []).filter((p) => {
+    if (p.status !== "Aktif" && p.status !== "Selesai" && p.status !== "Diputus") return false;
+    const evalRec = (state.penilaianAkhirs || []).find(
+      (n) => Number(n.penempatan_id) === Number(p.id)
+    );
+    if (evalRec && evalRec.nilai_akhir !== null) return false;
+    const activeMentors = (state.users || []).filter(
+      (u) =>
+        u.role === "mentor" &&
+        u.is_active &&
+        Number(u.perusahaan_id) === Number(p.perusahaan_id)
+    );
+    return activeMentors.length === 0 || p.status === "Diputus";
+  });
+
+  if (pendingNoMentor.length > 0) {
+    warnings.push({
+      id: "warn-mentor",
+      tingkat: "tinggi",
+      judul: `${pendingNoMentor.length} Siswa Membutuhkan Finalisasi Darurat Nilai`,
+      deskripsi:
+        "Mentor industri tidak aktif atau penempatan berstatus diputus sehingga nilai akhir perlu disahkan admin berdasarkan lembar nilai perusahaan.",
+      tautan: "/admin/monitoring",
+      labelAksi: "Tinjau Finalisasi Darurat",
+    });
   }
+
+  const tempPwdUsers = (state.users || []).filter(
+    (u) => u.role !== "admin" && u.must_change_password && u.is_active
+  );
+  if (tempPwdUsers.length > 0) {
+    warnings.push({
+      id: "warn-pwd",
+      tingkat: "sedang",
+      judul: `${tempPwdUsers.length} Akun Masih Menggunakan Password Sementara`,
+      deskripsi: `${tempPwdUsers
+        .slice(0, 2)
+        .map((u) => u.name)
+        .join(", ")} belum mengganti kata sandi awal.`,
+      tautan: "/admin/akun",
+      labelAksi: "Cek Status Akun",
+    });
+  }
+
+  return warnings;
+}
+
+export function loadAdminState() {
+  return memoryState;
 }
 
 export function saveAdminState(nextState) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
+  memoryState = {
+    ...memoryState,
+    ...nextState,
+  };
   window.dispatchEvent(new Event(EVENT_NAME));
 }
 
-export function appendAuditLog(
-  state,
-  { actor_name = "Admin Pokja PKL", action, target, target_label, detail, summary }
-) {
-  const now = new Date();
-  const stamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(
-    now.getDate()
-  ).padStart(2, "0")} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-
-  return [
-    {
-      id: Date.now(),
-      actor_name,
-      action,
-      target_label: target_label || target || "-",
-      summary: summary || detail || "-",
-      created_at: stamp,
-    },
-    ...(state.auditLogs || []),
-  ];
+export function appendAuditLog(state) {
+  return state.auditLogs || [];
 }
 
 export function onAdminDataChange(fn) {
@@ -372,11 +220,16 @@ export function onAdminDataChange(fn) {
 export function getAdminSummary() {
   const s = loadAdminState();
   const penempatanAktif = s.penempatans.filter((p) => p.status === "Aktif");
-  const penempatanHistori = s.penempatans.filter((p) => p.status === "Pindah" || p.status === "Diputus");
+  const penempatanHistori = s.penempatans.filter(
+    (p) => p.status === "Pindah" || p.status === "Diputus"
+  );
   const dudiAktif = s.perusahaans.filter((d) => d.is_active);
   const guruAktif = s.users.filter((u) => u.role === "guru" && u.is_active);
   const mentorAktif = s.users.filter((u) => u.role === "mentor" && u.is_active);
-  const nilaiBelumFinal = s.penilaianAkhirs.filter((n) => n.nilai_akhir === null);
+  const nilaiBelumFinal = penempatanAktif.filter((p) => {
+    const rec = s.penilaianAkhirs.find((n) => Number(n.penempatan_id) === Number(p.id));
+    return !rec || rec.nilai_akhir === null;
+  });
 
   return {
     tahunAjaranAktif: s.tahunAjaranAktif,
@@ -398,29 +251,73 @@ export function getAdminSummary() {
 }
 
 function unwrapList(res) {
-  if (!res?.ok) return null;
+  if (!res?.ok) return [];
   if (Array.isArray(res.data)) return res.data;
   if (Array.isArray(res.data?.data)) return res.data.data;
-  return null;
+  return [];
 }
 
 export const adminApi = {
   async fetchAll() {
-    const [usersRes, companiesRes, placementsRes, assessmentsRes, auditRes] = await Promise.all([
-      api("/api/admin/users"),
-      api("/api/admin/perusahaans"),
-      api("/api/admin/placements"),
-      api("/api/admin/assessments"),
-      api("/api/admin/audit-logs"),
-    ]);
+    const [usersRes, companiesRes, placementsRes, assessmentsRes, auditRes, periodsRes] =
+      await Promise.all([
+        api("/api/admin/users"),
+        api("/api/admin/perusahaans"),
+        api("/api/admin/placements"),
+        api("/api/admin/assessments"),
+        api("/api/admin/audit-logs"),
+        api("/api/admin/periods"),
+      ]);
+
+    const rawCompanies = unwrapList(companiesRes);
+    const schedulePairs = await Promise.all(
+      rawCompanies.map(async (comp) => {
+        const schRes = await api(`/api/admin/companies/${comp.id}/schedules`);
+        return [comp.id, unwrapList(schRes)];
+      })
+    );
+    const schedulesByCompany = Object.fromEntries(schedulePairs);
+
+    const normalizedCompanies = rawCompanies.map((comp) =>
+      normalizeCompanyWithSchedules(comp, schedulesByCompany[comp.id] || [])
+    );
+
+    const holidays = [];
+    rawCompanies.forEach((comp) => {
+      const compSchedules = schedulesByCompany[comp.id] || [];
+      compSchedules.forEach((sch) => {
+        (sch.holidays || []).forEach((h) => {
+          holidays.push({
+            id: h.id,
+            perusahaan_id: comp.id,
+            schedule_id: sch.id,
+            tanggal: h.date ?? h.tanggal,
+            keterangan: h.label ?? h.keterangan,
+          });
+        });
+      });
+    });
+    holidays.sort((a, b) => String(a.tanggal).localeCompare(String(b.tanggal)));
+
+    const periods = unwrapList(periodsRes);
+    const activePeriod = periods.find((p) => p.status === "active") || periods[0] || null;
 
     return {
-      ok: usersRes.ok || companiesRes.ok || placementsRes.ok || assessmentsRes.ok || auditRes.ok,
-      users: unwrapList(usersRes)?.map(normalizeUserRecord) || null,
-      perusahaans: unwrapList(companiesRes),
-      penempatans: unwrapList(placementsRes)?.map(normalizePlacementRecord) || null,
-      penilaianAkhirs: unwrapList(assessmentsRes),
+      ok:
+        usersRes.ok ||
+        companiesRes.ok ||
+        placementsRes.ok ||
+        assessmentsRes.ok ||
+        auditRes.ok,
+      users: unwrapList(usersRes).map(normalizeUserRecord),
+      perusahaans: normalizedCompanies,
+      hariLiburs: holidays,
+      penempatans: unwrapList(placementsRes).map(normalizePlacementRecord),
+      penilaianAkhirs: unwrapList(assessmentsRes).map(normalizeAssessmentRecord),
       auditLogs: unwrapList(auditRes),
+      periods,
+      activePeriodId: activePeriod?.id ?? null,
+      tahunAjaranAktif: activePeriod?.name ?? "2026/2027",
     };
   },
 
@@ -448,24 +345,63 @@ export const adminApi = {
     return api(`/api/admin/perusahaans/${id}`, { method: "PUT", body: payload });
   },
 
+  saveCompanySchedule(companyId, payload) {
+    return api(`/api/admin/companies/${companyId}/schedules`, {
+      method: "POST",
+      body: payload,
+    });
+  },
+
+  updateCompanySchedule(companyId, scheduleId, payload) {
+    return api(`/api/admin/companies/${companyId}/schedules/${scheduleId}`, {
+      method: "PUT",
+      body: payload,
+    });
+  },
+
+  createCompanyHoliday(companyId, payload) {
+    return api(`/api/admin/companies/${companyId}/holidays`, {
+      method: "POST",
+      body: payload,
+    });
+  },
+
+  deleteCompanyHoliday(companyId, holidayId) {
+    return api(`/api/admin/companies/${companyId}/holidays/${holidayId}`, {
+      method: "DELETE",
+    });
+  },
+
   createPlacement(payload) {
     return api("/api/admin/placements", { method: "POST", body: payload });
   },
 
   changePlacementTeacher(placementId, payload) {
-    return api(`/api/admin/placements/${placementId}/teacher`, { method: "PATCH", body: payload });
+    return api(`/api/admin/placements/${placementId}/teacher`, {
+      method: "PATCH",
+      body: payload,
+    });
   },
 
   transferPlacement(placementId, payload) {
-    return api(`/api/admin/placements/${placementId}/transfer`, { method: "POST", body: payload });
+    return api(`/api/admin/placements/${placementId}/transfer`, {
+      method: "POST",
+      body: payload,
+    });
   },
 
   terminatePlacement(placementId, payload) {
-    return api(`/api/admin/placements/${placementId}/terminate`, { method: "POST", body: payload });
+    return api(`/api/admin/placements/${placementId}/terminate`, {
+      method: "POST",
+      body: payload,
+    });
   },
 
   completePlacement(placementId, payload) {
-    return api(`/api/admin/placements/${placementId}/complete`, { method: "POST", body: payload });
+    return api(`/api/admin/placements/${placementId}/complete`, {
+      method: "POST",
+      body: payload,
+    });
   },
 
   emergencyFinalizeAssessment(
@@ -495,17 +431,30 @@ export const adminApi = {
 };
 
 export async function syncAdminFromApi() {
+  try {
+    localStorage.removeItem("sipkl_admin_state_v1");
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+
   const remote = await adminApi.fetchAll();
-  if (!remote.ok) return loadAdminState();
-  const current = loadAdminState();
+  if (!remote.ok) return memoryState;
+
   const next = {
-    ...current,
-    ...(remote.users ? { users: remote.users } : {}),
-    ...(remote.perusahaans ? { perusahaans: remote.perusahaans } : {}),
-    ...(remote.penempatans ? { penempatans: remote.penempatans } : {}),
-    ...(remote.penilaianAkhirs ? { penilaianAkhirs: remote.penilaianAkhirs } : {}),
-    ...(remote.auditLogs ? { auditLogs: remote.auditLogs } : {}),
+    ...memoryState,
+    loaded: true,
+    users: remote.users,
+    perusahaans: remote.perusahaans,
+    hariLiburs: remote.hariLiburs,
+    penempatans: remote.penempatans,
+    penilaianAkhirs: remote.penilaianAkhirs,
+    auditLogs: remote.auditLogs,
+    periods: remote.periods,
+    activePeriodId: remote.activePeriodId,
+    tahunAjaranAktif: remote.tahunAjaranAktif,
   };
+  next.peringatanDini = buildSystemWarnings(next);
   saveAdminState(next);
   return next;
 }

@@ -66,6 +66,7 @@ Route::middleware(['auth:sanctum', 'active', 'role:admin'])->prefix('admin')->gr
 
     Route::get('companies/{company}/schedules', [AdminScheduleController::class, 'index']);
     Route::post('companies/{company}/schedules', [AdminScheduleController::class, 'store']);
+    Route::put('companies/{company}/schedules/{schedule}', [AdminScheduleController::class, 'update']);
     Route::post('companies/{company}/holidays', [AdminScheduleController::class, 'storeHoliday']);
     Route::delete('companies/{company}/holidays/{holiday}', [AdminScheduleController::class, 'destroyHoliday']);
 
