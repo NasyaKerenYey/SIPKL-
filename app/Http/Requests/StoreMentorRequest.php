@@ -2,8 +2,6 @@
 
 namespace App\Http\Requests;
 
-use Illuminate\Contracts\Validation\ValidationRule;
-
 class StoreMentorRequest extends BaseFormRequest
 {
     public function rules(): array
@@ -11,8 +9,9 @@ class StoreMentorRequest extends BaseFormRequest
         return [
             'user_id' => ['required', 'exists:users,id', 'unique:mentors,user_id'],
             'perusahaan_id' => ['required', 'exists:perusahaans,id'],
+            'nomor_surat_balasan' => ['required', 'string', 'max:100'],
             'jabatan' => ['nullable', 'string', 'max:255'],
-            'no_telp' => ['nullable', 'string', 'max:20'],
+            'no_telp' => ['nullable', 'regex:/^(?:\\+62|62|0)8[0-9]{7,12}$/'],
         ];
     }
 }

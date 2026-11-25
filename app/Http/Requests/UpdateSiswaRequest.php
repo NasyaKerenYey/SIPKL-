@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests;
 
-use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Validation\Rule;
 
 class UpdateSiswaRequest extends BaseFormRequest
@@ -10,12 +9,13 @@ class UpdateSiswaRequest extends BaseFormRequest
     public function rules(): array
     {
         $siswaId = $this->route('siswa');
-        
+
         return [
-            'nis' => ['sometimes', 'string', 'max:20', Rule::unique('siswas')->ignore($siswaId)],
+            'nisn' => ['sometimes', 'digits:10', Rule::unique('siswas', 'nisn')->ignore($siswaId)],
             'sekolah_id' => ['sometimes', 'exists:sekolahs,id'],
-            'jurusan' => ['sometimes', 'string', 'max:255'],
-            'no_telp' => ['nullable', 'string', 'max:20'],
+            'kelas' => ['sometimes', 'string', 'max:100'],
+            'jurusan' => ['nullable', 'string', 'max:255'],
+            'no_telp' => ['nullable', 'regex:/^(?:\\+62|62|0)8[0-9]{7,12}$/'],
             'alamat' => ['nullable', 'string'],
         ];
     }

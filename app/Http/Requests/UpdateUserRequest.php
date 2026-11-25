@@ -12,10 +12,9 @@ class UpdateUserRequest extends BaseFormRequest
         $userId = $this->route('user');
         
         return [
-            'name' => ['sometimes', 'string', 'max:255'],
+            'name' => ['sometimes', 'string', 'max:100'],
             'email' => ['sometimes', 'email', Rule::unique('users')->ignore($userId)],
             'password' => ['sometimes', 'string', 'min:8', 'confirmed'],
-            'role' => ['sometimes', 'in:admin,siswa,guru,mentor'],
             'is_active' => ['sometimes', 'boolean'],
         ];
     }

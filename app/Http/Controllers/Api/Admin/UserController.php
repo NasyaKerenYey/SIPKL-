@@ -6,8 +6,12 @@ use App\Http\Controllers\Api\BaseController;
 use App\Http\Requests\StoreUserRequest;
 use App\Http\Requests\UpdateUserRequest;
 use App\Http\Resources\UserResource;
+use App\Models\Guru;
+use App\Models\Mentor;
+use App\Models\Siswa;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 class UserController extends BaseController
@@ -32,15 +36,53 @@ class UserController extends BaseController
 
     public function store(StoreUserRequest $request)
     {
-        $user = User::create([
-            'name' => $request->name,
-            'email' => $request->email,
-            'password' => Hash::make($request->password),
-            'role' => $request->role,
-            'is_active' => $request->boolean('is_active', true),
-        ]);
+        $data = $request->validated();
 
-        return $this->successResponse(new UserResource($user), 'User berhasil dibuat', 201);
+        $user = DB::transaction(function () use ($data, $request) {
+            $user = User::create([
+                'name' => $data['name'],
+                'email' => $data['email'],
+                'password' => Hash::make($data['password']),
+                'role' => $data['role'],
+                'is_active' => $request->boolean('is_active', true),
+            ]);
+
+            match ($user->role) {
+                'siswa' => Siswa::create([
+                    'user_id' => $user->id,
+                    'nisn' => $data['nisn'],
+                    'sekolah_id' => $data['sekolah_id'],
+                    'kelas' => $data['kelas'],
+                    'jurusan' => $data['jurusan'] ?? null,
+                    'no_telp' => $data['no_telp'] ?? null,
+                    'alamat' => $data['alamat'] ?? null,
+                ]),
+                'guru' => Guru::create([
+                    'user_id' => $user->id,
+                    'nip' => $data['nip'] ?? null,
+                    'nuptk' => $data['nuptk'] ?? null,
+                    'sekolah_id' => $data['sekolah_id'],
+                    'no_telp' => $data['no_telp'] ?? null,
+                    'alamat' => $data['alamat'] ?? null,
+                    'bidang_keahlian' => $data['bidang_keahlian'] ?? null,
+                ]),
+                'mentor' => Mentor::create([
+                    'user_id' => $user->id,
+                    'perusahaan_id' => $data['perusahaan_id'],
+                    'nomor_surat_balasan' => $data['nomor_surat_balasan'],
+                    'jabatan' => $data['jabatan'] ?? null,
+                    'no_telp' => $data['no_telp'] ?? null,
+                ]),
+            };
+
+            return $user;
+        });
+
+        return $this->successResponse(
+            new UserResource($user->load('siswa', 'guru', 'mentor')),
+            'User berhasil dibuat',
+            201
+        );
     }
 
     public function show(User $user)
