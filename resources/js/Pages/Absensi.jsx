@@ -56,7 +56,7 @@ function Absensi() {
   };
 
   return (
-    <div className="min-h-screen w-full bg-slate-100 font-poppins text-slate-800">
+    <div className="min-h-screen w-full bg-slate-100 font-poppins text-slate-800 overflow-x-hidden">
       {/* TOAST */}
       <div
         role="status"
@@ -71,31 +71,23 @@ function Absensi() {
         </div>
       </div>
 
-      {/* OVERLAY MOBILE/TABLET */}
-      {isSidebarOpen && (
-        <div
-          className="fixed inset-0 bg-slate-900/40 z-30 lg:hidden backdrop-blur-sm"
-          onClick={() => setIsSidebarOpen(false)}
-        />
-      )}
-
       <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
 
-      <div className="lg:pl-24">
-        <main className="w-full max-w-6xl mx-auto p-4 sm:p-6 lg:p-8 space-y-5 sm:space-y-6">
+      <div className="md:pl-24 w-full">
+        <main className="w-full max-w-6xl mx-auto p-4 sm:p-6 lg:p-8 space-y-5 sm:space-y-6 overflow-x-hidden">
           {/* HEADER */}
           <header className="flex items-center gap-3">
             <button
               onClick={() => setIsSidebarOpen((v) => !v)}
               aria-label={isSidebarOpen ? "Tutup menu" : "Buka menu"}
               aria-expanded={isSidebarOpen}
-              className="p-2 text-slate-700 hover:text-emerald-700 lg:hidden rounded-xl bg-white shadow-sm border border-slate-200 cursor-pointer transition-all active:scale-95"
+              className="p-2 text-slate-700 hover:text-emerald-700 md:hidden rounded-xl bg-white shadow-sm border border-slate-200 cursor-pointer transition-all active:scale-95 min-h-[44px] min-w-[44px] flex items-center justify-center shrink-0"
             >
               {isSidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
-            <div>
-              <h1 className="text-xl sm:text-2xl font-bold text-slate-900">Absensi</h1>
-              <p className="text-xs text-slate-500 mt-0.5">
+            <div className="min-w-0">
+              <h1 className="text-xl sm:text-2xl font-bold text-slate-900 truncate">Absensi</h1>
+              <p className="text-xs text-slate-500 mt-0.5 truncate">
                 Isi absensi harian dan pantau kehadiranmu selama PKL.
               </p>
             </div>

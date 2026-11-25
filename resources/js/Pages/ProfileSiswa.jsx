@@ -72,7 +72,7 @@ const getStrength = (p) => {
 };
 
 const inputClass = (hasError) =>
-  `w-full p-2.5 bg-slate-50 border rounded-xl text-xs outline-none transition focus:ring-2 ${
+  `w-full p-2.5 sm:p-3 bg-slate-50 border rounded-xl text-xs sm:text-sm outline-none transition focus:ring-2 min-h-[44px] ${
     hasError
       ? "border-rose-400 focus:ring-rose-200"
       : "border-slate-200 focus:border-emerald-500 focus:ring-emerald-200"
@@ -93,30 +93,30 @@ function Field({ label, error, children }) {
 function InfoCard({ label, value, icon: Icon }) {
   return (
     <div className="p-3 bg-slate-50 rounded-xl space-y-1 min-w-0">
-      <span className="text-slate-400 font-medium flex items-center gap-1.5">
+      <span className="text-slate-400 font-medium flex items-center gap-1.5 text-xs">
         {Icon && <Icon className="w-3.5 h-3.5" />}
         {label}
       </span>
-      <p className="font-bold text-slate-800 break-words">{value}</p>
+      <p className="font-bold text-slate-800 text-xs sm:text-sm break-words">{value}</p>
     </div>
   );
 }
 
 function PasswordInput({ value, onChange, show, onToggle, hasError, autoComplete }) {
   return (
-    <div className="relative">
+    <div className="relative flex items-center">
       <input
         type={show ? "text" : "password"}
         value={value}
         onChange={onChange}
         autoComplete={autoComplete}
-        className={`${inputClass(hasError)} pr-10`}
+        className={`${inputClass(hasError)} pr-11`}
       />
       <button
         type="button"
         onClick={onToggle}
         aria-label={show ? "Sembunyikan password" : "Tampilkan password"}
-        className="absolute inset-y-0 right-0 px-3 text-slate-400 hover:text-slate-700 cursor-pointer"
+        className="absolute inset-y-0 right-0 px-3 text-slate-400 hover:text-slate-700 cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center"
       >
         {show ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
       </button>
@@ -253,7 +253,7 @@ function ProfileSiswa() {
   }, []);
 
   return (
-    <div className="min-h-screen w-full bg-slate-100 font-poppins text-slate-800">
+    <div className="min-h-screen w-full bg-slate-100 font-poppins text-slate-800 overflow-x-hidden">
       {/* TOAST */}
       <div
         className={`fixed top-4 right-4 left-4 sm:left-auto z-[70] transition-all duration-300 ${
@@ -272,24 +272,17 @@ function ProfileSiswa() {
         </div>
       </div>
 
-      {/* OVERLAY MOBILE/TABLET */}
-      {isSidebarOpen && (
-        <div
-          className="fixed inset-0 bg-slate-900/40 z-30 lg:hidden backdrop-blur-sm"
-          onClick={() => setIsSidebarOpen(false)}
-        />
-      )}
-
       <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
 
-      <div className="lg:pl-24">
-        <main className="w-full max-w-6xl mx-auto p-4 sm:p-6 lg:p-8 space-y-5 sm:space-y-6">
+      <div className="md:pl-24 w-full">
+        <main className="w-full max-w-6xl mx-auto p-4 sm:p-6 lg:p-8 space-y-5 sm:space-y-6 overflow-x-hidden">
           {/* HEADER */}
           <header className="flex items-center gap-3">
             <button
               onClick={() => setIsSidebarOpen((v) => !v)}
-              aria-label="Buka menu"
-              className="p-2 text-slate-700 hover:text-emerald-700 lg:hidden rounded-xl bg-white shadow-sm border border-slate-200 cursor-pointer transition-all active:scale-95"
+              aria-label={isSidebarOpen ? "Tutup menu" : "Buka menu"}
+              aria-expanded={isSidebarOpen}
+              className="p-2 text-slate-700 hover:text-emerald-700 md:hidden rounded-xl bg-white shadow-sm border border-slate-200 cursor-pointer transition-all active:scale-95 min-h-[44px] min-w-[44px] flex items-center justify-center shrink-0"
             >
               {isSidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
@@ -324,7 +317,7 @@ function ProfileSiswa() {
                 <button
                   type="button"
                   onClick={() => fileRef.current?.click()}
-                  className="mt-5 w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  className="mt-5 w-full py-2.5 min-h-[44px] bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
                   <Camera className="w-4 h-4" /> Ubah Foto Profil
                 </button>
@@ -357,7 +350,7 @@ function ProfileSiswa() {
                   href={MAPS_LINK}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full py-2 bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-bold rounded-xl flex items-center justify-center gap-2 transition-colors"
+                  className="w-full py-2.5 min-h-[44px] bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-bold rounded-xl flex items-center justify-center gap-2 transition-colors"
                 >
                   <ExternalLink className="w-4 h-4" /> Buka di Google Maps
                 </a>
@@ -380,14 +373,14 @@ function ProfileSiswa() {
             {/* KOLOM KANAN */}
             <div className="lg:col-span-2 bg-white p-4 sm:p-6 rounded-3xl shadow-sm border border-slate-100 space-y-6 min-w-0">
               {/* Tab */}
-              <div role="tablist" className="flex gap-5 border-b border-slate-100 overflow-x-auto">
+              <div role="tablist" className="flex gap-2 sm:gap-5 border-b border-slate-100 overflow-x-auto pb-1">
                 {TABS.map((tab) => (
                   <button
                     key={tab.id}
                     role="tab"
                     aria-selected={activeTab === tab.id}
                     onClick={() => setActiveTab(tab.id)}
-                    className={`shrink-0 whitespace-nowrap text-xs sm:text-sm font-bold pb-3 -mb-px border-b-2 transition-all cursor-pointer ${
+                    className={`shrink-0 whitespace-nowrap text-xs sm:text-sm font-bold py-2.5 px-3 min-h-[44px] -mb-px border-b-2 transition-all cursor-pointer flex items-center justify-center ${
                       activeTab === tab.id
                         ? "text-emerald-600 border-emerald-600"
                         : "text-slate-400 border-transparent hover:text-slate-600"
@@ -439,13 +432,13 @@ function ProfileSiswa() {
                       <button
                         type="button"
                         onClick={cancelEdit}
-                        className="py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-colors cursor-pointer"
+                        className="py-2.5 px-4 min-h-[44px] bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-colors cursor-pointer flex items-center justify-center w-full sm:w-auto"
                       >
                         Batal
                       </button>
                       <button
                         type="submit"
-                        className="py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                        className="py-2.5 px-4 min-h-[44px] bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl transition-colors flex items-center justify-center gap-2 cursor-pointer w-full sm:w-auto"
                       >
                         <Check className="w-4 h-4" /> Simpan Perubahan
                       </button>
@@ -455,7 +448,7 @@ function ProfileSiswa() {
                       <button
                         type="button"
                         onClick={startEdit}
-                        className="w-full sm:w-auto py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                        className="w-full sm:w-auto py-2.5 px-4 min-h-[44px] bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-colors flex items-center justify-center gap-2 cursor-pointer"
                       >
                         <Pencil className="w-4 h-4" /> Ubah Kontak
                       </button>
@@ -584,7 +577,7 @@ function ProfileSiswa() {
 
                   <button
                     type="submit"
-                    className="w-full sm:w-auto py-2.5 px-5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl transition-colors cursor-pointer"
+                    className="w-full sm:w-auto py-2.5 px-5 min-h-[44px] bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl transition-colors cursor-pointer flex items-center justify-center"
                   >
                     Simpan Password
                   </button>

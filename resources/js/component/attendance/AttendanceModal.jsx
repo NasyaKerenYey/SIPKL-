@@ -170,7 +170,7 @@ function AttendanceModal({ open, onClose, onSave, schedule = DEFAULT_SCHEDULE })
 
   return (
     <div
-      className="fixed inset-0 z-[60] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4"
+      className="fixed inset-0 z-[60] bg-slate-900/60 flex items-center justify-center p-4"
       // Jangan buang isian kalau tidak sengaja menekan area gelap
       onClick={() => !(note || photo) && onClose()}
     >
@@ -181,7 +181,7 @@ function AttendanceModal({ open, onClose, onSave, schedule = DEFAULT_SCHEDULE })
         aria-modal="true"
         aria-labelledby="absen-title"
         onClick={(e) => e.stopPropagation()}
-        className="bg-white rounded-3xl p-5 sm:p-7 max-w-sm w-full max-h-[90vh] overflow-y-auto shadow-2xl space-y-4 border border-slate-100 outline-none"
+        className="bg-white rounded-3xl p-4 sm:p-7 w-[calc(100%-2rem)] max-w-sm mx-auto max-h-[90vh] overflow-y-auto shadow-2xl space-y-4 border border-slate-100 outline-none"
       >
         <div className="flex justify-between items-center border-b pb-3">
           <h3 id="absen-title" className="font-extrabold text-slate-900 text-base sm:text-lg">
@@ -191,7 +191,7 @@ function AttendanceModal({ open, onClose, onSave, schedule = DEFAULT_SCHEDULE })
             type="button"
             onClick={onClose}
             aria-label="Tutup"
-            className="text-slate-400 hover:text-slate-700 p-1 cursor-pointer"
+            className="text-slate-400 hover:text-slate-700 p-2 min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer rounded-xl hover:bg-slate-50"
           >
             <X className="w-5 h-5" />
           </button>
@@ -213,7 +213,7 @@ function AttendanceModal({ open, onClose, onSave, schedule = DEFAULT_SCHEDULE })
               type="button"
               aria-pressed={selected === st}
               onClick={() => pickStatus(st)}
-              className={`py-2.5 px-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+              className={`py-2.5 px-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 min-h-[44px] ${
                 selected === st
                   ? "bg-emerald-800 text-white shadow-md"
                   : "bg-slate-100 text-slate-700 hover:bg-slate-200"
@@ -234,7 +234,7 @@ function AttendanceModal({ open, onClose, onSave, schedule = DEFAULT_SCHEDULE })
                 type="button"
                 aria-pressed={jenis === j}
                 onClick={() => setJenis(j)}
-                className={`py-2 px-2 rounded-xl text-[11px] font-bold cursor-pointer border transition-all ${
+                className={`py-2 px-2 rounded-xl text-[11px] font-bold cursor-pointer border transition-all min-h-[44px] flex items-center justify-center ${
                   jenis === j
                     ? "border-emerald-700 bg-emerald-50 text-emerald-800"
                     : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
@@ -329,7 +329,7 @@ function AttendanceModal({ open, onClose, onSave, schedule = DEFAULT_SCHEDULE })
             type="button"
             onClick={handleSubmit}
             disabled={!canSubmit}
-            className="w-full py-3 bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-xs sm:text-sm rounded-xl shadow-md transition-all cursor-pointer disabled:bg-slate-300 disabled:shadow-none disabled:cursor-not-allowed"
+            className="w-full py-3 min-h-[44px] bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-xs sm:text-sm rounded-xl shadow-md transition-all cursor-pointer disabled:bg-slate-300 disabled:shadow-none disabled:cursor-not-allowed flex items-center justify-center"
           >
             {saving ? "Menyimpan..." : "Simpan Absensi"}
           </button>

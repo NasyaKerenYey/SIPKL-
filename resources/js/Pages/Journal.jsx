@@ -183,29 +183,29 @@ function Modal({ title, onClose, children, wide = false }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-3 sm:p-4"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`bg-white w-full ${
-          wide ? "sm:max-w-2xl" : "sm:max-w-lg"
-        } max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl shadow-xl`}
+        className={`bg-white w-[calc(100%-1.5rem)] sm:w-[calc(100%-2rem)] ${
+          wide ? "max-w-2xl" : "max-w-lg"
+        } mx-auto max-h-[90vh] overflow-y-auto rounded-2xl sm:rounded-3xl shadow-2xl`}
       >
-        <div className="sticky top-0 z-10 bg-white flex items-center justify-between px-6 py-4 border-b border-slate-100">
-          <h3 className="text-sm font-bold text-slate-900">{title}</h3>
+        <div className="sticky top-0 z-10 bg-white flex items-center justify-between px-5 sm:px-6 py-3.5 sm:py-4 border-b border-slate-100">
+          <h3 className="text-sm sm:text-base font-bold text-slate-900">{title}</h3>
           <button
             type="button"
             onClick={onClose}
             aria-label="Tutup"
-            className="p-1.5 rounded-full text-slate-500 hover:bg-slate-100 focus:outline-emerald-500 cursor-pointer"
+            className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer"
           >
-            <X className="w-4 h-4" />
+            <X className="w-5 h-5" />
           </button>
         </div>
-        <div className="p-6">{children}</div>
+        <div className="p-4 sm:p-6">{children}</div>
       </div>
     </div>
   );
@@ -237,14 +237,14 @@ function FormActions({ onCancel, submitLabel, disabled = false }) {
       <button
         type="button"
         onClick={onCancel}
-        className="flex-1 px-4 py-2.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+        className="flex-1 px-4 py-2.5 min-h-[44px] rounded-xl border border-slate-300 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer flex items-center justify-center"
       >
         Batal
       </button>
       <button
         type="submit"
         disabled={disabled}
-        className="flex-1 px-4 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs font-bold active:scale-95 transition-transform cursor-pointer"
+        className="flex-1 px-4 py-2.5 min-h-[44px] rounded-xl bg-emerald-800 hover:bg-emerald-900 disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs font-bold active:scale-95 transition-transform cursor-pointer flex items-center justify-center"
       >
         {submitLabel}
       </button>
@@ -851,7 +851,7 @@ function JurnalPage() {
   const formExisting = activeData.filter((d) => d.id !== formState?.item?.id);
 
   return (
-    <div className="min-h-screen w-full bg-slate-100 font-poppins text-slate-800">
+    <div className="min-h-screen w-full bg-slate-100 font-poppins text-slate-800 overflow-x-hidden">
       {/* TOAST */}
       <div
         className={`fixed top-4 right-4 left-4 sm:left-auto z-[70] transition-all duration-300 ${
@@ -870,18 +870,10 @@ function JurnalPage() {
         </div>
       </div>
 
-      {/* OVERLAY MOBILE/TABLET */}
-      {isSidebarOpen && (
-        <div
-          className="fixed inset-0 bg-slate-900/40 z-30 lg:hidden backdrop-blur-sm"
-          onClick={() => setIsSidebarOpen(false)}
-        />
-      )}
-
       <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
 
-      <div className="lg:pl-24">
-        <main className="w-full max-w-5xl mx-auto p-4 sm:p-6 lg:p-8 space-y-5 sm:space-y-6 pb-28">
+      <div className="md:pl-24 w-full">
+        <main className="w-full max-w-5xl mx-auto p-4 sm:p-6 lg:p-8 space-y-5 sm:space-y-6 pb-28 overflow-x-hidden">
           {/* HEADER */}
           <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start gap-3">
@@ -889,7 +881,7 @@ function JurnalPage() {
                 onClick={() => setIsSidebarOpen((v) => !v)}
                 aria-label={isSidebarOpen ? "Tutup menu" : "Buka menu"}
                 aria-expanded={isSidebarOpen}
-                className="p-2 text-slate-700 hover:text-emerald-700 lg:hidden rounded-xl bg-white shadow-sm border border-slate-200 cursor-pointer transition-all active:scale-95"
+                className="p-2 text-slate-700 hover:text-emerald-700 md:hidden rounded-xl bg-white shadow-sm border border-slate-200 cursor-pointer transition-all active:scale-95 min-h-[44px] min-w-[44px] flex items-center justify-center shrink-0"
               >
                 {isSidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
               </button>
@@ -907,7 +899,7 @@ function JurnalPage() {
               value={viewMode}
               onChange={(e) => handleSwitch(e.target.value)}
               aria-label="Pilih jenis catatan"
-              className="w-full sm:w-auto px-4 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-700 shadow-xs focus:outline-emerald-500 cursor-pointer"
+              className="w-full sm:w-auto px-4 py-2.5 min-h-[44px] bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-700 shadow-xs focus:outline-emerald-500 cursor-pointer"
             >
               <option value="harian">Jurnal Kegiatan PKL (Harian)</option>
               <option value="project">Catatan Kegiatan PKL (Project)</option>
@@ -916,17 +908,17 @@ function JurnalPage() {
 
           {/* RIWAYAT */}
           <section className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <h2 className="text-sm sm:text-base font-bold text-slate-900">
                 Riwayat {isHarian ? "Jurnal Kegiatan Harian" : "Catatan Project"}
               </h2>
 
-              <div className="flex items-center gap-2">
+              <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
                 <select
                   value={selectedStatus}
                   onChange={(e) => setSelectedStatus(e.target.value)}
                   aria-label="Filter status"
-                  className="px-3 py-1.5 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-600 shadow-xs focus:outline-emerald-500 cursor-pointer"
+                  className="w-full sm:w-auto px-3 py-2 min-h-[44px] bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-600 shadow-xs focus:outline-emerald-500 cursor-pointer"
                 >
                   <option value="ALL">Semua status</option>
                   {Object.values(STATUS).map((s) => (
@@ -940,7 +932,7 @@ function JurnalPage() {
                   value={selectedMonth}
                   onChange={(e) => setSelectedMonth(e.target.value)}
                   aria-label="Filter bulan"
-                  className="px-3 py-1.5 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-600 shadow-xs focus:outline-emerald-500 cursor-pointer"
+                  className="w-full sm:w-auto px-3 py-2 min-h-[44px] bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-600 shadow-xs focus:outline-emerald-500 cursor-pointer"
                 >
                   <option value="ALL">Semua bulan</option>
                   {monthOptions.map((key) => (
@@ -1064,11 +1056,11 @@ function JurnalPage() {
       <button
         type="button"
         onClick={() => setFormState({})}
-        className="fixed bottom-6 right-6 sm:bottom-8 sm:right-8 w-14 h-14 bg-emerald-800 hover:bg-emerald-900 text-white rounded-full flex items-center justify-center shadow-lg transition-transform active:scale-95 z-40 cursor-pointer"
+        className="fixed bottom-5 right-5 sm:bottom-8 sm:right-8 w-13 h-13 sm:w-14 sm:h-14 bg-emerald-800 hover:bg-emerald-900 text-white rounded-full flex items-center justify-center shadow-lg transition-transform active:scale-95 z-30 cursor-pointer min-h-[44px] min-w-[44px]"
         title={`Tambah ${label}`}
         aria-label={`Tambah ${label}`}
       >
-        <Plus className="w-7 h-7" />
+        <Plus className="w-6 h-6 sm:w-7 sm:h-7" />
       </button>
 
       {/* MODAL FORM (TAMBAH / EDIT) */}

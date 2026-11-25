@@ -206,54 +206,49 @@ export default function Nilai() {
       <Head title="Penilaian & Rapor PKL" />
 
       {/* TAMPILAN LAYAR WEB (INTERAKTIF) */}
-      <div className="min-h-screen bg-slate-100 font-poppins text-slate-800 print:hidden">
+      <div className="min-h-screen bg-slate-100 font-poppins text-slate-800 print:hidden overflow-x-hidden">
         <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
-        {sidebarOpen && (
-          <div
-            className="fixed inset-0 z-30 bg-slate-900/40 lg:hidden"
-            onClick={() => setSidebarOpen(false)}
-          />
-        )}
-
-        <main className="px-4 pb-12 pt-20 lg:pl-32 lg:pr-8 lg:pt-8 max-w-5xl mx-auto space-y-6">
-          <button
-            type="button"
-            onClick={() => setSidebarOpen(true)}
-            aria-label="Buka menu"
-            className="fixed left-4 top-4 z-30 rounded-xl bg-white p-2.5 text-slate-700 shadow-md lg:hidden"
-          >
-            <Menu className="h-5 w-5" />
-          </button>
-
-          {/* HEADER */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-2xl font-bold text-slate-900">
-                  Hasil Penilaian & Rapor PKL
-                </h1>
-                <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[11px] font-bold">
-                  TA {dataPenilaian.tahunAjaran}
-                </span>
+        <div className="md:pl-24 w-full">
+          <main className="w-full max-w-5xl mx-auto p-4 sm:p-6 lg:p-8 space-y-5 sm:space-y-6 overflow-x-hidden">
+            {/* HEADER */}
+            <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <button
+                  type="button"
+                  onClick={() => setSidebarOpen(true)}
+                  aria-label="Buka menu"
+                  className="p-2 text-slate-700 hover:text-emerald-700 md:hidden rounded-xl bg-white shadow-sm border border-slate-200 cursor-pointer transition-all active:scale-95 min-h-[44px] min-w-[44px] flex items-center justify-center shrink-0"
+                >
+                  <Menu className="w-5 h-5" />
+                </button>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h1 className="text-xl sm:text-2xl font-bold text-slate-900">
+                      Hasil Penilaian & Rapor PKL
+                    </h1>
+                    <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] sm:text-[11px] font-bold">
+                      TA {dataPenilaian.tahunAjaran}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Daftar nilai resmi hasil Praktik Kerja Lapangan (IDUKA &
+                    Sekolah).
+                  </p>
+                </div>
               </div>
-              <p className="text-xs text-slate-500 mt-1">
-                Daftar nilai resmi hasil Praktik Kerja Lapangan (IDUKA &
-                Sekolah).
-              </p>
-            </div>
 
-            {dataPenilaian.sudahDinilai && (
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-emerald-800 hover:bg-emerald-900 text-white rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer"
-              >
-                <Printer className="w-4 h-4" />
-                Cetak / Simpan Rapor PDF
-              </button>
-            )}
-          </div>
+              {dataPenilaian.sudahDinilai && (
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] bg-emerald-800 hover:bg-emerald-900 text-white rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer w-full sm:w-auto"
+                >
+                  <Printer className="w-4 h-4" />
+                  Cetak / Simpan Rapor PDF
+                </button>
+              )}
+            </header>
 
           {/* STATUS */}
           {dataPenilaian.sudahDinilai ? (
@@ -355,19 +350,119 @@ export default function Nilai() {
             </div>
           </div>
 
-          {/* TABEL PENILAIAN RAPOR */}
-          <div className="bg-white p-6 rounded-3xl shadow-xs border border-slate-100 space-y-4">
+          {/* TABEL / KARTU PENILAIAN RAPOR */}
+          <div className="bg-white p-4 sm:p-6 rounded-3xl shadow-xs border border-slate-100 space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5 text-emerald-800 font-bold text-sm">
                 <BarChart3 className="w-5 h-5" />
-                <h2>Tabel Rincian Penilaian PKL</h2>
+                <h2>Rincian Penilaian PKL</h2>
               </div>
               <span className="text-[11px] text-slate-400 font-medium">
                 Format Transkrip Rapor
               </span>
             </div>
 
-            <div className="overflow-x-auto rounded-2xl border border-slate-200">
+            {/* TAMPILAN MOBILE: KARTU PER ASPEK (md:hidden) */}
+            <div className="md:hidden space-y-4">
+              {/* Bagian A: IDUKA */}
+              <div className="space-y-2.5">
+                <p className="font-bold text-[11px] uppercase tracking-wider text-emerald-800 bg-emerald-50/70 p-2.5 rounded-xl border border-emerald-100">
+                  A. Penilaian Pembimbing Lapangan (IDUKA)
+                </p>
+
+                {dataPenilaian.detailIndustri.map((item, idx) => {
+                  const p = getPredikat(item.skor);
+                  return (
+                    <div
+                      key={item.key}
+                      className="p-3.5 bg-slate-50 rounded-2xl border border-slate-100 space-y-2 shadow-2xs"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <span className="text-[10px] font-bold text-slate-400">
+                            Aspek #{idx + 1}
+                          </span>
+                          <h4 className="font-bold text-xs text-slate-800 leading-snug">
+                            {item.label}
+                          </h4>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span className="text-base font-extrabold text-slate-900">
+                            {item.skor}
+                          </span>
+                          <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${p.warna}`}>
+                            {p.huruf}
+                          </span>
+                        </div>
+                      </div>
+                      <p className="text-[11px] text-slate-500 leading-relaxed">
+                        {item.deskripsi}
+                      </p>
+                    </div>
+                  );
+                })}
+
+                {/* Ringkasan Nilai IDUKA */}
+                <div className="flex items-center justify-between p-3 bg-emerald-50 border border-emerald-200/80 rounded-2xl text-xs font-bold text-emerald-900">
+                  <span>Rata-Rata Industri (IDUKA)</span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-extrabold">{dataPenilaian.nilaiMentor}</span>
+                    <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${getPredikat(dataPenilaian.nilaiMentor).warna}`}>
+                      {getPredikat(dataPenilaian.nilaiMentor).label}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Bagian B: Sekolah */}
+              <div className="space-y-2.5 pt-2">
+                <p className="font-bold text-[11px] uppercase tracking-wider text-sky-800 bg-sky-50/70 p-2.5 rounded-xl border border-sky-100">
+                  B. Penilaian Pembimbing Sekolah
+                </p>
+                <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-100 space-y-2 shadow-2xs">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <span className="text-[10px] font-bold text-slate-400">
+                        Evaluasi Guru
+                      </span>
+                      <h4 className="font-bold text-xs text-slate-800 leading-snug">
+                        Monitoring Jurnal, Kedisiplinan & Laporan Akhir
+                      </h4>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="text-base font-extrabold text-slate-900">
+                        {dataPenilaian.nilaiGuru}
+                      </span>
+                      <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${getPredikat(dataPenilaian.nilaiGuru).warna}`}>
+                        {getPredikat(dataPenilaian.nilaiGuru).huruf}
+                      </span>
+                    </div>
+                  </div>
+                  <p className="text-[11px] text-slate-500 leading-relaxed">
+                    Evaluasi bimbingan berkala oleh {dataPenilaian.guru}
+                  </p>
+                </div>
+              </div>
+
+              {/* Banner Nilai Akhir Mobile */}
+              <div className="p-4 bg-emerald-900 text-white rounded-2xl flex items-center justify-between gap-3 shadow-sm">
+                <div>
+                  <p className="text-[10px] uppercase tracking-wider text-emerald-300 font-bold">
+                    Nilai Akhir PKL
+                  </p>
+                  <p className="text-xs text-emerald-100 font-medium">Gabungan DUDI & Sekolah</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-xl font-extrabold">{dataPenilaian.nilaiAkhir}</span>
+                  <span className="px-2.5 py-0.5 rounded-full bg-white/20 text-white text-[10px] font-bold">
+                    {predikat.huruf} &bull; {predikat.label}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* TAMPILAN DESKTOP: TABEL RAPI (hidden md:block) */}
+            <div className="hidden md:block overflow-x-auto rounded-2xl border border-slate-200">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[11px] tracking-wider">
@@ -520,6 +615,7 @@ export default function Nilai() {
           </div>
         </main>
       </div>
+    </div>
 
       {/* FORMAT CETAK RAPOR RESMI A4 (SAAT KLIK CETAK / SAVE PDF) */}
       <div className="hidden print:block bg-white text-black p-8 font-serif max-w-3xl mx-auto">

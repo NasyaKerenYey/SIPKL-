@@ -42,7 +42,7 @@ export default function MentorLayout({ title, subtitle, toastEl, children }) {
 
       {isSidebarOpen && (
         <div
-          className="fixed inset-0 bg-slate-900/40 z-30 lg:hidden backdrop-blur-sm"
+          className="fixed inset-0 bg-slate-900/40 z-30 lg:hidden"
           onClick={() => setIsSidebarOpen(false)}
         />
       )}

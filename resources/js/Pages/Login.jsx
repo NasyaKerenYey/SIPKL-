@@ -6,7 +6,7 @@ import { api } from "../utils/api";
 import Logo from "../assets/logo sipkl.png";
 
 const inputClass = (hasError) =>
-  `w-full px-3.5 py-3 bg-slate-50 border rounded-xl text-xs sm:text-sm outline-none transition focus:ring-2 disabled:opacity-60 ${
+  `w-full px-3.5 py-2.5 sm:py-3 bg-slate-50 border rounded-xl text-xs sm:text-sm outline-none transition focus:ring-2 disabled:opacity-60 min-h-[44px] ${
     hasError
       ? "border-rose-400 focus:ring-rose-200"
       : "border-slate-200 focus:border-emerald-500 focus:ring-emerald-200"
@@ -86,16 +86,16 @@ function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center bg-gray-50 p-4 font-poppins">
+    <div className="min-h-screen w-full flex items-center justify-center bg-gray-50 p-4 sm:p-6 font-poppins overflow-x-hidden">
       <div className="w-full max-w-md space-y-4">
         <Link
           href="/"
-          className="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-emerald-700 transition-colors"
+          className="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-emerald-700 transition-colors min-h-[44px]"
         >
           <ArrowLeft className="w-4 h-4" /> Kembali ke beranda
         </Link>
 
-        <div className="bg-white p-6 sm:p-8 rounded-3xl shadow-md border border-slate-100">
+        <div className="bg-white p-5 sm:p-8 rounded-3xl shadow-md border border-slate-100">
           <img
             src={Logo}
             alt="Logo SIPKL"
@@ -186,7 +186,7 @@ function LoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-70 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-semibold rounded-xl transition-all active:scale-95 flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full py-3 min-h-[44px] bg-emerald-700 hover:bg-emerald-800 disabled:opacity-70 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-semibold rounded-xl transition-all active:scale-95 flex items-center justify-center gap-2 cursor-pointer"
             >
               {loading ? (
                 <>

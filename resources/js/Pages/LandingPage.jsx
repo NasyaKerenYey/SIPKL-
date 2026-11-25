@@ -134,24 +134,24 @@ function LandingPage() {
   }
 
   return (
-    <div className="bg-gray-50 w-full flex flex-col items-center overflow-x-clip">
+    <div className="bg-gray-50 w-full max-w-full flex flex-col items-center overflow-x-hidden">
 
       {/* 1. HERO SECTION */}
-      <section className="bg-gray-50 w-full flex flex-col items-center justify-center">
+      <section className="bg-gray-50 w-full flex flex-col items-center justify-center overflow-x-hidden">
         <div className="relative text-center max-w-10xl w-full">
           {/* Banner Gedung */}
           <img
             src={Banner}
             alt="Banner SMKN 2 Pekanbaru"
             decoding="async"
-            className="w-full h-[220px] sm:h-[380px] md:h-[480px] lg:h-[580px] z-10 flex items-center justify-center max-w-10xl opacity-80 mb-8 rounded-b-4xl shadow-lg shadow-gray-400/20 object-cover"
+            className="w-full h-[220px] sm:h-[380px] md:h-[480px] lg:h-[580px] z-10 flex items-center justify-center max-w-10xl opacity-80 mb-8 rounded-b-3xl sm:rounded-b-4xl shadow-lg shadow-gray-400/20 object-cover"
           />
 
-          <div className="absolute z-40 top-0 mt-16 sm:mt-34 md:mt-44 -left-4 sm:-left-6 bg-white rounded-r-full shadow-lg w-48 h-20 sm:w-64 sm:h-24 md:w-80 md:h-32 lg:w-96 lg:h-36 flex items-center justify-center px-6">
+          <div className="absolute z-40 top-0 mt-12 sm:mt-34 md:mt-44 -left-2 sm:-left-6 bg-white rounded-r-full shadow-lg w-40 sm:w-64 md:w-80 h-14 sm:h-24 md:h-32 flex items-center justify-center px-4 sm:px-6">
             <img
               src={Logo}
               alt="Logo Sipkl"
-              className="max-h-12 sm:max-h-16 md:max-h-20 w-auto object-contain"
+              className="max-h-8 sm:max-h-16 md:max-h-20 w-auto object-contain"
             />
           </div>
         </div>
@@ -186,41 +186,41 @@ function LandingPage() {
       </section>
 
       {/* 2. FITUR UNGGULAN */}
-      <section className="relative top-20 w-full h-[1100px] sm:h-[1180px]">
+      <section className="relative top-16 sm:top-20 w-full min-h-[960px] sm:min-h-[1100px] h-auto pb-16 overflow-hidden">
         <Reveal
           as="h1"
-          className="top-20 sm:mt-64 md:mt-80 lg:mt-36 z-50 flex items-center justify-center text-2xl md:text-4xl lg:text-6xl font-extrabold font-poppins leading-snug text-slate-900 tracking-tight mb-8"
+          className="top-16 sm:top-20 sm:mt-64 md:mt-80 lg:mt-36 z-50 flex items-center justify-center text-2xl md:text-4xl lg:text-6xl font-extrabold font-poppins leading-snug text-slate-900 tracking-tight mb-8"
         >
           Fitur Unggulan
         </Reveal>
 
-        <div className="relative w-full">
+        <div className="relative w-full overflow-hidden">
           <img
             src={Yellow}
             alt="yl"
             decoding="async"
-            className="w-full h-full object-cover scale-120 md:scale-120 rotate-3 -mt-20 md:-mt-50 transition-transform duration-300"
+            className="w-full h-full object-cover scale-110 sm:scale-120 rotate-3 -mt-16 sm:-mt-20 md:-mt-50 transition-transform duration-300"
           />
 
-          <div className="absolute top-30 md:top-60 left-0 right-0 w-full max-w-6xl mx-auto px-4 grid grid-cols-1 sm:grid-cols-3 gap-10 md:gap-20 justify-items-center">
+          <div className="absolute top-24 sm:top-30 md:top-60 left-0 right-0 w-full max-w-6xl mx-auto px-4 grid grid-cols-1 sm:grid-cols-3 gap-8 sm:gap-10 md:gap-20 justify-items-center">
             {featureImages.map((item, i) => (
               <Reveal
                 key={item.id}
                 delay={i * 120}
-                className="flex flex-col items-center -mt-8"
+                className="flex flex-col items-center -mt-6 sm:-mt-8"
               >
                 <img
                   src={item.src}
                   alt={item.alt}
                   decoding="async"
-                  className="w-50 lg:w-80 h-auto rounded-4xl object-cover shadow-md"
+                  className="w-40 sm:w-50 lg:w-80 h-auto rounded-3xl sm:rounded-4xl object-cover shadow-md"
                 />
 
                 <p className="mt-4 font-bold text-center text-sm sm:text-base md:text-lg text-slate-800 font-poppins">
                   {item.title}
                 </p>
 
-                <p className="mt-2 mb-4 mx-auto max-w-[280px] text-center font-poppins text-slate-800 text-xs sm:max-w-none">
+                <p className="mt-2 mb-4 mx-auto max-w-[260px] sm:max-w-[280px] text-center font-poppins text-slate-800 text-xs sm:max-w-none">
                   {item.subtitle}
                 </p>
               </Reveal>
@@ -230,7 +230,7 @@ function LandingPage() {
       </section>
 
       {/* 3. HOW IT WORKS */}
-      <section className="relative -top-40 w-full py-12 sm:py-20 lg:py-28 flex flex-col items-center">
+      <section className="relative -top-32 sm:-top-40 w-full py-12 sm:py-20 lg:py-28 flex flex-col items-center overflow-hidden px-4">
         <Reveal
           as="h2"
           className="text-2xl sm:text-4xl lg:text-5xl 2xl:text-6xl font-extrabold font-poppins text-slate-900 mb-6 lg:mb-10 text-center"
@@ -243,7 +243,8 @@ function LandingPage() {
           <button
             onClick={handlePrev}
             disabled={visibleCount <= 1}
-            className={`p-3 lg:p-4 rounded-full text-white transition-all cursor-pointer ${
+            aria-label="Sebelumnya"
+            className={`p-3 lg:p-4 rounded-full text-white transition-all cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center ${
               visibleCount <= 1 ? "bg-emerald-300 cursor-not-allowed" : "bg-emerald-600 hover:bg-emerald-700 active:scale-95 shadow-md"
             }`}
           >
@@ -252,7 +253,8 @@ function LandingPage() {
           <button
             onClick={handleNext}
             disabled={visibleCount >= cards.length}
-            className={`p-3 lg:p-4 rounded-full text-white transition-all cursor-pointer ${
+            aria-label="Berikutnya"
+            className={`p-3 lg:p-4 rounded-full text-white transition-all cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center ${
               visibleCount >= cards.length ? "bg-emerald-300 cursor-not-allowed" : "bg-emerald-600 hover:bg-emerald-700 active:scale-95 shadow-md"
             }`}
           >
@@ -263,7 +265,7 @@ function LandingPage() {
         {/* Carousel Overlapping Cards */}
         <Reveal
           delay={200}
-          className="relative mx-auto h-[240px] sm:h-[300px] md:h-[350px] lg:h-[420px] 2xl:h-[480px] w-full max-w-[340px] sm:max-w-[500px] md:max-w-[650px] lg:max-w-[850px] 2xl:max-w-[1100px] overflow-hidden px-2"
+          className="relative mx-auto h-[240px] sm:h-[300px] md:h-[350px] lg:h-[420px] 2xl:h-[480px] w-full max-w-[calc(100vw-2rem)] sm:max-w-[500px] md:max-w-[650px] lg:max-w-[850px] 2xl:max-w-[1100px] overflow-hidden px-1 sm:px-2"
         >
           {cards.map((card, index) => {
             const isVisible = index < visibleCount;
