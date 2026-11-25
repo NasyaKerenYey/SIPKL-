@@ -700,8 +700,6 @@ function JurnalPage() {
           <span className="text-xs font-medium">{toast.message}</span>
         </div>
       </div>
-        />
-      )}
 
       <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
 
