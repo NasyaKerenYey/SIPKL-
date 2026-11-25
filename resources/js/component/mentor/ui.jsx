@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 
 /* Potongan tampilan kecil yang dipakai bersama oleh halaman-halaman mentor.
@@ -47,12 +47,16 @@ export function Badge({ tone = "slate", children }) {
 }
 
 export function Modal({ title, onClose, children, wide = false }) {
+  const [shown, setShown] = useState(false);
+
   useEffect(() => {
+    const raf = requestAnimationFrame(() => setShown(true));
     const onKey = (e) => e.key === "Escape" && onClose();
     document.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
+      cancelAnimationFrame(raf);
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
     };
@@ -60,16 +64,22 @@ export function Modal({ title, onClose, children, wide = false }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 sm:p-4"
+      className={`fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 overflow-y-auto transition-opacity duration-150 ${
+        shown ? "opacity-100" : "opacity-0"
+      }`}
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`bg-white w-full ${wide ? "sm:max-w-2xl" : "sm:max-w-lg"} max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl shadow-xl`}
+        className={`my-auto bg-white w-full ${
+          wide ? "max-w-md sm:max-w-2xl" : "max-w-md sm:max-w-lg"
+        } max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-3xl shadow-xl transition-all duration-150 ease-out ${
+          shown ? "opacity-100 scale-100" : "opacity-0 scale-95"
+        }`}
       >
-        <div className="sticky top-0 z-10 bg-white flex items-center justify-between gap-3 px-4 py-3.5 sm:px-6 sm:py-4 border-b border-slate-100">
+        <div className="sticky top-0 z-10 bg-white flex items-center justify-between gap-3 px-5 py-4 sm:px-6 border-b border-slate-100">
           <h3 className="text-sm font-bold text-slate-900 min-w-0 break-words">{title}</h3>
           <button
             type="button"
@@ -80,7 +90,7 @@ export function Modal({ title, onClose, children, wide = false }) {
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="p-4 sm:p-6">{children}</div>
+        <div className="p-5 sm:p-6">{children}</div>
       </div>
     </div>
   );

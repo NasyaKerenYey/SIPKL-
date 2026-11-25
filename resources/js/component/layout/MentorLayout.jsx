@@ -25,10 +25,13 @@ const inisial = (nama) =>
     .join("")
     .toUpperCase();
 
-function MentorAvatar({ mentor, size = "w-8 h-8 md:w-9 md:h-9" }) {
+function MentorAvatar({
+  mentor,
+  size = "w-7 h-7 border-[1.5px] md:w-9 md:h-9 md:border-2 lg:w-8 lg:h-8 lg:border-[1.5px]",
+}) {
   return (
     <div
-      className={`${size} rounded-full overflow-hidden border-2 border-emerald-600 bg-emerald-50 flex items-center justify-center shrink-0`}
+      className={`${size} rounded-full overflow-hidden border-emerald-600 bg-emerald-50 flex items-center justify-center shrink-0`}
     >
       {mentor?.foto ? (
         <img
@@ -37,7 +40,7 @@ function MentorAvatar({ mentor, size = "w-8 h-8 md:w-9 md:h-9" }) {
           className="w-full h-full object-cover"
         />
       ) : (
-        <span className="text-xs font-bold text-emerald-700">
+        <span className="text-[10px] md:text-xs font-bold text-emerald-700">
           {inisial(mentor?.nama)}
         </span>
       )}
@@ -49,14 +52,14 @@ function MentorProfileCard({ mentor }) {
   return (
     <Link
       to="/mentor/profil"
-      className="w-fit flex items-center gap-2.5 bg-white hover:bg-slate-50 rounded-xl border border-slate-200 px-2.5 py-1.5 shadow-sm transition-colors min-w-0 max-w-[220px] md:max-w-[260px]"
+      className="w-fit flex items-center gap-2 md:gap-2.5 lg:gap-2 bg-white hover:bg-slate-50 rounded-xl border border-slate-200 px-2 py-1 md:px-2.5 md:py-1.5 lg:px-2.5 lg:py-1.5 shadow-sm transition-colors min-w-0 max-w-[170px] md:max-w-[260px] lg:max-w-[210px]"
     >
       <div className="min-w-0 flex-1 text-left">
-        <p className="text-xs md:text-sm font-semibold text-slate-800 leading-tight truncate">
+        <p className="text-[11px] md:text-sm lg:text-xs font-semibold text-slate-800 leading-tight truncate">
           {mentor?.nama}
         </p>
-        <p className="text-[11px] font-medium text-slate-500 flex items-center gap-1 mt-0.5 min-w-0">
-          <Building2 className="w-3 h-3 shrink-0 text-slate-400" />
+        <p className="text-[10px] md:text-[11px] lg:text-[11px] font-medium leading-tight text-slate-500 flex items-center gap-1 mt-0.5 min-w-0">
+          <Building2 className="w-2.5 h-2.5 md:w-3 md:h-3 lg:w-3 lg:h-3 shrink-0 text-slate-400" />
           <span className="truncate">{mentor?.perusahaan?.nama}</span>
         </p>
       </div>
@@ -98,7 +101,7 @@ export default function MentorLayout({
       aria-label="Profil mentor"
       className="block shrink-0 rounded-full shadow-sm"
     >
-      <MentorAvatar mentor={mentor} size="w-9 h-9" />
+      <MentorAvatar mentor={mentor} size="w-9 h-9 border-2" />
     </Link>
   ) : (
     <MentorProfileCard mentor={mentor} />

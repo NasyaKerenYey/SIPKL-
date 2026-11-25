@@ -1,8 +1,7 @@
 import { useReducer, useState } from "react";
-import { BarChart3, Info, Lock } from "lucide-react";
+import { BarChart3, Info, Lock, Pencil } from "lucide-react";
 import MentorLayout from "../../layout/MentorLayout";
 import {
-  Badge,
   EmptyState,
   formatTanggalPendek,
   formatWaktu,
@@ -86,26 +85,40 @@ export default function MentorNilai() {
             key={p.id}
             className="bg-white p-4 sm:p-6 rounded-2xl sm:rounded-3xl shadow-xs border border-slate-100 space-y-4"
           >
-            <div className="flex flex-wrap items-start justify-between gap-2 sm:gap-3">
+            <div className="space-y-3">
               <div className="min-w-0">
-                <h3 className="text-sm font-bold text-slate-900 break-words">
+                <h3 className="text-base font-semibold text-slate-900 break-words">
                   {p.siswa.nama}
                 </h3>
-                <p className="text-[11px] text-slate-500">
-                  {p.siswa.kelas} &bull; {formatTanggalPendek(p.mulai)} -{" "}
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {p.siswa.kelas} - {formatTanggalPendek(p.mulai)} -{" "}
                   {formatTanggalPendek(p.selesai)}
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {rata !== null && <Badge tone="slate">Rata-rata {rata}</Badge>}
-                {p.terkunci ? (
-                  <Badge tone="slate">
-                    <Lock className="w-3 h-3 inline -mt-0.5 mr-1" />
-                    Terkunci
-                  </Badge>
-                ) : (
-                  <Badge tone="emerald">Bisa diubah</Badge>
-                )}
+
+              <div className="grid grid-cols-2 gap-2 bg-slate-50 rounded-2xl p-3">
+                <div className="min-w-0">
+                  <p className="text-[11px] text-slate-500">Rata-rata nilai</p>
+                  <p className="text-xl font-bold text-slate-800 mt-0.5 leading-tight">
+                    {rata !== null ? rata : "-"}
+                  </p>
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[11px] text-slate-500">Status nilai</p>
+                  <div className="mt-1">
+                    {p.terkunci ? (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 whitespace-nowrap">
+                        <Lock className="w-3.5 h-3.5 shrink-0" />
+                        Terkunci
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 whitespace-nowrap">
+                        <Pencil className="w-3.5 h-3.5 shrink-0" />
+                        Bisa diubah
+                      </span>
+                    )}
+                  </div>
+                </div>
               </div>
             </div>
 
