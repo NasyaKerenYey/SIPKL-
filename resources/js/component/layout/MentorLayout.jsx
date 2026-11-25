@@ -25,40 +25,54 @@ const inisial = (nama) =>
     .join("")
     .toUpperCase();
 
+function MentorAvatar({ mentor, size = "w-8 h-8 md:w-9 md:h-9" }) {
+  return (
+    <div
+      className={`${size} rounded-full overflow-hidden border-2 border-emerald-600 bg-emerald-50 flex items-center justify-center shrink-0`}
+    >
+      {mentor?.foto ? (
+        <img
+          src={mentor.foto}
+          alt={mentor.nama}
+          className="w-full h-full object-cover"
+        />
+      ) : (
+        <span className="text-xs font-bold text-emerald-700">
+          {inisial(mentor?.nama)}
+        </span>
+      )}
+    </div>
+  );
+}
+
 function MentorProfileCard({ mentor }) {
   return (
     <Link
       to="/mentor/profil"
-      className="flex items-center gap-2.5 sm:gap-3 bg-white hover:bg-slate-50 rounded-2xl border border-slate-200 px-3 py-1.5 sm:px-3.5 sm:py-2 shadow-sm transition-colors min-w-0 max-w-[60vw] sm:max-w-[260px] lg:max-w-[290px]"
+      className="w-fit flex items-center gap-2.5 bg-white hover:bg-slate-50 rounded-xl border border-slate-200 px-2.5 py-1.5 shadow-sm transition-colors min-w-0 max-w-[220px] md:max-w-[260px]"
     >
       <div className="min-w-0 flex-1 text-left">
-        <p className="text-sm font-semibold text-slate-800 leading-tight truncate">
+        <p className="text-xs md:text-sm font-semibold text-slate-800 leading-tight truncate">
           {mentor?.nama}
         </p>
-        <p className="text-xs text-sky-600 flex items-center gap-1 mt-0.5">
-          <Building2 className="w-3 h-3 shrink-0" />
+        <p className="text-[11px] font-medium text-slate-500 flex items-center gap-1 mt-0.5 min-w-0">
+          <Building2 className="w-3 h-3 shrink-0 text-slate-400" />
           <span className="truncate">{mentor?.perusahaan?.nama}</span>
         </p>
       </div>
-      <div className="w-10 h-10 rounded-full overflow-hidden border-2 border-emerald-600 bg-emerald-50 flex items-center justify-center shrink-0">
-        {mentor?.foto ? (
-          <img
-            src={mentor.foto}
-            alt={mentor.nama}
-            className="w-full h-full object-cover"
-          />
-        ) : (
-          <span className="text-xs font-bold text-emerald-700">
-            {inisial(mentor?.nama)}
-          </span>
-        )}
-      </div>
+      <MentorAvatar mentor={mentor} />
     </Link>
   );
 }
 
 // Kerangka semua halaman mentor: sidebar, header (nama mentor & perusahaan), dan area isi.
-export default function MentorLayout({ title, subtitle, toastEl, children }) {
+export default function MentorLayout({
+  title,
+  subtitle,
+  toastEl,
+  avatarOnly = false,
+  children,
+}) {
   const navigate = useNavigate();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const mentor = getCurrentMentor();
@@ -77,6 +91,18 @@ export default function MentorLayout({ title, subtitle, toastEl, children }) {
     { icon: User, label: "Profil", path: "/mentor/profil" },
   ];
   const bottom = [{ icon: LogOut, label: "Keluar", onClick: logout }];
+
+  const rightHeader = avatarOnly ? (
+    <Link
+      to="/mentor/profil"
+      aria-label="Profil mentor"
+      className="block shrink-0 rounded-full shadow-sm"
+    >
+      <MentorAvatar mentor={mentor} size="w-9 h-9" />
+    </Link>
+  ) : (
+    <MentorProfileCard mentor={mentor} />
+  );
 
   return (
     <div className="min-h-screen w-full bg-slate-100 font-poppins text-slate-800">
@@ -124,9 +150,7 @@ export default function MentorLayout({ title, subtitle, toastEl, children }) {
                 </div>
               </div>
 
-              <div className="sm:hidden min-w-0">
-                <MentorProfileCard mentor={mentor} />
-              </div>
+              <div className="sm:hidden min-w-0">{rightHeader}</div>
             </div>
 
             <div className="sm:hidden min-w-0">
@@ -138,9 +162,7 @@ export default function MentorLayout({ title, subtitle, toastEl, children }) {
               )}
             </div>
 
-            <div className="hidden sm:block shrink-0">
-              <MentorProfileCard mentor={mentor} />
-            </div>
+            <div className="hidden sm:block shrink-0">{rightHeader}</div>
           </header>
 
           {children}

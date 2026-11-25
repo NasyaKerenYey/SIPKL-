@@ -16,7 +16,7 @@ const statusPenempatan = (p) => {
   if (p.status === "Aktif" && !p.terkunci)
     return { tone: "emerald", label: "Aktif" };
   if (p.status === "Aktif") return { tone: "slate", label: "Periode berakhir" };
-  if (p.status === "Selesai") return { tone: "sky", label: "Selesai" };
+  if (p.status === "Selesai") return { tone: "slate", label: "Selesai" };
   return { tone: "rose", label: p.status };
 };
 

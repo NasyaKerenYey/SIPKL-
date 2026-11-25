@@ -22,7 +22,7 @@ import {
 // Alur: Mentor melapor -> Guru menghubungi siswa & merekomendasikan -> Admin memutuskan.
 const TONE = {
   Baru: "amber",
-  "Perlu data tambahan": "sky",
+  "Perlu data tambahan": "slate",
   "Menunggu admin": "amber",
   "Disetujui admin": "emerald",
   "Ditolak admin": "rose",

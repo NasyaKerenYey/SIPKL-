@@ -97,7 +97,7 @@ export default function MentorNilai() {
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                {rata !== null && <Badge tone="sky">Rata-rata {rata}</Badge>}
+                {rata !== null && <Badge tone="slate">Rata-rata {rata}</Badge>}
                 {p.terkunci ? (
                   <Badge tone="slate">
                     <Lock className="w-3 h-3 inline -mt-0.5 mr-1" />
