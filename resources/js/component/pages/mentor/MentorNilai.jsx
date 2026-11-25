@@ -62,8 +62,8 @@ export default function MentorNilai() {
       subtitle="Beri nilai untuk siswa di perusahaanmu. Setiap perubahan tercatat dan bisa dilihat guru pembimbing."
       toastEl={toastEl}
     >
-      <div className="flex gap-2 bg-amber-50 border border-amber-100 rounded-2xl p-3 text-[11px] text-amber-900">
-        <Info className="w-4 h-4 shrink-0" />
+      <div className="flex items-start gap-2 bg-amber-50 border border-amber-100 rounded-2xl p-3 text-[11px] text-amber-900">
+        <Info className="w-4 h-4 shrink-0 mt-0.5" />
         <p>
           Nilai berupa angka bulat 0 sampai 100. Nilai terkunci otomatis setelah
           periode PKL siswa selesai atau penempatannya dihentikan.

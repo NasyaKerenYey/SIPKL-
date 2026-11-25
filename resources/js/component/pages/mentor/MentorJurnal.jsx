@@ -35,10 +35,10 @@ function Row({ label, bold = false, children }) {
 }
 
 const SEGMENT = (active) =>
-  `px-3 py-1.5 sm:px-3.5 rounded-xl text-xs font-bold cursor-pointer transition-colors ${
+  `min-h-9 px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition-colors inline-flex items-center justify-center whitespace-nowrap border ${
     active
-      ? "bg-emerald-800 text-white"
-      : "bg-white border border-slate-300 text-slate-600 hover:bg-slate-50"
+      ? "bg-emerald-800 border-emerald-800 text-white"
+      : "bg-white border-slate-300 text-slate-600 hover:bg-slate-50"
   }`;
 
 export default function MentorJurnal() {
@@ -96,48 +96,46 @@ export default function MentorJurnal() {
       toastEl={toastEl}
     >
       {/* FILTER */}
-      <section className="space-y-3">
-        <div className="flex flex-col sm:flex-row gap-3 sm:items-center justify-between">
-          <select
-            value={siswaFilter}
-            onChange={(e) =>
-              setParams(e.target.value ? { siswa: e.target.value } : {})
-            }
-            aria-label="Filter siswa"
-            className="w-full sm:w-auto px-4 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-700 shadow-xs focus:outline-emerald-500 cursor-pointer"
-          >
-            <option value="">Semua siswa</option>
-            {penempatan.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.siswa.nama}
-                {p.terkunci ? " (riwayat)" : ""}
-              </option>
-            ))}
-          </select>
+      <section className="flex flex-col lg:flex-row lg:flex-wrap lg:items-center lg:justify-start gap-3">
+        <select
+          value={siswaFilter}
+          onChange={(e) =>
+            setParams(e.target.value ? { siswa: e.target.value } : {})
+          }
+          aria-label="Filter siswa"
+          className="w-full sm:max-w-sm lg:w-auto lg:max-w-[220px] min-h-9 px-4 py-1.5 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-700 shadow-xs focus:outline-emerald-500 cursor-pointer"
+        >
+          <option value="">Semua siswa</option>
+          {penempatan.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.siswa.nama}
+              {p.terkunci ? " (riwayat)" : ""}
+            </option>
+          ))}
+        </select>
 
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              className={SEGMENT(tipe === "semua")}
-              onClick={() => setTipe("semua")}
-            >
-              Semua jenis
-            </button>
-            <button
-              type="button"
-              className={SEGMENT(tipe === "harian")}
-              onClick={() => setTipe("harian")}
-            >
-              Harian
-            </button>
-            <button
-              type="button"
-              className={SEGMENT(tipe === "project")}
-              onClick={() => setTipe("project")}
-            >
-              Project
-            </button>
-          </div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className={SEGMENT(tipe === "semua")}
+            onClick={() => setTipe("semua")}
+          >
+            Semua jenis
+          </button>
+          <button
+            type="button"
+            className={SEGMENT(tipe === "harian")}
+            onClick={() => setTipe("harian")}
+          >
+            Harian
+          </button>
+          <button
+            type="button"
+            className={SEGMENT(tipe === "project")}
+            onClick={() => setTipe("project")}
+          >
+            Project
+          </button>
         </div>
 
         <div className="flex flex-wrap gap-2">
@@ -296,8 +294,8 @@ export default function MentorJurnal() {
               </p>
             </div>
 
-            <div className="flex gap-2 bg-amber-50 border border-amber-100 rounded-2xl p-3 text-[11px] text-amber-900">
-              <Info className="w-4 h-4 shrink-0" />
+            <div className="flex items-start gap-2 bg-amber-50 border border-amber-100 rounded-2xl p-3 text-[11px] text-amber-900">
+              <Info className="w-4 h-4 shrink-0 mt-0.5" />
               <p>
                 Setelah disetujui, jurnal langsung terkunci dan tidak bisa
                 diubah oleh siapa pun, termasuk siswa.

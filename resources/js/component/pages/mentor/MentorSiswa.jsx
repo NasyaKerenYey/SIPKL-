@@ -120,7 +120,7 @@ export default function MentorSiswa() {
             text="Siswa muncul setelah admin menempatkannya di perusahaanmu."
           />
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {aktif.map((p) => (
               <SiswaCard
                 key={p.id}
@@ -138,7 +138,7 @@ export default function MentorSiswa() {
           <h2 className="text-sm sm:text-base font-bold text-slate-900">
             Riwayat ({riwayat.length})
           </h2>
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {riwayat.map((p) => (
               <SiswaCard
                 key={p.id}

@@ -92,8 +92,8 @@ export default function MentorLapor() {
       subtitle="Laporkan masalah atau ajukan penghentian siswa. Keputusan akhir ada di admin sekolah."
       toastEl={toastEl}
     >
-      <div className="flex gap-2 bg-amber-50 border border-amber-100 rounded-2xl p-3 text-[11px] text-amber-900">
-        <Info className="w-4 h-4 shrink-0" />
+      <div className="flex items-start gap-2 bg-amber-50 border border-amber-100 rounded-2xl p-3 text-[11px] text-amber-900">
+        <Info className="w-4 h-4 shrink-0 mt-0.5" />
         <p>
           Mentor tidak bisa menghentikan siswa sendiri. Laporan masuk ke guru
           pembimbing, guru menghubungi siswa dan memberi rekomendasi, lalu admin

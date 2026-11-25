@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from '../../utils/router';
+import { Link, useNavigate } from "../../utils/router";
 import {
   BarChart3,
   Building2,
@@ -11,11 +11,51 @@ import {
   Users,
   X,
 } from "lucide-react";
-import LogoSipkl from "../../assets/logo sipkl.png";
 import { clearSession } from "../../utils/auth";
 import { getCurrentMentor } from "../../utils/mentorAuth";
 import { countJurnalMenunggu } from "../../utils/mentorData";
-import Sidebar from "./Sidebar";
+import MentorSidebar from "./MentorSidebar";
+
+const inisial = (nama) =>
+  String(nama || "")
+    .split(" ")
+    .filter((k) => k && !/\.$|^(Ibu|Bpk)$/.test(k))
+    .slice(0, 2)
+    .map((k) => k[0])
+    .join("")
+    .toUpperCase();
+
+function MentorProfileCard({ mentor }) {
+  return (
+    <Link
+      to="/mentor/profil"
+      className="flex items-center gap-2.5 sm:gap-3 bg-white hover:bg-slate-50 rounded-2xl border border-slate-200 px-3 py-1.5 sm:px-3.5 sm:py-2 shadow-sm transition-colors min-w-0 max-w-[60vw] sm:max-w-[260px] lg:max-w-[290px]"
+    >
+      <div className="min-w-0 flex-1 text-left">
+        <p className="text-sm font-semibold text-slate-800 leading-tight truncate">
+          {mentor?.nama}
+        </p>
+        <p className="text-xs text-sky-600 flex items-center gap-1 mt-0.5">
+          <Building2 className="w-3 h-3 shrink-0" />
+          <span className="truncate">{mentor?.perusahaan?.nama}</span>
+        </p>
+      </div>
+      <div className="w-10 h-10 rounded-full overflow-hidden border-2 border-emerald-600 bg-emerald-50 flex items-center justify-center shrink-0">
+        {mentor?.foto ? (
+          <img
+            src={mentor.foto}
+            alt={mentor.nama}
+            className="w-full h-full object-cover"
+          />
+        ) : (
+          <span className="text-xs font-bold text-emerald-700">
+            {inisial(mentor?.nama)}
+          </span>
+        )}
+      </div>
+    </Link>
+  );
+}
 
 // Kerangka semua halaman mentor: sidebar, header (nama mentor & perusahaan), dan area isi.
 export default function MentorLayout({ title, subtitle, toastEl, children }) {
@@ -49,7 +89,7 @@ export default function MentorLayout({ title, subtitle, toastEl, children }) {
         />
       )}
 
-      <Sidebar
+      <MentorSidebar
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
         menu={menu}
@@ -58,44 +98,48 @@ export default function MentorLayout({ title, subtitle, toastEl, children }) {
 
       <div className="lg:pl-24">
         <main className="w-full max-w-5xl mx-auto p-4 sm:p-6 lg:p-8 space-y-5 sm:space-y-6 pb-16">
-          <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-start gap-3 min-w-0">
-              <button
-                onClick={() => setIsSidebarOpen((v) => !v)}
-                aria-label="Buka menu"
-                className="p-2 text-slate-700 hover:text-emerald-700 lg:hidden rounded-xl bg-white shadow-sm border border-slate-200 cursor-pointer transition-all active:scale-95 shrink-0"
-              >
-                {isSidebarOpen ? (
-                  <X className="w-5 h-5" />
-                ) : (
-                  <Menu className="w-5 h-5" />
-                )}
-              </button>
-              <div className="min-w-0">
-                <h1 className="text-xl sm:text-2xl font-bold text-slate-900">
-                  {title}
-                </h1>
-                {subtitle && (
-                  <p className="text-xs text-slate-500 mt-1">{subtitle}</p>
-                )}
+          <header className="space-y-3 sm:space-y-0 sm:flex sm:items-center sm:justify-between sm:gap-4">
+            <div className="flex items-center justify-between sm:justify-start gap-3 min-w-0 flex-1">
+              <div className="flex items-center gap-3 min-w-0">
+                <button
+                  onClick={() => setIsSidebarOpen((v) => !v)}
+                  aria-label="Buka menu"
+                  className="p-2 text-slate-700 hover:text-emerald-700 lg:hidden rounded-xl bg-white shadow-sm border border-slate-200 cursor-pointer transition-all active:scale-95 shrink-0"
+                >
+                  {isSidebarOpen ? (
+                    <X className="w-5 h-5" />
+                  ) : (
+                    <Menu className="w-5 h-5" />
+                  )}
+                </button>
+                <div className="hidden sm:block min-w-0">
+                  <h1 className="text-xl sm:text-2xl font-bold text-slate-900">
+                    {title}
+                  </h1>
+                  {subtitle && (
+                    <p className="text-xs text-slate-500 mt-1 line-clamp-2">
+                      {subtitle}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="sm:hidden min-w-0">
+                <MentorProfileCard mentor={mentor} />
               </div>
             </div>
 
-            <div className="flex items-center justify-between sm:justify-start gap-3 bg-white rounded-2xl border border-slate-200 px-3.5 py-2 sm:px-4 shadow-xs w-full sm:w-auto min-w-0">
-              <img
-                src={LogoSipkl}
-                alt="SIPKL"
-                className="h-7 w-auto object-contain hidden sm:block shrink-0"
-              />
-              <div className="min-w-0 text-left sm:text-right">
-                <p className="text-xs font-bold text-slate-800 leading-tight truncate">
-                  {mentor?.nama}
+            <div className="sm:hidden min-w-0">
+              <h1 className="text-xl font-bold text-slate-900">{title}</h1>
+              {subtitle && (
+                <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-2">
+                  {subtitle}
                 </p>
-                <p className="text-[11px] text-slate-500 flex items-center gap-1 justify-start sm:justify-end">
-                  <Building2 className="w-3 h-3 shrink-0" />
-                  <span className="truncate">{mentor?.perusahaan?.nama}</span>
-                </p>
-              </div>
+              )}
+            </div>
+
+            <div className="hidden sm:block shrink-0">
+              <MentorProfileCard mentor={mentor} />
             </div>
           </header>
 
