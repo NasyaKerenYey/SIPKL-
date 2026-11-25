@@ -5,6 +5,8 @@ import ProtectedRoute from "./component/ProtectedRoute";
 import MentorRoute from "./component/MentorRoute";
 import GuruGuard from "./component/GuruGuard";
 import GuruLayout from "./component/layout/GuruLayout";
+import AdminGuard from "./component/AdminGuard";
+import AdminLayout from "./component/layout/AdminLayout";
 import Footer from "./component/layout/Footer";
 
 const NAMA_APP = "SIPKL SMKN 2 Pekanbaru";
@@ -51,6 +53,15 @@ const layoutUntuk = (name) => {
     }
     if (name === "guru/GuruGantiPassword") {
         return (page) => <GuruGuard allowTemp>{page}</GuruGuard>;
+    }
+    if (name.startsWith("admin/")) {
+        return (page) => (
+            <AdminGuard>
+                <OutletContext.Provider value={page}>
+                    <AdminLayout />
+                </OutletContext.Provider>
+            </AdminGuard>
+        );
     }
     if (name.startsWith("guru/")) {
         return (page) => (
