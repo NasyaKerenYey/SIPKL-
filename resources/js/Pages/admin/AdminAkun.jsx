@@ -265,9 +265,15 @@ export default function AdminAkun() {
       }
     }
 
-    if (form.role === "guru" && (!form.nip.trim() || !form.bidang_keahlian.trim())) {
-      setFormError("NIP dan Bidang Keahlian wajib diisi untuk akun Guru Pembimbing.");
-      return;
+    if (form.role === "guru") {
+      if (form.nip.trim() && !/^\d{18}$/.test(form.nip.trim())) {
+        setFormError("NIP wajib terdiri dari tepat 18 digit angka (atau kosongkan jika non-ASN).");
+        return;
+      }
+      if (!form.bidang_keahlian.trim()) {
+        setFormError("Bidang Keahlian wajib diisi untuk akun Guru Pembimbing.");
+        return;
+      }
     }
 
     if (form.role === "mentor") {
@@ -892,11 +898,13 @@ export default function AdminAkun() {
                 <div className="space-y-3 rounded-2xl border border-indigo-100 bg-indigo-50/40 p-3.5">
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
-                      <label className="mb-1 block font-semibold text-slate-700">NIP *</label>
+                      <label className="mb-1 block font-semibold text-slate-700">NIP (18 Digit / Opsional Non-ASN)</label>
                       <input
                         type="text"
+                        inputMode="numeric"
+                        maxLength={18}
                         value={form.nip}
-                        onChange={(e) => setForm({ ...form, nip: e.target.value })}
+                        onChange={(e) => setForm({ ...form, nip: e.target.value.replace(/\D/g, "").slice(0, 18) })}
                         placeholder="198704122015031002"
                         className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800"
                       />
