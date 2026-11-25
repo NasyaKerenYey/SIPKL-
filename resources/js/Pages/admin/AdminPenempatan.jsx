@@ -1,10 +1,945 @@
+import { useEffect, useMemo, useState } from "react";
+import {
+  AlertCircle,
+  ArrowRightLeft,
+  Building2,
+  Calendar,
+  CheckCircle2,
+  GraduationCap,
+  History,
+  Plus,
+  Search,
+  Users,
+  X,
+  XCircle,
+} from "lucide-react";
+import { getAdminSession } from "../../utils/adminAuth";
+import {
+  appendAuditLog,
+  loadAdminState,
+  onAdminDataChange,
+  saveAdminState,
+} from "../../utils/adminData";
+
+const STATUS_META = {
+  Aktif: {
+    badge: "border-emerald-200 bg-emerald-50 text-emerald-700",
+    label: "Aktif",
+  },
+  Pindah: {
+    badge: "border-amber-200 bg-amber-50 text-amber-700",
+    label: "Pindah (Arsip)",
+  },
+  Diputus: {
+    badge: "border-rose-200 bg-rose-50 text-rose-700",
+    label: "Diputus (Arsip)",
+  },
+  Selesai: {
+    badge: "border-slate-200 bg-slate-100 text-slate-700",
+    label: "Selesai",
+  },
+};
+
+function todayIso() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(
+    now.getDate()
+  ).padStart(2, "0")}`;
+}
+
 export default function AdminPenempatan() {
+  const [admin] = useState(() => getAdminSession());
+  const [state, setState] = useState(() => loadAdminState());
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [companyFilter, setCompanyFilter] = useState("all");
+  const [search, setSearch] = useState("");
+
+  // Modal Penempatan Baru
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createForm, setCreateForm] = useState({
+    siswa_id: "",
+    perusahaan_id: "",
+    guru_id: "",
+    tanggal_mulai: todayIso(),
+  });
+  const [createError, setCreateError] = useState("");
+
+  // Modal Mutasi (Pindah) atau Penghentian (Diputus / Selesai)
+  const [actionModal, setActionModal] = useState(null); // { mode: 'Pindah' | 'Diputus' | 'Selesai', penempatan }
+  const [actionForm, setActionForm] = useState({
+    tanggal_selesai: todayIso(),
+    alasan_perubahan: "",
+    new_perusahaan_id: "",
+    new_guru_id: "",
+    new_tanggal_mulai: todayIso(),
+  });
+  const [actionError, setActionError] = useState("");
+
+  useEffect(() => {
+    const refresh = () => setState(loadAdminState());
+    return onAdminDataChange(refresh);
+  }, []);
+
+  const userMap = useMemo(() => {
+    const map = {};
+    (state.users || []).forEach((u) => {
+      map[Number(u.id)] = u;
+    });
+    return map;
+  }, [state.users]);
+
+  const companyMap = useMemo(() => {
+    const map = {};
+    (state.perusahaans || []).forEach((c) => {
+      map[Number(c.id)] = c;
+    });
+    return map;
+  }, [state.perusahaans]);
+
+  const activeMentorsByCompany = useMemo(() => {
+    const map = {};
+    (state.users || []).forEach((u) => {
+      if (u.role === "mentor" && u.is_active && u.perusahaan_id) {
+        const key = Number(u.perusahaan_id);
+        if (!map[key]) map[key] = [];
+        map[key].push(u);
+      }
+    });
+    return map;
+  }, [state.users]);
+
+  const activeStudentIds = useMemo(() => {
+    const set = new Set();
+    (state.penempatans || []).forEach((p) => {
+      if (p.status === "Aktif") {
+        set.add(Number(p.siswa_id));
+      }
+    });
+    return set;
+  }, [state.penempatans]);
+
+  const availableStudents = useMemo(() => {
+    return (state.users || []).filter(
+      (u) => u.role === "siswa" && u.is_active && !activeStudentIds.has(Number(u.id))
+    );
+  }, [state.users, activeStudentIds]);
+
+  const activeCompanies = useMemo(() => {
+    return (state.perusahaans || []).filter((c) => c.is_active);
+  }, [state.perusahaans]);
+
+  const activeGurus = useMemo(() => {
+    return (state.users || []).filter((u) => u.role === "guru" && u.is_active);
+  }, [state.users]);
+
+  const stats = useMemo(() => {
+    const list = state.penempatans || [];
+    return {
+      total: list.length,
+      aktif: list.filter((p) => p.status === "Aktif").length,
+      pindah: list.filter((p) => p.status === "Pindah").length,
+      diputus: list.filter((p) => p.status === "Diputus").length,
+      selesai: list.filter((p) => p.status === "Selesai").length,
+      belumDitempatkan: availableStudents.length,
+    };
+  }, [state.penempatans, availableStudents]);
+
+  const enrichedPlacements = useMemo(() => {
+    return (state.penempatans || [])
+      .map((p) => ({
+        ...p,
+        siswa: userMap[Number(p.siswa_id)] || null,
+        perusahaan: companyMap[Number(p.perusahaan_id)] || null,
+        guru: userMap[Number(p.guru_id)] || null,
+        mentors: activeMentorsByCompany[Number(p.perusahaan_id)] || [],
+      }))
+      .sort((a, b) => {
+        if (a.status === "Aktif" && b.status !== "Aktif") return -1;
+        if (a.status !== "Aktif" && b.status === "Aktif") return 1;
+        return Number(b.id) - Number(a.id);
+      });
+  }, [state.penempatans, userMap, companyMap, activeMentorsByCompany]);
+
+  const filteredPlacements = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return enrichedPlacements.filter((p) => {
+      if (statusFilter !== "all" && p.status !== statusFilter) return false;
+      if (companyFilter !== "all" && Number(p.perusahaan_id) !== Number(companyFilter)) {
+        return false;
+      }
+      if (!q) return true;
+      const haystack = [
+        p.siswa?.name,
+        p.siswa?.nis,
+        p.siswa?.jurusan,
+        p.perusahaan?.nama,
+        p.guru?.name,
+        p.status,
+        p.alasan_perubahan,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [enrichedPlacements, statusFilter, companyFilter, search]);
+
+  function openCreateModal() {
+    setCreateError("");
+    setCreateForm({
+      siswa_id: availableStudents[0] ? String(availableStudents[0].id) : "",
+      perusahaan_id: activeCompanies[0] ? String(activeCompanies[0].id) : "",
+      guru_id: activeGurus[0] ? String(activeGurus[0].id) : "",
+      tanggal_mulai: todayIso(),
+    });
+    setCreateOpen(true);
+  }
+
+  function handleCreatePlacement(e) {
+    e.preventDefault();
+    setCreateError("");
+
+    const siswaId = Number(createForm.siswa_id);
+    const perusahaanId = Number(createForm.perusahaan_id);
+    const guruId = Number(createForm.guru_id);
+
+    if (!siswaId || !perusahaanId || !guruId || !createForm.tanggal_mulai) {
+      setCreateError("Siswa, Perusahaan DUDI, Guru Pembimbing, dan Tanggal Mulai wajib diisi.");
+      return;
+    }
+
+    if (activeStudentIds.has(siswaId)) {
+      setCreateError(
+        "Siswa ini masih memiliki penempatan berstatus Aktif. Gunakan tombol Mutasi / Pindah pada baris aktifnya."
+      );
+      return;
+    }
+
+    const current = loadAdminState();
+    const siswa = userMap[siswaId];
+    const perusahaan = companyMap[perusahaanId];
+    const guru = userMap[guruId];
+
+    const newPlacementId = Date.now();
+    const newPlacement = {
+      id: newPlacementId,
+      siswa_id: siswaId,
+      perusahaan_id: perusahaanId,
+      guru_id: guruId,
+      tahun_ajaran: current.tahunAjaranAktif || "2026/2027",
+      tanggal_mulai: createForm.tanggal_mulai,
+      tanggal_selesai: null,
+      status: "Aktif",
+      alasan_perubahan: null,
+    };
+
+    const newPenilaian = {
+      id: newPlacementId + 1,
+      penempatan_id: newPlacementId,
+      siswa_id: siswaId,
+      nilai_mentor: null,
+      nilai_guru: null,
+      nilai_akhir: null,
+      catatan_mentor: null,
+      catatan_guru: null,
+      is_override_admin: false,
+      bukti_override_nama: null,
+      finalized_at: null,
+    };
+
+    const nextAudit = appendAuditLog(current, {
+      actor_name: admin?.name || "Admin Pokja PKL",
+      action: "penempatan.created",
+      target: `${siswa?.name || "Siswa"} (NIS ${siswa?.nis || "-"})`,
+      detail: `Ditempatkan di ${perusahaan?.nama || "Perusahaan"} dengan Guru Pembimbing ${guru?.name || "-"} mulai ${createForm.tanggal_mulai}.`,
+    });
+
+    saveAdminState({
+      ...current,
+      penempatans: [newPlacement, ...(current.penempatans || [])],
+      penilaianAkhirs: [newPenilaian, ...(current.penilaianAkhirs || [])],
+      auditLogs: nextAudit,
+    });
+    setCreateOpen(false);
+  }
+
+  function openActionModal(mode, penempatan) {
+    setActionError("");
+    const alternativeCompany = activeCompanies.find(
+      (c) => Number(c.id) !== Number(penempatan.perusahaan_id)
+    );
+    const today = todayIso();
+    setActionForm({
+      tanggal_selesai: today,
+      alasan_perubahan: "",
+      new_perusahaan_id: alternativeCompany
+        ? String(alternativeCompany.id)
+        : String(penempatan.perusahaan_id),
+      new_guru_id: String(penempatan.guru_id || ""),
+      new_tanggal_mulai: today,
+    });
+    setActionModal({ mode, penempatan });
+  }
+
+  function handleConfirmAction(e) {
+    e.preventDefault();
+    setActionError("");
+    if (!actionModal) return;
+
+    const { mode, penempatan } = actionModal;
+    const alasan = actionForm.alasan_perubahan.trim();
+
+    if (!actionForm.tanggal_selesai) {
+      setActionError("Tanggal selesai / efektif perubahan wajib diisi.");
+      return;
+    }
+
+    if ((mode === "Pindah" || mode === "Diputus") && alasan.length < 8) {
+      setActionError(
+        "Tuliskan alasan resmi minimal 8 karakter untuk arsip historis (Non-Deletion Policy)."
+      );
+      return;
+    }
+
+    if (mode === "Pindah") {
+      if (!actionForm.new_perusahaan_id || !actionForm.new_guru_id || !actionForm.new_tanggal_mulai) {
+        setActionError("Perusahaan tujuan, Guru Pembimbing, dan Tanggal Mulai baru wajib diisi.");
+        return;
+      }
+      if (Number(actionForm.new_perusahaan_id) === Number(penempatan.perusahaan_id)) {
+        setActionError("Pilih perusahaan tujuan yang berbeda dari perusahaan sebelumnya.");
+        return;
+      }
+    }
+
+    const current = loadAdminState();
+    const siswaName = `${penempatan.siswa?.name || "Siswa"} (NIS ${penempatan.siswa?.nis || "-"})`;
+    const oldCompanyName = penempatan.perusahaan?.nama || "Perusahaan lama";
+
+    // 1. Non-Deletion Policy: Baris lama TIDAK dihapus, hanya diubah status & dicatat tanggal + alasan
+    let nextPlacements = (current.penempatans || []).map((item) => {
+      if (item.id !== penempatan.id) return item;
+      return {
+        ...item,
+        status: mode,
+        tanggal_selesai: actionForm.tanggal_selesai,
+        alasan_perubahan:
+          mode === "Selesai"
+            ? alasan || "Menyelesaikan masa PKL sesuai jadwal."
+            : alasan,
+      };
+    });
+
+    let nextPenilaians = [...(current.penilaianAkhirs || [])];
+    let auditAction = "penempatan.updated";
+    let auditDetail = "";
+
+    // 2. Jika status Pindah, buat baris penempatan baru berstatus Aktif di perusahaan tujuan
+    if (mode === "Pindah") {
+      const newId = Date.now();
+      const newPerusahaanId = Number(actionForm.new_perusahaan_id);
+      const newGuruId = Number(actionForm.new_guru_id);
+      const newCompanyName = companyMap[newPerusahaanId]?.nama || "Perusahaan baru";
+
+      nextPlacements = [
+        {
+          id: newId,
+          siswa_id: Number(penempatan.siswa_id),
+          perusahaan_id: newPerusahaanId,
+          guru_id: newGuruId,
+          tahun_ajaran: penempatan.tahun_ajaran || current.tahunAjaranAktif || "2026/2027",
+          tanggal_mulai: actionForm.new_tanggal_mulai,
+          tanggal_selesai: null,
+          status: "Aktif",
+          alasan_perubahan: null,
+        },
+        ...nextPlacements,
+      ];
+
+      nextPenilaians = [
+        {
+          id: newId + 1,
+          penempatan_id: newId,
+          siswa_id: Number(penempatan.siswa_id),
+          nilai_mentor: null,
+          nilai_guru: null,
+          nilai_akhir: null,
+          catatan_mentor: null,
+          catatan_guru: null,
+          is_override_admin: false,
+          bukti_override_nama: null,
+          finalized_at: null,
+        },
+        ...nextPenilaians,
+      ];
+
+      auditAction = "penempatan.mutasi";
+      auditDetail = `Status lama di ${oldCompanyName} diubah ke Pindah (${actionForm.tanggal_selesai}); baris Aktif baru dibuat di ${newCompanyName}. Alasan: ${alasan}`;
+    } else if (mode === "Diputus") {
+      auditAction = "penempatan.diputus";
+      auditDetail = `Penempatan di ${oldCompanyName} diubah menjadi Diputus pada ${actionForm.tanggal_selesai} (arsip tetap disimpan). Alasan: ${alasan}`;
+    } else {
+      auditAction = "penempatan.selesai";
+      auditDetail = `Penempatan di ${oldCompanyName} ditandai Selesai pada ${actionForm.tanggal_selesai}.`;
+    }
+
+    const nextAudit = appendAuditLog(current, {
+      actor_name: admin?.name || "Admin Pokja PKL",
+      action: auditAction,
+      target: siswaName,
+      detail: auditDetail,
+    });
+
+    saveAdminState({
+      ...current,
+      penempatans: nextPlacements,
+      penilaianAkhirs: nextPenilaians,
+      auditLogs: nextAudit,
+    });
+    setActionModal(null);
+  }
+
   return (
-    <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xs">
-      <h1 className="text-lg font-bold text-slate-900">Penempatan Siswa & Riwayat Mutasi</h1>
-      <p className="mt-1 text-xs text-slate-500">
-        Tahap 4: Plotting siswa ke perusahaan & guru pembimbing dengan Non-Deletion Policy (status Aktif / Pindah / Diputus).
-      </p>
+    <div className="space-y-6">
+      {/* Header & Kebijakan Non-Deletion */}
+      <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xs">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <div className="inline-flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-semibold text-amber-800">
+              <History className="h-3.5 w-3.5" />
+              Non-Deletion Policy • Arsip Jurnal & Riwayat Mutasi Terjaga Utuh
+            </div>
+            <h1 className="mt-2.5 text-xl font-bold text-slate-900">
+              Penempatan & Mutasi Siswa PKL
+            </h1>
+            <p className="mt-1 text-xs text-slate-500">
+              Penempatan diikat ke entitas perusahaan (perusahaan_id) dan guru pembimbing. Perpindahan atau pemutusan PKL diarsipkan secara historis tanpa menghapus data lama.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={openCreateModal}
+            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-slate-800"
+          >
+            <Plus className="h-4 w-4" />
+            Tempatkan Siswa Baru
+          </button>
+        </div>
+
+        {/* KPI Cards */}
+        <div className="mt-5 grid grid-cols-2 gap-3 border-t border-slate-100 pt-4 sm:grid-cols-5">
+          <div className="rounded-2xl border border-slate-200/70 bg-slate-50/70 p-3.5">
+            <p className="text-[11px] font-medium text-slate-500">Penempatan Aktif</p>
+            <p className="mt-1 text-lg font-bold text-emerald-700">{stats.aktif} Siswa</p>
+          </div>
+          <div className="rounded-2xl border border-slate-200/70 bg-slate-50/70 p-3.5">
+            <p className="text-[11px] font-medium text-slate-500">Belum Ditempatkan</p>
+            <p className="mt-1 text-lg font-bold text-slate-900">{stats.belumDitempatkan} Siswa</p>
+          </div>
+          <div className="rounded-2xl border border-slate-200/70 bg-slate-50/70 p-3.5">
+            <p className="text-[11px] font-medium text-slate-500">Riwayat Pindah</p>
+            <p className="mt-1 text-lg font-bold text-amber-700">{stats.pindah} Arsip</p>
+          </div>
+          <div className="rounded-2xl border border-slate-200/70 bg-slate-50/70 p-3.5">
+            <p className="text-[11px] font-medium text-slate-500">Riwayat Diputus</p>
+            <p className="mt-1 text-lg font-bold text-rose-700">{stats.diputus} Arsip</p>
+          </div>
+          <div className="rounded-2xl border border-slate-200/70 bg-slate-50/70 p-3.5">
+            <p className="text-[11px] font-medium text-slate-500">Selesai PKL</p>
+            <p className="mt-1 text-lg font-bold text-slate-700">{stats.selesai} Siswa</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Filter & Tabel Penempatan */}
+      <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xs">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              { key: "all", label: `Semua (${stats.total})` },
+              { key: "Aktif", label: `Aktif (${stats.aktif})` },
+              { key: "Pindah", label: `Pindah (${stats.pindah})` },
+              { key: "Diputus", label: `Diputus (${stats.diputus})` },
+              { key: "Selesai", label: `Selesai (${stats.selesai})` },
+            ].map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setStatusFilter(tab.key)}
+                className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+                  statusFilter === tab.key
+                    ? "bg-slate-900 text-white"
+                    : "bg-slate-100 text-slate-600 hover:bg-slate-200/70"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <select
+              value={companyFilter}
+              onChange={(e) => setCompanyFilter(e.target.value)}
+              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 focus:border-slate-400 focus:outline-none"
+            >
+              <option value="all">Semua Perusahaan DUDI</option>
+              {(state.perusahaans || []).map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.nama}
+                </option>
+              ))}
+            </select>
+
+            <div className="relative">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Cari siswa, NIS, perusahaan, guru..."
+                className="w-full rounded-xl border border-slate-200 py-2 pr-3 pl-8 text-xs text-slate-700 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none sm:w-64"
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-5 overflow-x-auto">
+          <table className="w-full border-collapse text-left text-xs">
+            <thead>
+              <tr className="border-b border-slate-200 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+                <th className="py-3 pr-4">Siswa PKL</th>
+                <th className="px-3 py-3">Perusahaan Mitra & Mentor Aktif</th>
+                <th className="px-3 py-3">Guru Pembimbing</th>
+                <th className="px-3 py-3">Periode & Status</th>
+                <th className="py-3 pl-3 text-right">Aksi Historis</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {filteredPlacements.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="py-10 text-center text-xs text-slate-400">
+                    Tidak ada data penempatan yang sesuai dengan filter saat ini.
+                  </td>
+                </tr>
+              ) : (
+                filteredPlacements.map((item) => {
+                  const meta = STATUS_META[item.status] || STATUS_META.Aktif;
+                  const isAktif = item.status === "Aktif";
+
+                  return (
+                    <tr
+                      key={item.id}
+                      className={isAktif ? "hover:bg-slate-50/70" : "bg-slate-50/40 text-slate-600"}
+                    >
+                      <td className="py-3.5 pr-4">
+                        <p className="font-semibold text-slate-900">
+                          {item.siswa?.name || `Siswa #${item.siswa_id}`}
+                        </p>
+                        <p className="text-[11px] text-slate-500">
+                          NIS: {item.siswa?.nis || "-"} • {item.siswa?.jurusan || "-"}
+                        </p>
+                      </td>
+
+                      <td className="px-3 py-3.5">
+                        <p className="flex items-center gap-1.5 font-semibold text-slate-800">
+                          <Building2 className="h-3.5 w-3.5 text-sky-600" />
+                          {item.perusahaan?.nama || `Perusahaan #${item.perusahaan_id}`}
+                        </p>
+                        <p className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-500">
+                          <Users className="h-3 w-3 text-slate-400" />
+                          {item.mentors.length > 0
+                            ? `Mentor: ${item.mentors.map((m) => m.name).join(", ")}`
+                            : "Belum ada mentor aktif di kantor ini"}
+                        </p>
+                      </td>
+
+                      <td className="px-3 py-3.5">
+                        <p className="flex items-center gap-1.5 font-medium text-slate-800">
+                          <GraduationCap className="h-3.5 w-3.5 text-indigo-600" />
+                          {item.guru?.name || `Guru #${item.guru_id}`}
+                        </p>
+                        <p className="text-[11px] text-slate-400">TA {item.tahun_ajaran}</p>
+                      </td>
+
+                      <td className="px-3 py-3.5">
+                        <div className="space-y-1">
+                          <span
+                            className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${meta.badge}`}
+                          >
+                            {meta.label}
+                          </span>
+                          <p className="flex items-center gap-1 font-mono text-[11px] text-slate-600">
+                            <Calendar className="h-3 w-3 text-slate-400" />
+                            {item.tanggal_mulai} s.d. {item.tanggal_selesai || "Sekarang"}
+                          </p>
+                          {item.alasan_perubahan && (
+                            <p className="max-w-xs rounded-lg border border-slate-200/80 bg-white px-2 py-1 text-[11px] text-slate-600">
+                              <span className="font-semibold">Catatan:</span> {item.alasan_perubahan}
+                            </p>
+                          )}
+                        </div>
+                      </td>
+
+                      <td className="py-3.5 pl-3 text-right">
+                        {isAktif ? (
+                          <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => openActionModal("Pindah", item)}
+                              className="inline-flex items-center gap-1 rounded-xl border border-amber-200 bg-amber-50/80 px-2.5 py-1.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-100"
+                              title="Arsipkan tempat lama sebagai Pindah dan buat penempatan baru"
+                            >
+                              <ArrowRightLeft className="h-3 w-3" />
+                              Mutasi / Pindah
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => openActionModal("Diputus", item)}
+                              className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50/80 px-2.5 py-1.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-100"
+                              title="Tandai penempatan diputus dengan alasan resmi tanpa menghapus arsip"
+                            >
+                              <XCircle className="h-3 w-3" />
+                              Diputus
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => openActionModal("Selesai", item)}
+                              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                              title="Tandai masa PKL telah selesai"
+                            >
+                              <CheckCircle2 className="h-3 w-3 text-emerald-600" />
+                              Selesai
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-400">
+                            Arsip Terkunci
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Modal Penempatan Siswa Baru */}
+      {createOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-6 shadow-xl">
+            <div className="flex items-start justify-between border-b border-slate-100 pb-4">
+              <div>
+                <h2 className="text-base font-bold text-slate-900">Tempatkan Siswa PKL Baru</h2>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Menghubungkan siswa aktif ke perusahaan DUDI dan guru pembimbing untuk tahun ajaran {state.tahunAjaranAktif}.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCreateOpen(false)}
+                className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreatePlacement} className="mt-4 space-y-4 text-xs">
+              {createError && (
+                <div className="rounded-2xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 font-medium text-rose-700">
+                  {createError}
+                </div>
+              )}
+
+              {availableStudents.length === 0 ? (
+                <div className="flex items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-amber-800">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <p>
+                    Semua akun siswa aktif saat ini sudah memiliki penempatan PKL aktif. Untuk memindahkan siswa ke perusahaan lain, gunakan tombol <strong>Mutasi / Pindah</strong> pada tabel penempatan.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <div>
+                    <label className="mb-1 block font-semibold text-slate-700">Pilih Siswa *</label>
+                    <select
+                      value={createForm.siswa_id}
+                      onChange={(e) => setCreateForm({ ...createForm, siswa_id: e.target.value })}
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-medium text-slate-800"
+                      required
+                    >
+                      <option value="">-- Pilih Siswa --</option>
+                      {availableStudents.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name} — NIS {s.nis || "-"} ({s.jurusan || "-"})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block font-semibold text-slate-700">
+                      Perusahaan Mitra (perusahaan_id) *
+                    </label>
+                    <select
+                      value={createForm.perusahaan_id}
+                      onChange={(e) =>
+                        setCreateForm({ ...createForm, perusahaan_id: e.target.value })
+                      }
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-medium text-slate-800"
+                      required
+                    >
+                      <option value="">-- Pilih Perusahaan DUDI Aktif --</option>
+                      {activeCompanies.map((c) => {
+                        const mCount = (activeMentorsByCompany[Number(c.id)] || []).length;
+                        return (
+                          <option key={c.id} value={c.id}>
+                            {c.nama} ({c.mode_kerja} • {mCount} mentor aktif)
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block font-semibold text-slate-700">
+                        Guru Pembimbing *
+                      </label>
+                      <select
+                        value={createForm.guru_id}
+                        onChange={(e) => setCreateForm({ ...createForm, guru_id: e.target.value })}
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-medium text-slate-800"
+                        required
+                      >
+                        <option value="">-- Pilih Guru --</option>
+                        {activeGurus.map((g) => (
+                          <option key={g.id} value={g.id}>
+                            {g.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="mb-1 block font-semibold text-slate-700">
+                        Tanggal Mulai PKL *
+                      </label>
+                      <input
+                        type="date"
+                        value={createForm.tanggal_mulai}
+                        onChange={(e) =>
+                          setCreateForm({ ...createForm, tanggal_mulai: e.target.value })
+                        }
+                        className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800"
+                        required
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
+
+              <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-4">
+                <button
+                  type="button"
+                  onClick={() => setCreateOpen(false)}
+                  className="rounded-xl border border-slate-200 bg-white px-4 py-2 font-semibold text-slate-600 hover:bg-slate-50"
+                >
+                  Batal
+                </button>
+                {availableStudents.length > 0 && (
+                  <button
+                    type="submit"
+                    className="rounded-xl bg-slate-900 px-4 py-2 font-semibold text-white hover:bg-slate-800"
+                  >
+                    Simpan Penempatan
+                  </button>
+                )}
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Mutasi (Pindah) / Diputus / Selesai */}
+      {actionModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-slate-200 bg-white p-6 shadow-xl">
+            <div className="flex items-start justify-between border-b border-slate-100 pb-4">
+              <div>
+                <h2 className="text-base font-bold text-slate-900">
+                  {actionModal.mode === "Pindah" && "Mutasi / Pindah Tempat PKL"}
+                  {actionModal.mode === "Diputus" && "Pemutusan Penempatan PKL (Di-Cut)"}
+                  {actionModal.mode === "Selesai" && "Selesaikan Masa Penempatan PKL"}
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Siswa: <strong>{actionModal.penempatan.siswa?.name}</strong> • Kantor saat ini:{" "}
+                  <strong>{actionModal.penempatan.perusahaan?.nama}</strong>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActionModal(null)}
+                className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmAction} className="mt-4 space-y-4 text-xs">
+              {actionError && (
+                <div className="rounded-2xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 font-medium text-rose-700">
+                  {actionError}
+                </div>
+              )}
+
+              <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-3 text-[11px] text-amber-900">
+                <strong>Non-Deletion Policy:</strong> Baris penempatan di{" "}
+                <strong>{actionModal.penempatan.perusahaan?.nama}</strong> tidak akan dihapus, melainkan disimpan sebagai arsip berstatus{" "}
+                <strong>{actionModal.mode}</strong> agar seluruh jurnal harian dan absensi lama tetap utuh.
+              </div>
+
+              <div>
+                <label className="mb-1 block font-semibold text-slate-700">
+                  Tanggal Selesai di Tempat Lama *
+                </label>
+                <input
+                  type="date"
+                  value={actionForm.tanggal_selesai}
+                  onChange={(e) =>
+                    setActionForm({ ...actionForm, tanggal_selesai: e.target.value })
+                  }
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block font-semibold text-slate-700">
+                  Alasan / Keterangan Resmi{" "}
+                  {actionModal.mode === "Selesai" ? "(Opsional)" : "*"}
+                </label>
+                <textarea
+                  rows={3}
+                  value={actionForm.alasan_perubahan}
+                  onChange={(e) =>
+                    setActionForm({ ...actionForm, alasan_perubahan: e.target.value })
+                  }
+                  placeholder={
+                    actionModal.mode === "Pindah"
+                      ? "Contoh: Penyesuaian kompetensi pengembangan aplikasi web atas persetujuan sekolah & DUDI."
+                      : actionModal.mode === "Diputus"
+                      ? "Contoh: Restrukturisasi tim internal perusahaan per surat pemberitahuan DUDI."
+                      : "Contoh: Telah menuntaskan seluruh periode PKL semester ganjil."
+                  }
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800"
+                />
+              </div>
+
+              {actionModal.mode === "Pindah" && (
+                <div className="space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4">
+                  <p className="font-bold text-slate-800">
+                    Data Penempatan Baru (Status: Aktif)
+                  </p>
+
+                  <div>
+                    <label className="mb-1 block font-semibold text-slate-700">
+                      Perusahaan DUDI Tujuan *
+                    </label>
+                    <select
+                      value={actionForm.new_perusahaan_id}
+                      onChange={(e) =>
+                        setActionForm({ ...actionForm, new_perusahaan_id: e.target.value })
+                      }
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-medium text-slate-800"
+                      required
+                    >
+                      <option value="">-- Pilih Perusahaan Tujuan --</option>
+                      {activeCompanies.map((c) => (
+                        <option
+                          key={c.id}
+                          value={c.id}
+                          disabled={Number(c.id) === Number(actionModal.penempatan.perusahaan_id)}
+                        >
+                          {c.nama}
+                          {Number(c.id) === Number(actionModal.penempatan.perusahaan_id)
+                            ? " (Kantor Saat Ini)"
+                            : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block font-semibold text-slate-700">
+                        Guru Pembimbing *
+                      </label>
+                      <select
+                        value={actionForm.new_guru_id}
+                        onChange={(e) =>
+                          setActionForm({ ...actionForm, new_guru_id: e.target.value })
+                        }
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-medium text-slate-800"
+                        required
+                      >
+                        {activeGurus.map((g) => (
+                          <option key={g.id} value={g.id}>
+                            {g.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="mb-1 block font-semibold text-slate-700">
+                        Tanggal Mulai Baru *
+                      </label>
+                      <input
+                        type="date"
+                        value={actionForm.new_tanggal_mulai}
+                        onChange={(e) =>
+                          setActionForm({ ...actionForm, new_tanggal_mulai: e.target.value })
+                        }
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-800"
+                        required
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-4">
+                <button
+                  type="button"
+                  onClick={() => setActionModal(null)}
+                  className="rounded-xl border border-slate-200 bg-white px-4 py-2 font-semibold text-slate-600 hover:bg-slate-50"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className={`rounded-xl px-4 py-2 font-semibold text-white ${
+                    actionModal.mode === "Diputus"
+                      ? "bg-rose-600 hover:bg-rose-700"
+                      : "bg-slate-900 hover:bg-slate-800"
+                  }`}
+                >
+                  {actionModal.mode === "Pindah" && "Proses Mutasi & Aktifkan Baru"}
+                  {actionModal.mode === "Diputus" && "Konfirmasi Pemutusan"}
+                  {actionModal.mode === "Selesai" && "Tandai Selesai"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
