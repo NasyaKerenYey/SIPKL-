@@ -121,7 +121,7 @@ export default function AdminAkun() {
   const [admin] = useState(() => getAdminSession());
   const [state, setState] = useState(() => loadAdminState());
   const [roleFilter, setRoleFilter] = useState("all");
-  const [statusFilter, setStatusFilter] = useState("aktif");
+  const [statusFilter, setStatusFilter] = useState("active");
   const [search, setSearch] = useState("");
 
   const [modalOpen, setModalOpen] = useState(false);
