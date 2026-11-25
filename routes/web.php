@@ -34,6 +34,7 @@ Route::inertia('/guru/laporan', 'guru/GuruLapor');
 Route::inertia('/guru/profil', 'guru/GuruProfil');
 
 // Admin
+Route::redirect('/admin/dashboard', '/admin');
 Route::inertia('/admin', 'admin/AdminDashboard');
 Route::inertia('/admin/akun', 'admin/AdminAkun');
 Route::inertia('/admin/perusahaan', 'admin/AdminPerusahaan');
