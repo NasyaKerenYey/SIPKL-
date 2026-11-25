@@ -321,8 +321,8 @@ export default function AdminAkun() {
 
       if (editingUser) {
         const res = await adminApi.updateUser(editingUser.id, basePayload);
-        if (res && !res.ok && res.status === 422) {
-          setFormError(res.data?.message || "Validasi gagal. Periksa kembali data yang dimasukkan.");
+        if (!res || !res.ok) {
+          setFormError(res?.data?.message || `Gagal menyimpan akun ke server (HTTP ${res?.status || "Offline"}).`);
           return;
         }
 
@@ -341,8 +341,8 @@ export default function AdminAkun() {
         });
       } else {
         const res = await adminApi.createUser(basePayload);
-        if (res && !res.ok && res.status === 422) {
-          setFormError(res.data?.message || "Validasi gagal. Periksa kembali data yang dimasukkan.");
+        if (!res || !res.ok) {
+          setFormError(res?.data?.message || `Gagal menyimpan akun ke server (HTTP ${res?.status || "Offline"}).`);
           return;
         }
 
