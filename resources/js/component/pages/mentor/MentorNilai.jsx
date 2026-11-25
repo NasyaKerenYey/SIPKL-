@@ -84,11 +84,11 @@ export default function MentorNilai() {
         return (
           <article
             key={p.id}
-            className="bg-white p-5 sm:p-6 rounded-3xl shadow-xs border border-slate-100 space-y-4"
+            className="bg-white p-4 sm:p-6 rounded-2xl sm:rounded-3xl shadow-xs border border-slate-100 space-y-4"
           >
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900">
+            <div className="flex flex-wrap items-start justify-between gap-2 sm:gap-3">
+              <div className="min-w-0">
+                <h3 className="text-sm font-bold text-slate-900 break-words">
                   {p.siswa.nama}
                 </h3>
                 <p className="text-[11px] text-slate-500">
@@ -96,7 +96,7 @@ export default function MentorNilai() {
                   {formatTanggalPendek(p.selesai)}
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {rata !== null && <Badge tone="sky">Rata-rata {rata}</Badge>}
                 {p.terkunci ? (
                   <Badge tone="slate">
@@ -138,7 +138,7 @@ export default function MentorNilai() {
                 <button
                   type="button"
                   onClick={() => simpan(p)}
-                  className="px-4 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold active:scale-95 transition-transform cursor-pointer"
+                  className="w-full sm:w-auto px-4 py-2.5 sm:py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold active:scale-95 transition-transform cursor-pointer"
                 >
                   Simpan nilai
                 </button>
@@ -152,7 +152,7 @@ export default function MentorNilai() {
                 </summary>
                 <ul className="mt-2 space-y-2">
                   {tersimpan.log.map((l) => (
-                    <li key={l.id} className="bg-slate-50 rounded-xl p-3">
+                    <li key={l.id} className="bg-slate-50 rounded-xl p-3 break-words">
                       <p className="font-bold text-slate-700">
                         {l.oleh} &bull; {formatWaktu(l.waktu)}
                       </p>

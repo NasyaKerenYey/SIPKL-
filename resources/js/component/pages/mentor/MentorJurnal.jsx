@@ -35,7 +35,7 @@ function Row({ label, bold = false, children }) {
 }
 
 const SEGMENT = (active) =>
-  `px-3.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition-colors ${
+  `px-3 py-1.5 sm:px-3.5 rounded-xl text-xs font-bold cursor-pointer transition-colors ${
     active
       ? "bg-emerald-800 text-white"
       : "bg-white border border-slate-300 text-slate-600 hover:bg-slate-50"
@@ -185,14 +185,16 @@ export default function MentorJurnal() {
           return (
             <article
               key={`${j.tipe}-${j.id}`}
-              className="bg-white p-5 sm:p-6 rounded-3xl shadow-xs border border-slate-100 space-y-4"
+              className="bg-white p-4 sm:p-6 rounded-2xl sm:rounded-3xl shadow-xs border border-slate-100 space-y-4"
             >
-              <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 pb-3">
-                <Calendar className="w-4 h-4 text-emerald-600" />
-                <span className="text-xs font-bold text-slate-800">
-                  {formatTanggal(j.tanggal)}
-                </span>
-                <div className="ml-auto flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Calendar className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span className="text-xs font-bold text-slate-800">
+                    {formatTanggal(j.tanggal)}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
                   <Badge tone="slate">
                     {j.tipe === "project" ? "Project" : "Harian"}
                   </Badge>
@@ -202,7 +204,7 @@ export default function MentorJurnal() {
                 </div>
               </div>
 
-              <p className="text-xs font-bold text-emerald-800">
+              <p className="text-xs font-bold text-emerald-800 break-words">
                 {j.penempatan.siswa.nama}{" "}
                 <span className="font-medium text-slate-400">
                   &bull; {j.penempatan.siswa.kelas}
@@ -223,7 +225,7 @@ export default function MentorJurnal() {
                   </Row>
                   {j.fotos.length > 0 ? (
                     <div className="space-y-2">
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2">
                         {j.fotos.slice(0, 4).map((f, i) => (
                           <img
                             key={f.id}
@@ -251,11 +253,11 @@ export default function MentorJurnal() {
 
               {/* STATUS & AKSI */}
               {disetujui ? (
-                <div className="bg-emerald-50 border border-emerald-100 rounded-2xl p-3 text-[11px] text-emerald-900 space-y-1">
-                  <p className="font-bold flex items-center gap-1.5">
-                    <CheckCircle2 className="w-4 h-4" /> Disetujui{" "}
-                    {formatWaktu(j.disetujuiPada)}
-                    <Lock className="w-3 h-3 ml-1 text-emerald-700" />
+                <div className="bg-emerald-50 border border-emerald-100 rounded-2xl p-3 text-[11px] text-emerald-900 space-y-1 break-words">
+                  <p className="font-bold flex flex-wrap items-center gap-1.5">
+                    <CheckCircle2 className="w-4 h-4 shrink-0" />
+                    <span>Disetujui {formatWaktu(j.disetujuiPada)}</span>
+                    <Lock className="w-3 h-3 ml-0.5 text-emerald-700 shrink-0" />
                   </p>
                   {j.catatanMentor && <p>Catatan kamu: {j.catatanMentor}</p>}
                 </div>
@@ -264,14 +266,14 @@ export default function MentorJurnal() {
                   <button
                     type="button"
                     onClick={() => setTarget(j)}
-                    className="px-4 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold active:scale-95 transition-transform cursor-pointer"
+                    className="w-full sm:w-auto px-4 py-2.5 sm:py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold active:scale-95 transition-transform cursor-pointer"
                   >
                     Setujui
                   </button>
                 </div>
               ) : (
                 <p className="text-[11px] text-slate-400 flex items-center gap-1">
-                  <Lock className="w-3 h-3" /> Periode PKL siswa ini sudah
+                  <Lock className="w-3 h-3 shrink-0" /> Periode PKL siswa ini sudah
                   berakhir, jurnal tidak bisa disetujui lagi.
                 </p>
               )}

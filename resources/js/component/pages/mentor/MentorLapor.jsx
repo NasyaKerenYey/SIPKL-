@@ -102,7 +102,7 @@ export default function MentorLapor() {
       </div>
 
       {/* FORM LAPORAN */}
-      <section className="bg-white p-5 sm:p-6 rounded-3xl shadow-xs border border-slate-100">
+      <section className="bg-white p-4 sm:p-6 rounded-2xl sm:rounded-3xl shadow-xs border border-slate-100">
         <h2 className="text-sm font-bold text-slate-900 mb-4">
           Buat laporan baru
         </h2>
@@ -175,7 +175,7 @@ export default function MentorLapor() {
             <div className="flex justify-end">
               <button
                 type="submit"
-                className="px-4 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold active:scale-95 transition-transform cursor-pointer"
+                className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold active:scale-95 transition-transform cursor-pointer"
               >
                 Kirim ke guru
               </button>
@@ -197,18 +197,16 @@ export default function MentorLapor() {
         {laporan.map((l) => (
           <article
             key={l.id}
-            className="bg-white p-5 sm:p-6 rounded-3xl shadow-xs border border-slate-100 space-y-3"
+            className="bg-white p-4 sm:p-6 rounded-2xl sm:rounded-3xl shadow-xs border border-slate-100 space-y-3"
           >
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-bold text-slate-800">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold text-slate-800 min-w-0 break-words">
                 {l.jenis === "Penghentian"
                   ? "Pengajuan penghentian"
                   : "Masalah"}{" "}
                 &bull; {l.siswa.nama}
               </span>
-              <span className="ml-auto">
-                <Badge tone={TONE[l.status]}>{l.status}</Badge>
-              </span>
+              <Badge tone={TONE[l.status]}>{l.status}</Badge>
             </div>
 
             <p className="text-xs text-slate-700 whitespace-pre-wrap break-words">
@@ -218,7 +216,7 @@ export default function MentorLapor() {
               Dikirim {formatWaktu(l.dibuat)}
             </p>
 
-            <div className="bg-slate-50 rounded-2xl p-3 text-[11px] text-slate-600 space-y-1">
+            <div className="bg-slate-50 rounded-2xl p-3 text-[11px] text-slate-600 space-y-1 break-words">
               <p className="font-bold text-slate-700">
                 {KETERANGAN[l.status](l)}
               </p>
@@ -231,7 +229,7 @@ export default function MentorLapor() {
                 <button
                   type="button"
                   onClick={() => setTambah(l)}
-                  className="px-4 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold active:scale-95 transition-transform cursor-pointer"
+                  className="w-full sm:w-auto px-4 py-2.5 sm:py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold active:scale-95 transition-transform cursor-pointer"
                 >
                   Kirim data tambahan
                 </button>
@@ -240,7 +238,7 @@ export default function MentorLapor() {
 
             {/* Hanya saat development: meniru tindakan guru/admin untuk mencoba tampilan tiap status */}
             {import.meta.env.DEV && (
-              <div className="border-t border-dashed border-slate-200 pt-3 flex items-center gap-2 text-[11px] text-slate-400">
+              <div className="border-t border-dashed border-slate-200 pt-3 flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
                 <span>Simulasi guru/admin (dev):</span>
                 <select
                   value={l.status}
@@ -248,7 +246,7 @@ export default function MentorLapor() {
                     devSetStatusLaporan(l.id, e.target.value);
                     refresh();
                   }}
-                  className="px-2 py-1 border border-slate-200 rounded-lg bg-white text-slate-600"
+                  className="w-full sm:w-auto px-2 py-1 border border-slate-200 rounded-lg bg-white text-slate-600"
                 >
                   {STATUS_DEV.map((s) => (
                     <option key={s}>{s}</option>

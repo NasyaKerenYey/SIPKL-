@@ -39,7 +39,7 @@ const TONES = {
 export function Badge({ tone = "slate", children }) {
   return (
     <span
-      className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide ${TONES[tone]}`}
+      className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide whitespace-nowrap ${TONES[tone]}`}
     >
       {children}
     </span>
@@ -69,18 +69,18 @@ export function Modal({ title, onClose, children, wide = false }) {
         aria-label={title}
         className={`bg-white w-full ${wide ? "sm:max-w-2xl" : "sm:max-w-lg"} max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl shadow-xl`}
       >
-        <div className="sticky top-0 z-10 bg-white flex items-center justify-between px-6 py-4 border-b border-slate-100">
-          <h3 className="text-sm font-bold text-slate-900">{title}</h3>
+        <div className="sticky top-0 z-10 bg-white flex items-center justify-between gap-3 px-4 py-3.5 sm:px-6 sm:py-4 border-b border-slate-100">
+          <h3 className="text-sm font-bold text-slate-900 min-w-0 break-words">{title}</h3>
           <button
             type="button"
             onClick={onClose}
             aria-label="Tutup"
-            className="p-1.5 rounded-full text-slate-500 hover:bg-slate-100 focus:outline-emerald-500 cursor-pointer"
+            className="p-1.5 rounded-full text-slate-500 hover:bg-slate-100 focus:outline-emerald-500 cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="p-6">{children}</div>
+        <div className="p-4 sm:p-6">{children}</div>
       </div>
     </div>
   );
@@ -88,7 +88,7 @@ export function Modal({ title, onClose, children, wide = false }) {
 
 export function EmptyState({ icon: Icon, title, text }) {
   return (
-    <div className="bg-white rounded-3xl border border-dashed border-slate-300 p-10 text-center space-y-2">
+    <div className="bg-white rounded-2xl sm:rounded-3xl border border-dashed border-slate-300 p-6 sm:p-10 text-center space-y-2">
       {Icon && <Icon className="w-8 h-8 mx-auto text-slate-300" />}
       <p className="text-sm font-bold text-slate-700">{title}</p>
       {text && <p className="text-xs text-slate-500">{text}</p>}
