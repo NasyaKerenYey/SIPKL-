@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
+<<<<<<< HEAD
 // Pintu masuk
 Route::inertia('/', 'LandingPage');
 Route::inertia('/login', 'Login');
@@ -44,3 +45,7 @@ Route::inertia('/admin/monitoring', 'admin/AdminMonitoring');
 Route::fallback(fn () => Inertia::render('Error', ['status' => 404])
     ->toResponse(request())
     ->setStatusCode(404));
+=======
+// Web routes for Inertia frontend (temporarily disabled - API-only backend for now)
+// Route::inertia('/', 'LandingPage');
+>>>>>>> origin/fitur/backend-admin

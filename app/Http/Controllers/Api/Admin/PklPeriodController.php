@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Api\BaseController;
+use App\Http\Resources\PklPeriodResource;
 use App\Models\PklPeriod;
 use Illuminate\Http\Request;
 
@@ -10,9 +11,14 @@ class PklPeriodController extends BaseController
 {
     public function index(Request $request)
     {
-        $periods = PklPeriod::where('sekolah_id', $this->userSchoolId())->paginate(15);
+        $sekolahId = $this->userSchoolId($request);
+        $query = PklPeriod::query();
+        if ($sekolahId) {
+            $query->where('sekolah_id', $sekolahId);
+        }
+        $periods = $query->paginate(15);
 
-        return $this->paginateResponse($periods, [
+        return $this->paginateResponse(PklPeriodResource::collection($periods), [
             'current_page' => $periods->currentPage(),
             'last_page' => $periods->lastPage(),
             'per_page' => $periods->perPage(),
@@ -22,27 +28,35 @@ class PklPeriodController extends BaseController
 
     public function store(Request $request)
     {
-        $request->validate([
+        $sekolahId = $this->userSchoolId($request);
+
+        $rules = [
             'name' => ['required', 'string', 'max:255'],
             'start_date' => ['required', 'date'],
             'end_date' => ['required', 'date', 'after:start_date'],
-            'status' => ['required', 'in:active,inactive'],
-        ]);
+            'status' => ['required', 'in:active,inactive,completed'],
+        ];
+
+        if (!$sekolahId) {
+            $rules['sekolah_id'] = ['required', 'exists:sekolahs,id'];
+        }
+
+        $validated = $request->validate($rules);
 
         $period = PklPeriod::create([
-            'sekolah_id' => $this->userSchoolId(),
-            'name' => $request->name,
-            'start_date' => $request->start_date,
-            'end_date' => $request->end_date,
-            'status' => $request->status,
+            'sekolah_id' => $sekolahId ?? $validated['sekolah_id'],
+            'name' => $validated['name'],
+            'start_date' => $validated['start_date'],
+            'end_date' => $validated['end_date'],
+            'status' => $validated['status'],
         ]);
 
-        return $this->successResponse($period, 'Periode PKL berhasil dibuat', 201);
+        return $this->successResponse(new PklPeriodResource($period), 'Periode PKL berhasil dibuat', 201);
     }
 
     public function show(PklPeriod $period)
     {
-        return $this->successResponse($period);
+        return $this->successResponse(new PklPeriodResource($period));
     }
 
     public function update(Request $request, PklPeriod $period)
@@ -51,12 +65,12 @@ class PklPeriodController extends BaseController
             'name' => ['sometimes', 'string', 'max:255'],
             'start_date' => ['sometimes', 'date'],
             'end_date' => ['sometimes', 'date', 'after:start_date'],
-            'status' => ['sometimes', 'in:active,inactive'],
+            'status' => ['sometimes', 'in:active,inactive,completed'],
         ]);
 
         $period->update($request->only(['name', 'start_date', 'end_date', 'status']));
 
-        return $this->successResponse($period, 'Periode PKL berhasil diperbarui');
+        return $this->successResponse(new PklPeriodResource($period), 'Periode PKL berhasil diperbarui');
     }
 
     public function destroy(PklPeriod $period)

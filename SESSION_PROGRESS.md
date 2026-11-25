@@ -1,0 +1,86 @@
+# SIPKL Backend - Session Progress Report
+**Date:** 2026-11-25  
+**Session Focus:** Project Monitoring, Teacher Read-Only Monitoring, Dashboards
+
+---
+
+## ✅ Completed Implementation
+
+### **Phase 1: Baseline Stabilization (100%)**
+- ✅ Model fillables, relations, migrations ordering, auth contract, CORS
+
+### **Phase 2: API/Auth/Access Foundations (100%)**
+- ✅ Middleware (`EnsureUserHasRole`, `CheckUserActive`), Base classes, Resources, Policies, Login throttling
+
+### **Phase 3: Core Domain Modules**
+- ✅ **PKL Periods & Placements (100%)** — 7 tests passing
+- ✅ **Attendance (100%)** — 6 tests passing
+- ✅ **Daily Journals & Verification (100%)** — 8 tests passing
+- ✅ **Assessment & Grading (100%)** — 3 tests passing
+
+### **Phase 4: Schedules/Calendar & Private Files (100%)**
+- ✅ Fixed `CompanyWorkSchedule`, `CompanyScheduleDay`, `CompanyHoliday`, `Perusahaan`, `Attachment` relations & fillables (`perusahaan_schedule_id`, `ownable()`)
+- ✅ Resources: `CompanyWorkScheduleResource`, `CompanyScheduleDayResource`, `CompanyHolidayResource`, `AttachmentResource`
+- ✅ Service: `ScheduleService` (effective schedule resolver, date-range overlap detection, historical rule protection once attendance exists, company holiday CRUD guards)
+- ✅ Requests: `StoreCompanyScheduleRequest`, `UpdateCompanyScheduleRequest`, `StoreCompanyHolidayRequest` (timezone validation, weekday shift time validation, partial-day holiday validation)
+- ✅ Controllers & Routes:
+  - Mentor: `GET/POST/PATCH /api/mentor/company/schedule`, `GET/POST /api/mentor/company/holidays`, `DELETE /api/mentor/company/holidays/{holiday}`
+  - Admin: `GET/POST /api/admin/companies/{company}/schedules`, `POST /api/admin/companies/{company}/holidays`, `DELETE /api/admin/companies/{company}/holidays/{holiday}`
+  - Private Files: `GET /api/files/{attachment}` (`FileController`) with strict role + ownership authorization and anti-IDOR 404 + hardened `AttachmentService`
+- ✅ Tests: 4 integration tests (29 assertions) passing (`ScheduleAndFileIntegrationTest`)
+
+### **Phase 5: Leave & Early Leave Requests (100%)**
+- ✅ Migrations & Models: added `decision_reason` to `early_leave_requests`, added `pending_leave` to `attendance_days.daily_status`, updated `EarlyLeaveRequest` casts/fillable and `Placement::earlyLeaveRequests()`
+- ✅ Resources: `LeaveRequestResource`, `EarlyLeaveRequestResource`
+- ✅ Requests: `StoreLeaveRequest` (single date or range up to 31 days + required private evidence), `DecideLeaveRequest`, `StoreEarlyLeaveRequest`, `DecideEarlyLeaveRequest`
+- ✅ Service: `LeaveService` (transactional leave submission/cancellation, overlap & placement-bounds checks, shared attachment cleanup, mentor decision with `AttendanceDay` reconciliation including `pending_leave` -> `absent`/`leave`, early leave validation against schedule end time)
+- ✅ Attendance Integration: `Student\AttendanceController` blocks check-in on approved leave dates and requires a daily journal before early check-out (`on_time` when approved early leave applies)
+- ✅ Controllers & Routes:
+  - Student: `GET/POST /api/student/leave-requests`, `GET/DELETE /api/student/leave-requests/{leaveRequest}`, `GET /api/student/early-leave-requests`, `POST /api/student/attendance/{attendanceDay}/early-leave`, `DELETE /api/student/early-leave-requests/{earlyLeaveRequest}`
+  - Mentor: `GET /api/mentor/leave-requests`, `GET /api/mentor/leave-requests/{leaveRequest}`, `PATCH /api/mentor/leave-requests/{leaveRequest}/decision`, `GET /api/mentor/early-leave-requests`, `PATCH /api/mentor/early-leave-requests/{earlyLeaveRequest}/decision`
+  - Admin (Read-only school-scoped): `GET /api/admin/leave-requests`, `GET /api/admin/leave-requests/{leaveRequest}`, `GET /api/admin/early-leave-requests`, `GET /api/admin/early-leave-requests/{earlyLeaveRequest}`
+- ✅ Tests: 6 integration tests (68 assertions) passing (`LeaveAndEarlyLeaveIntegrationTest`)
+
+### **Phase 6: Project Monitoring (100%)**
+- ✅ Resources: `ProjectResource` (title, description, status, dates, placement, updates), `ProjectUpdateResource` (progress_percent, note, evidence, author)
+- ✅ Requests: `StoreProjectRequest`, `UpdateProjectRequest`, `StoreProjectUpdateRequest`
+- ✅ Controllers & Routes:
+  - Student: `GET/POST /api/student/projects`, `GET/PATCH /api/student/projects/{project}`, `POST /api/student/projects/{project}/updates`
+  - Mentor: `GET /api/mentor/projects`, `GET /api/mentor/projects/{project}` (scoped to mentor's company/placements)
+  - Teacher: `GET /api/teacher/projects`, `GET /api/teacher/projects/{project}` (scoped to teacher's assignments)
+  - Admin: `GET /api/admin/projects`, `GET /api/admin/projects/{project}` (school-scoped, read-only)
+- ✅ Tests: 13 integration tests (38 assertions) passing (`ProjectIntegrationTest`)
+
+### **Phase 7: Teacher Read-Only Monitoring (100%)**
+- ✅ `Teacher\AttendanceController::index` — view assigned students' attendance (filtered by teacher_id)
+- ✅ `Teacher\JournalController::index` — view assigned students' journals (filtered by teacher_id)
+- ✅ Teacher project routes already included in Phase 6
+
+### **Phase 8: Dashboards (100%)**
+- ✅ `Admin\DashboardController` — school-scoped aggregates (placements, attendance, leave, journals, projects)
+- ✅ `Mentor\DashboardController` — company-scoped aggregates
+- ✅ `Teacher\DashboardController` — assignment-scoped aggregates
+- ✅ `Student\DashboardController` — own placement aggregates
+- ✅ Routes: `GET /api/admin/dashboard`, `/api/mentor/dashboard`, `/api/teacher/dashboard`, `/api/student/dashboard`
+- ✅ Tests: 6 integration tests (34 assertions) passing (`DashboardIntegrationTest`)
+
+---
+
+## ⏳ Not Started / Next Up
+
+- **Notifications, Audit Log & Scheduled Daily Absence Job**
+
+---
+
+## Test Suite Status
+- **53 tests (52 feature + 1 unit), 310 assertions: 100% PASSED** (excluding default `ExampleTest` `/` 404)
+  - Unit: 1 test
+  - PklPeriod: 3 tests
+  - Placement: 4 tests
+  - Attendance: 6 tests
+  - DailyJournal: 8 tests
+  - Assessment: 3 tests
+  - Schedule & Private Files: 4 tests
+  - Leave & Early Leave: 6 tests
+  - Project Monitoring: 13 tests
+  - Dashboards: 6 tests
