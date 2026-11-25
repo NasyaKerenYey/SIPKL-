@@ -6,7 +6,6 @@ import {
   Clock,
   ExternalLink,
   MapPin,
-  Navigation,
   Pencil,
   Plus,
   Power,
@@ -15,6 +14,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import CompanyLocationPicker from "../../component/admin/CompanyLocationPicker";
 import { getAdminSession } from "../../utils/adminAuth";
 import {
   adminApi,
@@ -66,7 +66,6 @@ export default function AdminPerusahaan() {
   const [editingCompany, setEditingCompany] = useState(null);
   const [companyForm, setCompanyForm] = useState(EMPTY_COMPANY_FORM);
   const [companyError, setCompanyError] = useState("");
-  const [locatingGps, setLocatingGps] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const [holidayModalOpen, setHolidayModalOpen] = useState(false);
@@ -168,32 +167,9 @@ export default function AdminPerusahaan() {
     });
   }
 
-  function handleUseBrowserGps() {
-    if (!navigator.geolocation) {
-      setCompanyError("Browser tidak mendukung fitur geolocation.");
-      return;
-    }
-    setLocatingGps(true);
-    setCompanyError("");
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setCompanyForm((prev) => ({
-          ...prev,
-          latitude: pos.coords.latitude.toFixed(6),
-          longitude: pos.coords.longitude.toFixed(6),
-        }));
-        setLocatingGps(false);
-      },
-      () => {
-        setCompanyError("Gagal mengambil koordinat GPS. Pastikan izin lokasi browser aktif.");
-        setLocatingGps(false);
-      },
-      { enableHighAccuracy: true, timeout: 8000 }
-    );
-  }
-
   async function handleSaveCompany(e) {
     e.preventDefault();
+    if (submitting) return;
     setCompanyError("");
 
     const nama = companyForm.nama.trim();
@@ -900,82 +876,46 @@ const companyMap = useMemo(() => {
                 </div>
               </div>
 
-              {/* Titik Koordinat GPS & Radius Geofencing */}
-              <div className="space-y-3 rounded-2xl border border-sky-200 bg-sky-50/40 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-bold text-slate-800">Titik Koordinat GPS & Radius Geofencing</p>
-                  <button
-                    type="button"
-                    onClick={handleUseBrowserGps}
-                    disabled={locatingGps}
-                    className="inline-flex items-center gap-1 rounded-xl border border-sky-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-sky-700 hover:bg-sky-50 disabled:opacity-50"
-                  >
-                    <Navigation className="h-3 w-3" />
-                    {locatingGps ? "Mengambil GPS..." : "Gunakan GPS Saat Ini"}
-                  </button>
-                </div>
+              <CompanyLocationPicker
+            latitude={companyForm.latitude}
+            longitude={companyForm.longitude}
+            radius={companyForm.radius_absensi}
+            onChangeCoords={(lat, lng) =>
+              setCompanyForm((prev) => ({ ...prev, latitude: lat, longitude: lng }))
+            }
+            onChangeRadius={(val) =>
+              setCompanyForm((prev) => ({ ...prev, radius_absensi: val }))
+            }
+          />
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <div>
-                    <label className="mb-1 block font-semibold text-slate-700">Latitude *</label>
-                    <input
-                      type="text"
-                      value={companyForm.latitude}
-                      onChange={(e) => setCompanyForm({ ...companyForm, latitude: e.target.value })}
-                      placeholder="0.507068"
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-slate-800"
-                      required
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-1 block font-semibold text-slate-700">Longitude *</label>
-                    <input
-                      type="text"
-                      value={companyForm.longitude}
-                      onChange={(e) => setCompanyForm({ ...companyForm, longitude: e.target.value })}
-                      placeholder="101.447779"
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-slate-800"
-                      required
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-1 block font-semibold text-slate-700">Radius Absensi (m)</label>
-                    <input
-                      type="number"
-                      min={10}
-                      max={5000}
-                      value={companyForm.radius_absensi}
-                      onChange={(e) =>
-                        setCompanyForm({ ...companyForm, radius_absensi: e.target.value })
-                      }
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-800"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-4">
-                <button
-                  type="button"
-                  onClick={() => setCompanyModalOpen(false)}
-                  className="rounded-xl border border-slate-200 bg-white px-4 py-2 font-semibold text-slate-600 hover:bg-slate-50"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 font-semibold text-white hover:bg-slate-800"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  {editingCompany ? "Simpan Pengaturan" : "Simpan Perusahaan"}
-                </button>
-              </div>
-            </form>
+          <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-4">
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => setCompanyModalOpen(false)}
+              className="rounded-xl border border-slate-200 bg-white px-4 py-2 font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              {submitting
+                ? "Menyimpan..."
+                : editingCompany
+                ? "Simpan Pengaturan"
+                : "Simpan Perusahaan"}
+            </button>
           </div>
-        </div>
-      )}
+        </form>
+      </div>
+    </div>
+  )}
+
+
 
       {/* Modal Tambah Hari Libur */}
       {holidayModalOpen && (

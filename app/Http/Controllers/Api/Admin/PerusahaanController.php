@@ -54,7 +54,20 @@ class PerusahaanController extends BaseController
             'is_active' => ['sometimes', 'boolean'],
         ]);
 
-        $data['is_active'] = $data['is_active'] ?? true;
+        $data['is_active'] =$data['is_active'] ?? true;
+
+        $recentDuplicate = Perusahaan::where('nama',$data['nama'])
+            ->where('alamat', $data['alamat'])
+            ->where('created_at', '>=', now()->subSeconds(30))
+            ->first();
+
+        if ($recentDuplicate) {
+            return $this->successResponse(
+                new PerusahaanResource($recentDuplicate),
+                'Data perusahaan mitra sudah tersimpan.',
+                200
+            );
+        }
 
         $perusahaan = DB::transaction(function () use ($data, $request) {
             $perusahaan = Perusahaan::create($data);
