@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Sidebar from "../component/layout/Sidebar";
 import {
+  AlertTriangle,
   Bell,
   Building2,
   CalendarRange,
@@ -8,6 +9,7 @@ import {
   Check,
   Eye,
   EyeOff,
+  Loader2,
   Mail,
   MapPin,
   ExternalLink,
@@ -18,27 +20,16 @@ import {
   X,
 } from "lucide-react";
 import { fileToCompressedDataUrl } from "../utils/attendance";
-import { STUDENT, PKL } from "../utils/profile";
+import useProfile from "../hooks/useProfile";
+import { api } from "../utils/api";
+import { getToken, setSession } from "../utils/auth";
 
-const PROFILE_KEY = "sipkl_profile";
-const MAX_AVATAR_MB = 5; // batas file asli sebelum dikompres
+const MAX_AVATAR_MB = 5;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MONTHS = [
   "Januari", "Februari", "Maret", "April", "Mei", "Juni",
   "Juli", "Agustus", "September", "Oktober", "November", "Desember",
 ];
-
-const MAPS_QUERY = encodeURIComponent(`${PKL.perusahaan} ${PKL.alamat}`);
-const MAPS_LINK = `https://www.google.com/maps/search/?api=1&query=${MAPS_QUERY}`;
-const MAPS_EMBED = `https://www.google.com/maps?q=${MAPS_QUERY}&output=embed`;
-
-// Data yang boleh diubah siswa
-const DEFAULT_PROFILE = {
-  avatar:
-    "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=200",
-  email: "nasyava@smkn2-pekanbaru.sch.id",
-  whatsapp: "+62 812-3456-7890",
-};
 
 const TABS = [
   { id: "biodata", label: "Biodata Lengkap" },
@@ -55,7 +46,9 @@ const STRENGTH = [
 ];
 
 const formatDate = (key) => {
-  const d = new Date(`${key}T00:00:00`);
+  if (!key) return "-";
+  const d = new Date(`${String(key).slice(0, 10)}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return String(key);
   return `${String(d.getDate()).padStart(2, "0")} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
 };
 
@@ -78,8 +71,6 @@ const inputClass = (hasError) =>
       : "border-slate-200 focus:border-emerald-500 focus:ring-emerald-200"
   }`;
 
-/* ============================== KOMPONEN KECIL ============================== */
-
 function Field({ label, error, children }) {
   return (
     <label className="block">
@@ -97,7 +88,7 @@ function InfoCard({ label, value, icon: Icon }) {
         {Icon && <Icon className="w-3.5 h-3.5" />}
         {label}
       </span>
-      <p className="font-bold text-slate-800 text-xs sm:text-sm break-words">{value}</p>
+      <p className="font-bold text-slate-800 text-xs sm:text-sm break-words">{value || "-"}</p>
     </div>
   );
 }
@@ -124,13 +115,21 @@ function PasswordInput({ value, onChange, show, onToggle, hasError, autoComplete
   );
 }
 
-/* ============================== HALAMAN ============================== */
-
 function ProfileSiswa() {
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState("biodata");
+  const { profile, updateProfile, refreshProfile } = useProfile();
+  const penempatan = profile?.penempatan || null;
 
-  // Toast
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState(() =>
+    profile?.must_change_password ? "keamanan" : "biodata"
+  );
+
+  useEffect(() => {
+    if (profile?.must_change_password) {
+      setActiveTab("keamanan");
+    }
+  }, [profile?.must_change_password]);
+
   const [toast, setToast] = useState({ show: false, message: "", type: "success" });
   const toastTimer = useRef(null);
   useEffect(() => () => clearTimeout(toastTimer.current), []);
@@ -140,24 +139,6 @@ function ProfileSiswa() {
     toastTimer.current = setTimeout(() => setToast((t) => ({ ...t, show: false })), 3000);
   };
 
-  // Profil (disimpan di localStorage)
-  const [profile, setProfile] = useState(() => {
-    try {
-      const raw = localStorage.getItem(PROFILE_KEY);
-      return raw ? { ...DEFAULT_PROFILE, ...JSON.parse(raw) } : DEFAULT_PROFILE;
-    } catch {
-      return DEFAULT_PROFILE;
-    }
-  });
-  useEffect(() => {
-    try {
-      localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
-    } catch {
-      /* storage penuh / diblokir */
-    }
-  }, [profile]);
-
-  // Ubah foto
   const fileRef = useRef(null);
   const handleAvatarChange = async (e) => {
     const file = e.target.files?.[0];
@@ -169,20 +150,19 @@ function ProfileSiswa() {
 
     try {
       const avatar = await fileToCompressedDataUrl(file);
-      setProfile((p) => ({ ...p, avatar }));
+      updateProfile({ avatar });
       showToast("Foto profil diperbarui.");
     } catch {
       showToast("Gagal memproses foto.", "error");
     }
   };
 
-  // Edit kontak
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState({ email: "", whatsapp: "" });
   const [errors, setErrors] = useState({});
 
   const startEdit = () => {
-    setDraft({ email: profile.email, whatsapp: profile.whatsapp });
+    setDraft({ email: profile.email || "", whatsapp: profile.whatsapp || "" });
     setErrors({});
     setIsEditing(true);
   };
@@ -196,20 +176,20 @@ function ProfileSiswa() {
     const email = draft.email.trim();
     const whatsapp = draft.whatsapp.trim();
     if (!isValidEmail(email)) next.email = "Format email tidak valid.";
-    if (!isValidWhatsapp(whatsapp))
+    if (whatsapp && !isValidWhatsapp(whatsapp))
       next.whatsapp = "Nomor WhatsApp tidak valid (contoh: 0812-3456-7890).";
     setErrors(next);
     if (Object.keys(next).length) return;
 
-    setProfile((p) => ({ ...p, email, whatsapp }));
+    updateProfile({ email, whatsapp });
     setIsEditing(false);
-    showToast("Biodata berhasil diperbarui.");
+    showToast("Kontak berhasil diperbarui.");
   };
 
-  // Ganti password
   const [pw, setPw] = useState({ old: "", next: "", confirm: "" });
   const [pwErrors, setPwErrors] = useState({});
   const [showPw, setShowPw] = useState(false);
+  const [savingPw, setSavingPw] = useState(false);
   const strength = getStrength(pw.next);
 
   const updatePw = (field) => (e) => {
@@ -217,8 +197,10 @@ function ProfileSiswa() {
     setPwErrors((er) => ({ ...er, [field]: undefined }));
   };
 
-  const submitPassword = (e) => {
+  const submitPassword = async (e) => {
     e.preventDefault();
+    if (savingPw) return;
+
     const er = {};
     if (!pw.old) er.old = "Password lama wajib diisi.";
     if (pw.next.length < 8) er.next = "Minimal 8 karakter.";
@@ -229,32 +211,86 @@ function ProfileSiswa() {
     setPwErrors(er);
     if (Object.keys(er).some((k) => er[k])) return;
 
-    // TODO: kirim ke API. Password lama HARUS diverifikasi di server, bukan di frontend.
-    setPw({ old: "", next: "", confirm: "" });
-    setShowPw(false);
-    showToast("Password berhasil diubah.");
+    setSavingPw(true);
+    try {
+      const res = await api("/api/v1/change-password", {
+        method: "POST",
+        body: {
+          current_password: pw.old,
+          password: pw.next,
+          password_confirmation: pw.confirm,
+        },
+      });
+
+      if (!res?.ok) {
+        if (res?.status === 422 && res.data?.errors) {
+          setPwErrors({
+            old: res.data.errors.current_password?.[0],
+            next: res.data.errors.password?.[0],
+          });
+        }
+        showToast(res?.data?.message || "Gagal memperbarui password.", "error");
+        return;
+      }
+
+      if (res.data?.data && getToken()) {
+        setSession(getToken(), res.data.data);
+      }
+      await refreshProfile();
+      setPw({ old: "", next: "", confirm: "" });
+      setShowPw(false);
+      showToast("Password berhasil diperbarui.");
+    } finally {
+      setSavingPw(false);
+    }
   };
 
-  // Progress PKL (dari periode di utils/profile)
+  const mapsUrls = useMemo(() => {
+    if (!penempatan) return null;
+    if (penempatan.lat !== null && penempatan.lng !== null) {
+      return {
+        link: `https://www.google.com/maps/search/?api=1&query=${penempatan.lat},${penempatan.lng}`,
+        embed: `https://www.google.com/maps?q=${penempatan.lat},${penempatan.lng}&z=16&output=embed`,
+      };
+    }
+    const query = encodeURIComponent(
+      `${penempatan.perusahaan || ""} ${penempatan.alamat || ""}`.trim()
+    );
+    return {
+      link: `https://www.google.com/maps/search/?api=1&query=${query}`,
+      embed: `https://www.google.com/maps?q=${query}&output=embed`,
+    };
+  }, [penempatan]);
+
   const pkl = useMemo(() => {
+    const mulai = penempatan?.mulai;
+    const selesai = penempatan?.selesai;
+    if (!mulai || !selesai) {
+      return {
+        total: 0,
+        elapsed: 0,
+        remaining: 0,
+        percent: 0,
+        status: penempatan ? "Aktif" : "Belum ditempatkan",
+      };
+    }
     const now = new Date();
-    const start = new Date(`${PKL.mulai}T00:00:00`);
-    const end = new Date(`${PKL.selesai}T23:59:59`);
-    const total = Math.ceil((end - start) / DAY_MS);
+    const start = new Date(`${String(mulai).slice(0, 10)}T00:00:00`);
+    const end = new Date(`${String(selesai).slice(0, 10)}T23:59:59`);
+    const total = Math.max(1, Math.ceil((end - start) / DAY_MS));
     const elapsed = Math.min(Math.max(Math.floor((now - start) / DAY_MS) + 1, 0), total);
     const status = now < start ? "Belum dimulai" : now > end ? "Selesai" : "Berlangsung";
     return {
       total,
       elapsed,
-      remaining: total - elapsed,
-      percent: Math.round((elapsed / total) * 100),
+      remaining: Math.max(0, total - elapsed),
+      percent: Math.min(100, Math.max(0, Math.round((elapsed / total) * 100))),
       status,
     };
-  }, []);
+  }, [penempatan]);
 
   return (
     <div className="min-h-screen w-full bg-slate-100 font-poppins text-slate-800 overflow-x-hidden">
-      {/* TOAST */}
       <div
         className={`fixed top-4 right-4 left-4 sm:left-auto z-[70] transition-all duration-300 ${
           toast.show ? "opacity-100 translate-y-0" : "opacity-0 -translate-y-4 pointer-events-none"
@@ -276,7 +312,6 @@ function ProfileSiswa() {
 
       <div className="md:pl-24 w-full">
         <main className="w-full max-w-6xl mx-auto p-4 sm:p-6 lg:p-8 space-y-5 sm:space-y-6 overflow-x-hidden">
-          {/* HEADER */}
           <header className="flex items-center gap-3">
             <button
               onClick={() => setIsSidebarOpen((v) => !v)}
@@ -289,10 +324,21 @@ function ProfileSiswa() {
             <h1 className="text-xl sm:text-2xl font-bold text-slate-900">Profil Saya</h1>
           </header>
 
+          {profile?.must_change_password && (
+            <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
+              <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-bold">Ganti Password Sementara Anda</p>
+                <p className="mt-0.5 text-amber-800">
+                  Akun Anda masih menggunakan kata sandi awal dari Admin. Segera perbarui pada tab{" "}
+                  <span className="font-semibold">Keamanan Akun</span> di bawah ini.
+                </p>
+              </div>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 sm:gap-6 lg:items-start">
-            {/* KOLOM KIRI */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 gap-5 sm:gap-6 md:items-start">
-              {/* Identitas */}
               <div className="bg-white p-5 sm:p-6 rounded-3xl shadow-sm border border-slate-100 flex flex-col items-center text-center">
                 <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden border-4 border-emerald-500 mb-4 shadow-md">
                   <img
@@ -301,11 +347,13 @@ function ProfileSiswa() {
                     className="w-full h-full object-cover"
                   />
                 </div>
-                <h2 className="text-lg font-bold text-slate-900">{STUDENT.nama}</h2>
+                <h2 className="text-lg font-bold text-slate-900">{profile.name || "Siswa PKL"}</h2>
                 <p className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full mt-1">
-                  {STUDENT.jurusan}
+                  {profile.jurusan || "Kompetensi Keahlian"}
                 </p>
-                <p className="text-[11px] text-slate-400 mt-1">NISN: {STUDENT.nisn}</p>
+                <p className="text-[11px] text-slate-400 mt-1">
+                  NISN: {profile.nisn || "-"}
+                </p>
 
                 <input
                   ref={fileRef}
@@ -326,53 +374,64 @@ function ProfileSiswa() {
                 </p>
               </div>
 
-              {/* Lokasi PKL */}
               <div className="bg-white p-5 rounded-3xl shadow-sm border border-slate-100 space-y-4">
                 <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">
                   Status Lokasi PKL
                 </h3>
-                <div className="flex items-center gap-3">
-                  <div className="p-3 bg-sky-100 text-sky-600 rounded-2xl shrink-0">
-                    <Building2 className="w-6 h-6" />
-                  </div>
-                  <div className="min-w-0">
-                    <h4 className="text-sm font-bold text-slate-800">{PKL.perusahaan}</h4>
-                    <p className="text-[11px] text-slate-500">{PKL.kota}</p>
-                  </div>
-                </div>
+                {penempatan ? (
+                  <>
+                    <div className="flex items-center gap-3">
+                      <div className="p-3 bg-sky-100 text-sky-600 rounded-2xl shrink-0">
+                        <Building2 className="w-6 h-6" />
+                      </div>
+                      <div className="min-w-0">
+                        <h4 className="text-sm font-bold text-slate-800">
+                          {penempatan.perusahaan}
+                        </h4>
+                        <p className="text-[11px] text-slate-500">
+                          {penempatan.bidang_usaha || penempatan.mode}
+                        </p>
+                      </div>
+                    </div>
 
-                <div className="flex items-start gap-2 text-[11px] text-slate-500">
-                  <MapPin className="w-4 h-4 shrink-0 mt-0.5 text-slate-400" />
-                  <span>{PKL.alamat}</span>
-                </div>
+                    <div className="flex items-start gap-2 text-[11px] text-slate-500">
+                      <MapPin className="w-4 h-4 shrink-0 mt-0.5 text-slate-400" />
+                      <span>{penempatan.alamat}</span>
+                    </div>
 
-                <a
-                  href={MAPS_LINK}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full py-2.5 min-h-[44px] bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-bold rounded-xl flex items-center justify-center gap-2 transition-colors"
-                >
-                  <ExternalLink className="w-4 h-4" /> Buka di Google Maps
-                </a>
+                    {mapsUrls && (
+                      <a
+                        href={mapsUrls.link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-full py-2.5 min-h-[44px] bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-bold rounded-xl flex items-center justify-center gap-2 transition-colors"
+                      >
+                        <ExternalLink className="w-4 h-4" /> Buka di Google Maps
+                      </a>
+                    )}
 
-                <div className="space-y-1.5">
-                  <div className="flex justify-between text-[11px] font-semibold">
-                    <span className="text-slate-500">{pkl.status}</span>
-                    <span className="text-emerald-700">{pkl.percent}%</span>
-                  </div>
-                  <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-emerald-500 rounded-full transition-all duration-500"
-                      style={{ width: `${pkl.percent}%` }}
-                    />
-                  </div>
-                </div>
+                    <div className="space-y-1.5">
+                      <div className="flex justify-between text-[11px] font-semibold">
+                        <span className="text-slate-500">{pkl.status}</span>
+                        <span className="text-emerald-700">{pkl.percent}%</span>
+                      </div>
+                      <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-emerald-500 rounded-full transition-all duration-500"
+                          style={{ width: `${pkl.percent}%` }}
+                        />
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-xs text-slate-500">
+                    Belum ada data penempatan PKL aktif dari Admin.
+                  </p>
+                )}
               </div>
             </div>
 
-            {/* KOLOM KANAN */}
             <div className="lg:col-span-2 bg-white p-4 sm:p-6 rounded-3xl shadow-sm border border-slate-100 space-y-6 min-w-0">
-              {/* Tab */}
               <div role="tablist" className="flex gap-2 sm:gap-5 border-b border-slate-100 overflow-x-auto pb-1">
                 {TABS.map((tab) => (
                   <button
@@ -391,12 +450,14 @@ function ProfileSiswa() {
                 ))}
               </div>
 
-              {/* TAB 1: BIODATA */}
               {activeTab === "biodata" && (
                 <form onSubmit={saveEdit} className="space-y-4" noValidate>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 text-xs">
-                    <InfoCard label="Nama Lengkap" value={STUDENT.nama} />
-                    <InfoCard label="Kelas / Kompetensi" value={STUDENT.kelas} />
+                    <InfoCard label="Nama Lengkap" value={profile.name} />
+                    <InfoCard
+                      label="Kelas / Kompetensi"
+                      value={[profile.kelas, profile.jurusan].filter(Boolean).join(" • ")}
+                    />
 
                     {isEditing ? (
                       <>
@@ -455,68 +516,82 @@ function ProfileSiswa() {
                     </div>
                   )}
                   <p className="text-[11px] text-slate-400">
-                    Nama dan kelas dikelola oleh sekolah. Hubungi admin jika ada yang perlu
+                    Nama, NISN, dan kelas dikelola oleh sekolah. Hubungi admin jika ada yang perlu
                     dikoreksi.
                   </p>
                 </form>
               )}
 
-              {/* TAB 2: INSTANSI PKL */}
               {activeTab === "pkl" && (
                 <div className="space-y-4 text-xs">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-                    <InfoCard
-                      label="Pembimbing Lapangan (Perusahaan)"
-                      value={PKL.pembimbingLapangan}
-                    />
-                    <InfoCard label="Guru Pembimbing (Sekolah)" value={PKL.guruPembimbing} />
-                  </div>
-                  <InfoCard
-                    label="Periode Pelaksanaan"
-                    icon={CalendarRange}
-                    value={`${formatDate(PKL.mulai)} – ${formatDate(PKL.selesai)}`}
-                  />
+                  {penempatan ? (
+                    <>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                        <InfoCard
+                          label="Pembimbing Lapangan (Perusahaan)"
+                          value={penempatan.mentor}
+                        />
+                        <InfoCard label="Guru Pembimbing (Sekolah)" value={penempatan.guru} />
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                        <InfoCard
+                          label="Periode Pelaksanaan"
+                          icon={CalendarRange}
+                          value={`${formatDate(penempatan.mulai)} – ${formatDate(penempatan.selesai)}`}
+                        />
+                        <InfoCard
+                          label="Jadwal & Mode Kerja"
+                          value={`${penempatan.mode} • ${penempatan.jamMasuk} – ${penempatan.jamPulang} (${penempatan.hariKerja})`}
+                        />
+                      </div>
 
-                  <div className="rounded-2xl overflow-hidden border border-slate-200">
-                    <iframe
-                      title={`Lokasi ${PKL.perusahaan}`}
-                      src={MAPS_EMBED}
-                      loading="lazy"
-                      referrerPolicy="no-referrer-when-downgrade"
-                      className="w-full h-56 sm:h-64"
-                    />
-                  </div>
+                      {mapsUrls && (
+                        <div className="rounded-2xl overflow-hidden border border-slate-200">
+                          <iframe
+                            title={`Lokasi ${penempatan.perusahaan}`}
+                            src={mapsUrls.embed}
+                            loading="lazy"
+                            referrerPolicy="no-referrer-when-downgrade"
+                            className="w-full h-56 sm:h-64"
+                          />
+                        </div>
+                      )}
 
-                  <div className="p-4 bg-emerald-50 border border-emerald-100 rounded-2xl space-y-3">
-                    <div className="flex justify-between items-center">
-                      <span className="font-bold text-emerald-800">Progres PKL</span>
-                      <span className="font-black text-emerald-800 text-base">{pkl.percent}%</span>
-                    </div>
-                    <div className="h-2.5 bg-white rounded-full overflow-hidden">
-                      <div
-                        className="h-full bg-emerald-500 rounded-full transition-all duration-500"
-                        style={{ width: `${pkl.percent}%` }}
-                      />
-                    </div>
-                    <div className="grid grid-cols-3 gap-2 text-center">
-                      <div>
-                        <p className="font-black text-slate-900 text-base">{pkl.elapsed}</p>
-                        <p className="text-[10px] text-slate-500">Hari berjalan</p>
+                      <div className="p-4 bg-emerald-50 border border-emerald-100 rounded-2xl space-y-3">
+                        <div className="flex justify-between items-center">
+                          <span className="font-bold text-emerald-800">Progres PKL</span>
+                          <span className="font-black text-emerald-800 text-base">{pkl.percent}%</span>
+                        </div>
+                        <div className="h-2.5 bg-white rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-emerald-500 rounded-full transition-all duration-500"
+                            style={{ width: `${pkl.percent}%` }}
+                          />
+                        </div>
+                        <div className="grid grid-cols-3 gap-2 text-center">
+                          <div>
+                            <p className="font-black text-slate-900 text-base">{pkl.elapsed}</p>
+                            <p className="text-[10px] text-slate-500">Hari berjalan</p>
+                          </div>
+                          <div>
+                            <p className="font-black text-slate-900 text-base">{pkl.remaining}</p>
+                            <p className="text-[10px] text-slate-500">Hari tersisa</p>
+                          </div>
+                          <div>
+                            <p className="font-black text-slate-900 text-base">{pkl.total}</p>
+                            <p className="text-[10px] text-slate-500">Total hari</p>
+                          </div>
+                        </div>
                       </div>
-                      <div>
-                        <p className="font-black text-slate-900 text-base">{pkl.remaining}</p>
-                        <p className="text-[10px] text-slate-500">Hari tersisa</p>
-                      </div>
-                      <div>
-                        <p className="font-black text-slate-900 text-base">{pkl.total}</p>
-                        <p className="text-[10px] text-slate-500">Total hari</p>
-                      </div>
+                    </>
+                  ) : (
+                    <div className="rounded-2xl border border-dashed border-slate-200 p-6 text-center text-slate-500">
+                      Data penempatan instansi PKL belum ditetapkan oleh Admin sekolah.
                     </div>
-                  </div>
+                  )}
                 </div>
               )}
 
-              {/* TAB 3: KEAMANAN */}
               {activeTab === "keamanan" && (
                 <form onSubmit={submitPassword} className="space-y-4 max-w-sm" noValidate>
                   <div className="flex items-start gap-2 p-3 bg-slate-50 rounded-xl text-[11px] text-slate-500">
@@ -577,9 +652,11 @@ function ProfileSiswa() {
 
                   <button
                     type="submit"
-                    className="w-full sm:w-auto py-2.5 px-5 min-h-[44px] bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl transition-colors cursor-pointer flex items-center justify-center"
+                    disabled={savingPw}
+                    className="w-full sm:w-auto py-2.5 px-5 min-h-[44px] bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold text-xs rounded-xl transition-colors cursor-pointer flex items-center justify-center gap-2"
                   >
-                    Simpan Password
+                    {savingPw && <Loader2 className="w-4 h-4 animate-spin" />}
+                    {savingPw ? "Menyimpan..." : "Simpan Password"}
                   </button>
                 </form>
               )}

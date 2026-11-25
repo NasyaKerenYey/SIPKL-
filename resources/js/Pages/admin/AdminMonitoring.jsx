@@ -166,7 +166,7 @@ return (state.penempatans || [])
             attendanceMonitoringRows.reduce((acc, r) => acc + r.persentase, 0) /
             attendanceMonitoringRows.length
           ).toFixed(1)
-        : "100.0";
+        : "0.0";
 
     return {
       belumFinal,
