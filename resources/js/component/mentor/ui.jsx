@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ChevronDown, X } from "lucide-react";
 
 /* Potongan tampilan kecil yang dipakai bersama oleh halaman-halaman mentor.
    Gayanya mengikuti Journal.jsx (Modal) supaya terlihat seragam. */
@@ -27,6 +27,30 @@ export const formatWaktu = (stamp) =>
     hour: "2-digit",
     minute: "2-digit",
   });
+
+export const formatWaktuIndo = (stamp) => {
+  if (!stamp) return "-";
+  const d = new Date(stamp);
+  if (isNaN(d.getTime())) return "-";
+  const bulan = [
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "Mei",
+    "Jun",
+    "Jul",
+    "Agt",
+    "Sep",
+    "Okt",
+    "Nov",
+    "Des",
+  ];
+  const dateStr = `${d.getDate()} ${bulan[d.getMonth()]} ${d.getFullYear()}`;
+  const jam = String(d.getHours()).padStart(2, "0");
+  const menit = String(d.getMinutes()).padStart(2, "0");
+  return `${dateStr}, ${jam}.${menit}`;
+};
 
 const TONES = {
   emerald: "bg-emerald-100 text-emerald-800",
@@ -108,7 +132,195 @@ export function EmptyState({ icon: Icon, title, text }) {
 
 export const inputClass = (error) =>
   `w-full px-3.5 py-2.5 bg-white border rounded-xl text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 disabled:bg-slate-100 disabled:text-slate-400 ${
-    error
-      ? "border-red-400 focus:ring-red-200"
-      : "border-slate-300 focus:ring-emerald-200 focus:border-emerald-500"
-  }`;
+  error
+    ? "border-red-400 focus:ring-red-200"
+    : "border-slate-300 focus:ring-emerald-200 focus:border-emerald-500"
+}`;
+
+export function SelectField({
+  value,
+  onChange,
+  options = [],
+  placeholder = "Pilih...",
+  disabled = false,
+  id,
+  className = "",
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [highlightedIndex, setHighlightedIndex] = useState(-1);
+  const [coords, setCoords] = useState({ top: 0, left: 0, width: 0, openUp: false });
+  const containerRef = useRef(null);
+  const buttonRef = useRef(null);
+  const listRef = useRef(null);
+
+  const selectedOption = options.find((opt) => String(opt.value) === String(value));
+  const displayText = selectedOption ? selectedOption.label : placeholder;
+
+  const updateCoords = () => {
+    if (buttonRef.current) {
+      const rect = buttonRef.current.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom;
+      const isUp = spaceBelow < 200 && rect.top > spaceBelow;
+      setCoords({
+        top: isUp ? rect.top - 4 : rect.bottom + 4,
+        left: rect.left,
+        width: rect.width,
+        openUp: isUp,
+      });
+    }
+  };
+
+  const handleToggle = () => {
+    if (disabled) return;
+    if (!isOpen) {
+      updateCoords();
+      setIsOpen(true);
+      const currentIndex = options.findIndex((opt) => String(opt.value) === String(value));
+      setHighlightedIndex(currentIndex >= 0 ? currentIndex : 0);
+    } else {
+      setIsOpen(false);
+    }
+  };
+
+  const selectValue = (val) => {
+    if (disabled) return;
+    setIsOpen(false);
+    if (onChange) {
+      const fakeEvent = { target: { value: val, id }, value: val };
+      onChange(val, fakeEvent);
+    }
+  };
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleClickOutside = (e) => {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(e.target) &&
+        listRef.current &&
+        !listRef.current.contains(e.target)
+      ) {
+        setIsOpen(false);
+      }
+    };
+    const handleScrollOrResize = () => {
+      updateCoords();
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    window.addEventListener("scroll", handleScrollOrResize, true);
+    window.addEventListener("resize", handleScrollOrResize);
+
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      window.removeEventListener("scroll", handleScrollOrResize, true);
+      window.removeEventListener("resize", handleScrollOrResize);
+    };
+  }, [isOpen]);
+
+  const handleKeyDown = (e) => {
+    if (disabled) return;
+    if (e.key === "Escape") {
+      setIsOpen(false);
+      buttonRef.current?.focus();
+    } else if (e.key === "ArrowDown") {
+      e.preventDefault();
+      if (!isOpen) {
+        handleToggle();
+      } else {
+        setHighlightedIndex((prev) => (prev + 1) % options.length);
+      }
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      if (!isOpen) {
+        handleToggle();
+      } else {
+        setHighlightedIndex((prev) => (prev - 1 + options.length) % options.length);
+      }
+    } else if (e.key === "Enter" || e.key === " ") {
+      if (isOpen) {
+        e.preventDefault();
+        if (highlightedIndex >= 0 && highlightedIndex < options.length) {
+          selectValue(options[highlightedIndex].value);
+        }
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (isOpen && listRef.current && highlightedIndex >= 0) {
+      const itemEl = listRef.current.children[highlightedIndex];
+      if (itemEl) {
+        itemEl.scrollIntoView({ block: "nearest" });
+      }
+    }
+  }, [highlightedIndex, isOpen]);
+
+  return (
+    <div
+      ref={containerRef}
+      className={`relative inline-block w-full ${className}`}
+    >
+      <button
+        ref={buttonRef}
+        id={id}
+        type="button"
+        disabled={disabled}
+        onClick={handleToggle}
+        onKeyDown={handleKeyDown}
+        aria-haspopup="listbox"
+        aria-expanded={isOpen}
+        className={`w-full h-9 min-h-[36px] px-3.5 py-2 bg-white border border-slate-300 rounded-xl text-xs text-slate-800 flex items-center justify-between gap-2 transition-all focus:outline-none focus:ring-2 focus:ring-emerald-200 focus:border-emerald-500 disabled:bg-slate-100 disabled:text-slate-400 cursor-pointer ${
+          disabled ? "cursor-not-allowed" : ""
+        }`}
+      >
+        <span className={`truncate text-left flex-1 ${!selectedOption ? "text-slate-400" : ""}`}>
+          {displayText}
+        </span>
+        <ChevronDown
+          className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-150 ${
+            isOpen ? "rotate-180" : ""
+          }`}
+        />
+      </button>
+
+      {isOpen && (
+        <ul
+          ref={listRef}
+          role="listbox"
+          tabIndex={-1}
+          style={{
+            position: "fixed",
+            left: `${coords.left}px`,
+            width: `${coords.width}px`,
+            ...(coords.openUp
+              ? { bottom: `${window.innerHeight - coords.top}px` }
+              : { top: `${coords.top}px` }),
+            zIndex: 9999,
+          }}
+          className="bg-white border border-slate-200 rounded-xl shadow-md max-h-48 overflow-y-auto p-1 text-xs space-y-0.5"
+        >
+          {options.map((opt, idx) => {
+            const isSelected = String(opt.value) === String(value);
+            const isHighlighted = idx === highlightedIndex;
+            return (
+              <li
+                key={`${opt.value}-${idx}`}
+                role="option"
+                aria-selected={isSelected}
+                onClick={() => selectValue(opt.value)}
+                onMouseEnter={() => setHighlightedIndex(idx)}
+                className={`min-h-[36px] px-3 py-1.5 rounded-lg flex items-center cursor-pointer transition-colors truncate ${
+                  isSelected ? "font-semibold text-emerald-800 bg-emerald-50" : "text-slate-700"
+                } ${isHighlighted && !isSelected ? "bg-slate-100" : ""}`}
+              >
+                <span className="truncate">{opt.label}</span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+

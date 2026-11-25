@@ -74,6 +74,7 @@ export default function MentorLayout({
   subtitle,
   toastEl,
   avatarOnly = false,
+  hideProfile = false,
   children,
 }) {
   const navigate = useNavigate();
@@ -153,7 +154,9 @@ export default function MentorLayout({
                 </div>
               </div>
 
-              <div className="sm:hidden min-w-0">{rightHeader}</div>
+              {!hideProfile && (
+                <div className="sm:hidden min-w-0">{rightHeader}</div>
+              )}
             </div>
 
             <div className="sm:hidden min-w-0">
@@ -165,7 +168,9 @@ export default function MentorLayout({
               )}
             </div>
 
-            <div className="hidden sm:block shrink-0">{rightHeader}</div>
+            {!hideProfile && (
+              <div className="hidden sm:block shrink-0">{rightHeader}</div>
+            )}
           </header>
 
           {children}

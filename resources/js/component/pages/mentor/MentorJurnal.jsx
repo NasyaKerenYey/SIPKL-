@@ -9,6 +9,7 @@ import {
   formatTanggal,
   formatWaktu,
   inputClass,
+  SelectField,
 } from "../../mentor/ui";
 import useToast from "../../../hooks/useToast";
 import { getCurrentMentor } from "../../../utils/mentorAuth";
@@ -97,22 +98,21 @@ export default function MentorJurnal() {
     >
       {/* FILTER */}
       <section className="flex flex-col lg:flex-row lg:flex-wrap lg:items-center lg:justify-start gap-3">
-        <select
+        <SelectField
           value={siswaFilter}
-          onChange={(e) =>
-            setParams(e.target.value ? { siswa: e.target.value } : {})
+          onChange={(val) =>
+            setParams(val ? { siswa: val } : {})
           }
+          options={[
+            { value: "", label: "Semua siswa" },
+            ...penempatan.map((p) => ({
+              value: p.id,
+              label: `${p.siswa.nama}${p.terkunci ? " (riwayat)" : ""}`,
+            })),
+          ]}
           aria-label="Filter siswa"
-          className="w-full sm:max-w-sm lg:w-auto lg:max-w-[220px] min-h-9 px-4 py-1.5 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-700 shadow-xs focus:outline-emerald-500 cursor-pointer"
-        >
-          <option value="">Semua siswa</option>
-          {penempatan.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.siswa.nama}
-              {p.terkunci ? " (riwayat)" : ""}
-            </option>
-          ))}
-        </select>
+          className="w-full sm:max-w-sm lg:w-auto lg:max-w-[220px]"
+        />
 
         <div className="flex flex-wrap gap-2">
           <button

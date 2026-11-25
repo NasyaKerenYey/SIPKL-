@@ -244,7 +244,7 @@ export default function MentorProfil() {
       title="Profil Saya"
       subtitle="Kelola informasi kontak, data perusahaan, dan keamanan akun mentor."
       toastEl={toastEl}
-      avatarOnly
+      hideProfile
     >
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 sm:gap-6 lg:items-start">
         <div className="bg-white p-4 sm:p-6 rounded-2xl sm:rounded-3xl shadow-sm border border-slate-100 flex flex-col items-center text-center">

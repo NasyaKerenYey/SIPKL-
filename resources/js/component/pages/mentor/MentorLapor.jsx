@@ -7,6 +7,7 @@ import {
   Modal,
   formatWaktu,
   inputClass,
+  SelectField,
 } from "../../mentor/ui";
 import useToast from "../../../hooks/useToast";
 import { getCurrentMentor } from "../../../utils/mentorAuth";
@@ -120,21 +121,20 @@ export default function MentorLapor() {
                 >
                   Siswa
                 </label>
-                <select
+                <SelectField
                   id="siswa"
                   value={form.penempatanId}
-                  onChange={(e) =>
-                    setForm({ ...form, penempatanId: e.target.value })
+                  onChange={(val) =>
+                    setForm({ ...form, penempatanId: val })
                   }
-                  className={inputClass(false)}
-                >
-                  <option value="">Pilih siswa</option>
-                  {aktif.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.siswa.nama}
-                    </option>
-                  ))}
-                </select>
+                  options={[
+                    { value: "", label: "Pilih siswa" },
+                    ...aktif.map((p) => ({
+                      value: p.id,
+                      label: p.siswa.nama,
+                    })),
+                  ]}
+                />
               </div>
               <div className="space-y-1.5">
                 <label
@@ -143,15 +143,15 @@ export default function MentorLapor() {
                 >
                   Jenis laporan
                 </label>
-                <select
+                <SelectField
                   id="jenis"
                   value={form.jenis}
-                  onChange={(e) => setForm({ ...form, jenis: e.target.value })}
-                  className={inputClass(false)}
-                >
-                  <option value="Masalah">Masalah</option>
-                  <option value="Penghentian">Pengajuan penghentian</option>
-                </select>
+                  onChange={(val) => setForm({ ...form, jenis: val })}
+                  options={[
+                    { value: "Masalah", label: "Masalah" },
+                    { value: "Penghentian", label: "Pengajuan penghentian" },
+                  ]}
+                />
               </div>
             </div>
 
@@ -240,18 +240,15 @@ export default function MentorLapor() {
             {import.meta.env.DEV && (
               <div className="border-t border-dashed border-slate-200 pt-3 flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
                 <span>Simulasi guru/admin (dev):</span>
-                <select
+                <SelectField
                   value={l.status}
-                  onChange={(e) => {
-                    devSetStatusLaporan(l.id, e.target.value);
+                  onChange={(val) => {
+                    devSetStatusLaporan(l.id, val);
                     refresh();
                   }}
-                  className="w-full sm:w-auto px-2 py-1 border border-slate-200 rounded-lg bg-white text-slate-600"
-                >
-                  {STATUS_DEV.map((s) => (
-                    <option key={s}>{s}</option>
-                  ))}
-                </select>
+                  options={STATUS_DEV.map((s) => ({ value: s, label: s }))}
+                  className="w-full sm:w-auto"
+                />
               </div>
             )}
           </article>
