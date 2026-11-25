@@ -23,4 +23,9 @@ class PklPeriod extends Model
     {
         return $this->hasMany(Placement::class);
     }
+
+    public function assessmentSchemes(): HasMany
+    {
+        return $this->hasMany(AssessmentScheme::class, 'period_id');
+    }
 }

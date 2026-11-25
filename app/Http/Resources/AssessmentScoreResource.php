@@ -7,13 +7,25 @@ use Illuminate\Http\Resources\Json\JsonResource;
 
 class AssessmentScoreResource extends JsonResource
 {
-    /**
-     * Transform the resource into an array.
-     *
-     * @return array<string, mixed>
-     */
     public function toArray(Request $request): array
     {
-        return parent::toArray($request);
+        return [
+            'id' => $this->id,
+            'assessment_id' => $this->assessment_id,
+            'category' => $this->category,
+            'score' => $this->score,
+            'evaluator_id' => $this->evaluator_id,
+            'evaluator' => $this->whenLoaded('evaluator', function () {
+                return [
+                    'id' => $this->evaluator->id,
+                    'name' => $this->evaluator->name,
+                    'role' => $this->evaluator->role,
+                ];
+            }),
+            'comment' => $this->comment,
+            'submitted_at' => $this->submitted_at?->toIso8601String(),
+            'created_at' => $this->created_at?->toIso8601String(),
+            'updated_at' => $this->updated_at?->toIso8601String(),
+        ];
     }
 }

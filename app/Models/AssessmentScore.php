@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 class AssessmentScore extends Model
 {
     protected $casts = [
+        'score' => 'integer',
         'submitted_at' => 'datetime',
     ];
 

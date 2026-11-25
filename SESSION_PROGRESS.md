@@ -1,6 +1,6 @@
 # SIPKL Backend - Session Progress Report
-**Date:** 2026-11-24  
-**Session Focus:** Phase 3 (Attendance & Daily Journals & Verification)
+**Date:** 2026-11-25  
+**Session Focus:** Phase 3 - Modul 5 (Assessment & Grading)
 
 ---
 
@@ -35,40 +35,48 @@
 - ✅ Period CRUD with school scoping & date validation
 - ✅ Placement creation, atomic transfer, and termination
 - ✅ Student single active placement enforcement
-- ✅ Tests: 7 integration tests passing
+- ✅ Tests: 7 integration tests passing (`PklPeriodIntegrationTest`, `PlacementIntegrationTest`)
 
 #### **2. Attendance (100%)**
 - ✅ `GeoHelper::haversineDistance()` for geofence validation
 - ✅ `AttachmentService` for private file upload & storage
 - ✅ `AttendanceDayResource` API formatting
-- ✅ Student check-in (photo, GPS, late/on_time, outside-radius review flag)
-- ✅ Student check-out (photo, GPS, on_time / late_attend)
-- ✅ Mentor attendance listing, review validation (`validated`/`pending`), and correction with reason & timestamp
-- ✅ Tests: 6 integration tests passing (`tests/Feature/AttendanceIntegrationTest.php`)
+- ✅ Student check-in/check-out & Mentor review/correction
+- ✅ Tests: 6 integration tests passing (`AttendanceIntegrationTest`)
 
 #### **3. Daily Journals & Verification (100%)**
 - ✅ `DailyJournalResource` API formatting with reviewer and latest review details
-- ✅ Requests: `StoreJournalRequest`, `UpdateJournalRequest`, `ReviewJournalRequest`, `BulkReviewJournalRequest`
-- ✅ Student journal submission (min 50 chars, no future date, duplicate prevention per placement/date)
-- ✅ Student journal update with lock check (cannot edit approved journal)
-- ✅ Mentor single review (`approved` / `revision_required` with comment, transaction-safe)
-- ✅ Mentor bulk review with per-item outcomes and summary (capped at 50)
-- ✅ Tests: 8 integration tests passing (`tests/Feature/JournalIntegrationTest.php`)
+- ✅ Student journal CRUD with lock on `approved` status
+- ✅ Mentor single & bulk review (capped at 50, per-item results)
+- ✅ Tests: 8 integration tests passing (`JournalIntegrationTest`)
+
+#### **4. Assessment & Grading (100%)**
+- ✅ Migration & Model: `assessment_finalizations` table + `AssessmentFinalization` model; updated `Assessment`, `AssessmentScheme`, `AssessmentScore`, `PklPeriod`
+- ✅ Resources: `AssessmentSchemeResource`, `AssessmentScoreResource`, `AssessmentResource`, `AssessmentFinalizationResource`
+- ✅ Service: `AssessmentService` (scheme auto-init, weighted total calculation, score bounds check, atomic normal & emergency finalization, release)
+- ✅ Requests: `StoreAssessmentSchemeRequest`, `UpdateAssessmentSchemeRequest` (weights sum = 100), `SubmitIndustryScoresRequest`, `SubmitAcademicScoresRequest`, `EmergencyFinalizeAssessmentRequest`
+- ✅ Controllers & Routes:
+  - Admin: `AssessmentSchemeController` (CRUD + freeze weights once scoring starts), `AssessmentController` (index, store, show, `emergency-finalize` with PDF/image evidence, `release`)
+  - Mentor: `Mentor\AssessmentController` (index, placement assessment, `scores/industry` for `technical`/`attitude`, `finalize`)
+  - Teacher: `Teacher\AssessmentController` (index, placement assessment, `scores/academic` for `academic`/`report`, `finalize`)
+  - Student: `Student\AssessmentController` (index showing `released` assessments only)
+- ✅ Tests: 3 integration tests (38 assertions) passing (`AssessmentIntegrationTest`)
 
 ---
 
 ## ⏳ Not Started / Next Up
 
-4. **Assessment & Grading** (Rubric, scores, finalization, emergency flow)
 5. **Leave & Early Leave Requests**
 6. **Project Monitoring**
+7. **Teacher Read-Only Monitoring (Attendance, Journals, Projects)** & **Dashboards**
 
 ---
 
 ## Test Suite Status
-- **22 domain tests, 105 assertions: 100% PASSED** (excluding default ExampleTest)
-  - Auth: 2 tests
+- **25 tests (24 feature + 1 unit), 142 assertions: 100% PASSED** (excluding default `ExampleTest` `/` 404)
+  - Unit: 1 test
   - PklPeriod: 3 tests
   - Placement: 4 tests
   - Attendance: 6 tests
   - DailyJournal: 8 tests
+  - Assessment: 3 tests
