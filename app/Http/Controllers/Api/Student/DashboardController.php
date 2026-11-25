@@ -19,21 +19,48 @@ class DashboardController extends Controller
         $siswa = $user->siswa;
 
         if (!$siswa) {
-            return response()->json(['message' => 'Student profile not found'], 404);
+            return response()->json([
+                'message' => 'Profil siswa belum dilengkapi.',
+                'data' => [
+                    'placement_id' => null,
+                    'penempatan' => null,
+                ],
+            ], 200);
         }
 
-        $activePlacement = Placement::where('siswa_id', $siswa->id)
+        $activePlacement = Placement::with([
+            'perusahaan.workSchedules' => fn ($q) => $q->with('scheduleDays')->orderByDesc('effective_from'),
+            'teacher.user',
+            'mentor.user',
+            'pklPeriod',
+        ])
+            ->where('siswa_id', $siswa->id)
             ->where('status', 'active')
+            ->latest('id')
             ->first();
 
         if (!$activePlacement) {
-            return response()->json(['message' => 'No active placement found'], 404);
+            return response()->json([
+                'message' => 'Belum ada penempatan PKL aktif.',
+                'data' => [
+                    'placement_id' => null,
+                    'penempatan' => null,
+                    'total_attendance' => 0,
+                    'present_count' => 0,
+                    'absent_count' => 0,
+                    'leave_count' => 0,
+                    'today_attendance' => null,
+                    'pending_leave_requests' => 0,
+                    'pending_journals' => 0,
+                    'total_projects' => 0,
+                    'date' => Carbon::today()->format('Y-m-d'),
+                ],
+            ], 200);
         }
 
         $today = Carbon::today()->format('Y-m-d');
 
-        $attendanceQuery = AttendanceDay::where('placement_id', $activePlacement->id);
-        $totalAttendance = $attendanceQuery->count();
+        $totalAttendance = AttendanceDay::where('placement_id', $activePlacement->id)->count();
         $presentCount = AttendanceDay::where('placement_id', $activePlacement->id)
             ->where('daily_status', 'present')->count();
         $absentCount = AttendanceDay::where('placement_id', $activePlacement->id)
@@ -41,7 +68,9 @@ class DashboardController extends Controller
         $leaveCount = AttendanceDay::where('placement_id', $activePlacement->id)
             ->where('daily_status', 'leave')->count();
 
-        $todayAttendance = $attendanceQuery->whereDate('local_date', $today)->first();
+        $todayAttendance = AttendanceDay::where('placement_id', $activePlacement->id)
+            ->whereDate('local_date', $today)
+            ->first();
 
         $pendingLeave = LeaveRequest::where('placement_id', $activePlacement->id)
             ->where('status', 'pending')->count();
@@ -51,9 +80,62 @@ class DashboardController extends Controller
 
         $totalProjects = Project::where('placement_id', $activePlacement->id)->count();
 
+        $company = $activePlacement->perusahaan;
+        $schedule = $company?->workSchedules?->first();
+        $days = $schedule?->scheduleDays ?? collect();
+        $workdays = $days->where('is_workday', true)->sortBy('day_of_week')->values();
+        $firstDay = $workdays->first() ?? $days->first();
+
+        $dayNamesMap = [
+            0 => 'Minggu',
+            1 => 'Senin',
+            2 => 'Selasa',
+            3 => 'Rabu',
+            4 => 'Kamis',
+            5 => 'Jumat',
+            6 => 'Sabtu',
+        ];
+
+        $workdayNames = $workdays
+            ->map(fn ($d) => $dayNamesMap[(int) $d->day_of_week] ?? null)
+            ->filter()
+            ->values()
+            ->all();
+
+        if (empty($workdayNames)) {
+            $workdayNames = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'];
+        }
+
+        $modeMap = ['wfo' => 'WFO', 'wfh' => 'WFH', 'hybrid' => 'Hybrid'];
+        $modeLabel = $modeMap[strtolower((string) ($schedule?->mode ?? 'wfo'))] ?? 'WFO';
+
+        $penempatan = [
+            'id' => $activePlacement->id,
+            'perusahaan' => $company?->nama ?? '-',
+            'bidang_usaha' => $company?->bidang_usaha ?? '-',
+            'alamat' => $company?->alamat ?? '-',
+            'no_telp' => $company?->no_telp ?? '-',
+            'email_perusahaan' => $company?->email ?? '-',
+            'mode' => $modeLabel,
+            'jamMasuk' => $firstDay?->start_time ? substr((string) $firstDay->start_time, 0, 5) : '08:00',
+            'jamPulang' => $firstDay?->end_time ? substr((string) $firstDay->end_time, 0, 5) : '17:00',
+            'toleransiMenit' => (int) ($schedule?->grace_minutes ?? 15),
+            'hariKerja' => implode(', ', $workdayNames),
+            'hariKerjaList' => $workdayNames,
+            'lat' => $company?->latitude !== null ? (float) $company->latitude : null,
+            'lng' => $company?->longitude !== null ? (float) $company->longitude : null,
+            'radiusM' => (int) ($company?->radius_absensi ?? 100),
+            'mulai' => $activePlacement->start_date?->format('Y-m-d'),
+            'selesai' => $activePlacement->end_date?->format('Y-m-d'),
+            'tahunAjaran' => $activePlacement->pklPeriod?->name ?? '2026/2027',
+            'guru' => $activePlacement->teacher?->user?->name ?? '-',
+            'mentor' => $activePlacement->mentor?->user?->name ?? 'Belum ditugaskan',
+        ];
+
         return response()->json([
             'data' => [
                 'placement_id' => $activePlacement->id,
+                'penempatan' => $penempatan,
                 'total_attendance' => $totalAttendance,
                 'present_count' => $presentCount,
                 'absent_count' => $absentCount,
