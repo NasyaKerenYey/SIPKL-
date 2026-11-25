@@ -1,3 +1,5 @@
+import { api } from "./api";
+
 const STORAGE_KEY = "sipkl_admin_state_v1";
 const EVENT_NAME = "admin-data-changed";
 
@@ -330,4 +332,85 @@ export function getAdminSummary() {
       guru: s.users.find((u) => u.id === p.guru_id),
     })),
   };
+}
+
+function unwrapList(res) {
+  if (!res?.ok) return null;
+  if (Array.isArray(res.data)) return res.data;
+  if (Array.isArray(res.data?.data)) return res.data.data;
+  return null;
+}
+
+export const adminApi = {
+  async fetchAll() {
+    const [usersRes, companiesRes, placementsRes, assessmentsRes] = await Promise.all([
+      api("/api/admin/users"),
+      api("/api/admin/perusahaans"),
+      api("/api/admin/placements"),
+      api("/api/admin/assessments"),
+    ]);
+
+    return {
+      ok: usersRes.ok || companiesRes.ok || placementsRes.ok || assessmentsRes.ok,
+      users: unwrapList(usersRes),
+      perusahaans: unwrapList(companiesRes),
+      penempatans: unwrapList(placementsRes),
+      penilaianAkhirs: unwrapList(assessmentsRes),
+    };
+  },
+
+  createUser(payload) {
+    return api("/api/admin/users", { method: "POST", body: payload });
+  },
+
+  updateUser(id, payload) {
+    return api(`/api/admin/users/${id}`, { method: "PUT", body: payload });
+  },
+
+  createPerusahaan(payload) {
+    return api("/api/admin/perusahaans", { method: "POST", body: payload });
+  },
+
+  updatePerusahaan(id, payload) {
+    return api(`/api/admin/perusahaans/${id}`, { method: "PUT", body: payload });
+  },
+
+  createPlacement(payload) {
+    return api("/api/admin/placements", { method: "POST", body: payload });
+  },
+
+  transferPlacement(placementId, payload) {
+    return api(`/api/admin/placements/${placementId}/transfer`, { method: "POST", body: payload });
+  },
+
+  terminatePlacement(placementId, payload) {
+    return api(`/api/admin/placements/${placementId}/terminate`, { method: "POST", body: payload });
+  },
+
+  emergencyFinalizeAssessment(placementId, { nilai_mentor, nilai_guru, catatan_override, bukti_file }) {
+    const formData = new FormData();
+    formData.append("nilai_mentor", String(nilai_mentor));
+    formData.append("nilai_guru", String(nilai_guru));
+    if (catatan_override) formData.append("catatan_override", catatan_override);
+    if (bukti_file) formData.append("bukti_override", bukti_file);
+    return api(`/api/admin/assessments/${placementId}/emergency-finalize`, {
+      method: "POST",
+      body: formData,
+    });
+  },
+};
+
+export async function syncAdminFromApi() {
+  const remote = await adminApi.fetchAll();
+  if (!remote.ok) return loadAdminState();
+  const current = loadAdminState();
+  const next = {
+    ...current,
+    ...(remote.users ? { users: remote.users } : {}),
+    ...(remote.perusahaans ? { perusahaans: remote.perusahaans } : {}),
+    ...(remote.penempatans ? { penempatans: remote.penempatans } : {}),
+    ...(remote.penilaianAkhirs ? { penilaianAkhirs: remote.penilaianAkhirs } : {}),
+  };
+  saveAdminState(next);
+  return next;
 }
