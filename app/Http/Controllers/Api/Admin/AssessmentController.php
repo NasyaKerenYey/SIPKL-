@@ -8,6 +8,7 @@ use App\Http\Resources\AssessmentResource;
 use App\Models\Assessment;
 use App\Models\Placement;
 use App\Services\AssessmentService;
+use App\Services\AuditLogger;
 use Illuminate\Http\Request;
 
 class AssessmentController extends BaseController
@@ -92,7 +93,7 @@ class AssessmentController extends BaseController
     public function emergencyFinalize(EmergencyFinalizeAssessmentRequest $request, Placement $placement)
     {
         $sekolahId = $this->userSchoolId($request);
-        $placement->load('pklPeriod');
+        $placement->load(['pklPeriod', 'siswa.user', 'perusahaan']);
 
         if ($sekolahId && $placement->pklPeriod->sekolah_id !== (int) $sekolahId) {
             return $this->errorResponse('Placement not found.', 404);
@@ -106,6 +107,16 @@ class AssessmentController extends BaseController
             $request->file('evidence')
         );
 
+        AuditLogger::record(
+            $request->user(),
+            'assessment.emergency_finalized',
+            "Melakukan finalisasi darurat penilaian untuk {$placement->siswa?->user?->name} ({$placement->perusahaan?->nama}).",
+            $assessment,
+            $placement->siswa?->user?->name,
+            ['reason' => $request->input('reason'), 'calculated_total' => $assessment->calculated_total],
+            $request
+        );
+
         return $this->successResponse(
             new AssessmentResource($assessment),
             'Assessment emergency finalized successfully'
@@ -115,13 +126,23 @@ class AssessmentController extends BaseController
     public function release(Request $request, Assessment $assessment)
     {
         $sekolahId = $this->userSchoolId($request);
-        $assessment->load('placement.pklPeriod');
+        $assessment->load(['placement.pklPeriod', 'placement.siswa.user']);
 
         if ($sekolahId && $assessment->placement->pklPeriod->sekolah_id !== (int) $sekolahId) {
             return $this->errorResponse('Assessment not found.', 404);
         }
 
         $released = $this->assessmentService->release($assessment);
+
+        AuditLogger::record(
+            $request->user(),
+            'assessment.released',
+            "Merilis hasil penilaian akhir untuk {$assessment->placement?->siswa?->user?->name}.",
+            $released,
+            $assessment->placement?->siswa?->user?->name,
+            [],
+            $request
+        );
 
         return $this->successResponse(
             new AssessmentResource($released),

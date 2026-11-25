@@ -15,6 +15,7 @@ use Illuminate\Validation\ValidationException;
 class AssessmentService
 {
     public const REQUIRED_CATEGORIES = ['technical', 'attitude', 'academic', 'report'];
+    public const INDUSTRY_CATEGORIES = ['technical', 'attitude'];
 
     public function __construct(private AttachmentService $attachmentService)
     {
@@ -138,16 +139,31 @@ class AssessmentService
         string $reason,
         UploadedFile $evidenceFile
     ): Assessment {
+        $placement->loadMissing(['mentor.user', 'pklPeriod']);
+
+        $mentorMissingOrInactive = !$placement->mentor_id
+            || !$placement->mentor
+            || !$placement->mentor->user
+            || !$placement->mentor->user->is_active;
+        $isTerminated = $placement->status === 'terminated';
+        $isPeriodEnded = $placement->pklPeriod
+            && now()->toDateString() > $placement->pklPeriod->end_date->toDateString();
+
+        if (!$mentorMissingOrInactive && !$isTerminated && !$isPeriodEnded) {
+            abort(422, 'Finalisasi darurat hanya diizinkan jika mentor tidak aktif, penempatan diputus, atau periode PKL telah berakhir.');
+        }
+
         $assessment = $this->getOrCreateForPlacement($placement);
 
         if (in_array($assessment->status, ['finalized', 'released'], true)) {
             abort(409, 'Assessment has already been finalized.');
         }
 
-        $assessment->loadMissing('scheme');
+        $assessment->loadMissing(['scheme', 'scores']);
         $maxScore = $assessment->scheme->max_score;
+        $allowedScores = array_intersect_key($scoresByCategory, array_flip(self::INDUSTRY_CATEGORIES));
 
-        foreach ($scoresByCategory as $category => $payload) {
+        foreach ($allowedScores as $category => $payload) {
             $scoreValue = (int) $payload['score'];
             if ($scoreValue < 0 || $scoreValue > $maxScore) {
                 throw ValidationException::withMessages([
@@ -164,7 +180,7 @@ class AssessmentService
         );
 
         try {
-            return DB::transaction(function () use ($assessment, $admin, $scoresByCategory, $reason, $attachment) {
+            return DB::transaction(function () use ($assessment, $admin, $allowedScores, $reason, $attachment) {
                 $locked = Assessment::where('id', $assessment->id)
                     ->with('scheme')
                     ->lockForUpdate()
@@ -174,7 +190,7 @@ class AssessmentService
                     abort(409, 'Assessment has already been finalized.');
                 }
 
-                foreach ($scoresByCategory as $category => $payload) {
+                foreach ($allowedScores as $category => $payload) {
                     AssessmentScore::updateOrCreate(
                         [
                             'assessment_id' => $locked->id,
