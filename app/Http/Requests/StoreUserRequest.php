@@ -8,7 +8,7 @@ class StoreUserRequest extends BaseFormRequest
 {
     public function rules(): array
     {
-        $role = $this->input('role');
+        $role =$this->input('role');
 
         return [
             'name' => ['required', 'string', 'max:100'],

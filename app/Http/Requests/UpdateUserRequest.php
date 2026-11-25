@@ -8,10 +8,10 @@ class UpdateUserRequest extends BaseFormRequest
 {
     public function rules(): array
     {
-        $user = $this->route('user');
-        $userId = is_object($user) ? $user->id : $user;
-        $siswaId = is_object($user) ? $user->siswa?->id : null;
-        $guruId = is_object($user) ? $user->guru?->id : null;
+        $user =$this->route('user');
+        $userId = is_object($user) ? $user->id :$user;
+        $siswaId = is_object($user) ?$user->siswa?->id : null;
+        $guruId = is_object($user) ?$user->guru?->id : null;
 
         return [
             'name' => ['sometimes', 'string', 'max:100'],

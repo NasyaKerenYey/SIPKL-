@@ -23,8 +23,8 @@ class AssessmentService
 
     public function getOrCreateForPlacement(Placement $placement, ?int $schemeId = null): Assessment
     {
-        $existing = Assessment::where('placement_id', $placement->id)
-            ->when($schemeId, fn ($q) => $q->where('scheme_id', $schemeId))
+        $existing = Assessment::where('placement_id',$placement->id)
+            ->when($schemeId, fn ($q) => $q->where('scheme_id',$schemeId))
             ->latest('id')
             ->first();
 
@@ -32,7 +32,7 @@ class AssessmentService
             return $existing;
         }
 
-        $scheme = $schemeId
+        $scheme =$schemeId
             ? AssessmentScheme::where('id', $schemeId)
                 ->where('period_id', $placement->pkl_period_id)
                 ->first()
@@ -51,32 +51,32 @@ class AssessmentService
         ]);
     }
 
-    public function submitScores(Assessment $assessment, User $evaluator, array $scoresByCategory): Assessment
+    public function submitScores(Assessment $assessment, User $evaluator, array$scoresByCategory): Assessment
     {
         if (in_array($assessment->status, ['finalized', 'released'], true)) {
             abort(409, 'Assessment has already been finalized and cannot be modified.');
         }
 
         $assessment->loadMissing('scheme');
-        $maxScore = $assessment->scheme->max_score;
+        $maxScore =$assessment->scheme->max_score;
 
-        foreach ($scoresByCategory as $category => $payload) {
-            $scoreValue = (int) $payload['score'];
-            if ($scoreValue < 0 || $scoreValue > $maxScore) {
+        foreach ($scoresByCategory as $category =>$payload) {
+            $scoreValue = (int)$payload['score'];
+            if ($scoreValue < 0 || $scoreValue >$maxScore) {
                 throw ValidationException::withMessages([
                     $category => ["Score for {$category} must be between 0 and {$maxScore}."],
                 ]);
             }
         }
 
-        return DB::transaction(function () use ($assessment, $evaluator, $scoresByCategory) {
-            $locked = Assessment::where('id', $assessment->id)->lockForUpdate()->firstOrFail();
+        return DB::transaction(function () use ($assessment, $evaluator,$scoresByCategory) {
+            $locked = Assessment::where('id',$assessment->id)->lockForUpdate()->firstOrFail();
 
             if (in_array($locked->status, ['finalized', 'released'], true)) {
                 abort(409, 'Assessment has already been finalized and cannot be modified.');
             }
 
-            foreach ($scoresByCategory as $category => $payload) {
+            foreach ($scoresByCategory as $category =>$payload) {
                 AssessmentScore::updateOrCreate(
                     [
                         'assessment_id' => $locked->id,
@@ -91,18 +91,17 @@ class AssessmentService
                 );
             }
 
-            if ($locked->status === 'draft') {
-                $locked->update(['status' => 'scoring']);
+            if ($locked->status === 'draft') {$locked->update(['status' => 'scoring']);
             }
 
             return $locked->fresh(['scheme', 'scores.evaluator', 'finalizer', 'finalizations.actor']);
         });
     }
 
-    public function finalizeNormal(Assessment $assessment, User $actor): Assessment
+    public function finalizeNormal(Assessment $assessment, User$actor): Assessment
     {
-        return DB::transaction(function () use ($assessment, $actor) {
-            $locked = Assessment::where('id', $assessment->id)
+        return DB::transaction(function () use ($assessment,$actor) {
+            $locked = Assessment::where('id',$assessment->id)
                 ->with(['scheme', 'scores'])
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -145,8 +144,8 @@ class AssessmentService
             || !$placement->mentor
             || !$placement->mentor->user
             || !$placement->mentor->user->is_active;
-        $isTerminated = $placement->status === 'terminated';
-        $isPeriodEnded = $placement->pklPeriod
+        $isTerminated =$placement->status === 'terminated';
+        $isPeriodEnded =$placement->pklPeriod
             && now()->toDateString() > $placement->pklPeriod->end_date->toDateString();
 
         if (!$mentorMissingOrInactive && !$isTerminated && !$isPeriodEnded) {
@@ -160,28 +159,27 @@ class AssessmentService
         }
 
         $assessment->loadMissing(['scheme', 'scores']);
-        $maxScore = $assessment->scheme->max_score;
+        $maxScore =$assessment->scheme->max_score;
         $allowedScores = array_intersect_key($scoresByCategory, array_flip(self::INDUSTRY_CATEGORIES));
 
-        foreach ($allowedScores as $category => $payload) {
-            $scoreValue = (int) $payload['score'];
-            if ($scoreValue < 0 || $scoreValue > $maxScore) {
+        foreach ($allowedScores as $category =>$payload) {
+            $scoreValue = (int)$payload['score'];
+            if ($scoreValue < 0 || $scoreValue >$maxScore) {
                 throw ValidationException::withMessages([
                     "scores.{$category}" => ["Score for {$category} must be between 0 and {$maxScore}."],
                 ]);
             }
         }
 
-        $attachment = $this->attachmentService->store(
-            $evidenceFile,
-            $admin->id,
+        $attachment =$this->attachmentService->store(
+            $evidenceFile,$admin->id,
             AssessmentFinalization::class,
             null
         );
 
         try {
-            return DB::transaction(function () use ($assessment, $admin, $allowedScores, $reason, $attachment) {
-                $locked = Assessment::where('id', $assessment->id)
+            return DB::transaction(function () use ($assessment, $admin,$allowedScores, $reason,$attachment) {
+                $locked = Assessment::where('id',$assessment->id)
                     ->with('scheme')
                     ->lockForUpdate()
                     ->firstOrFail();
@@ -190,7 +188,7 @@ class AssessmentService
                     abort(409, 'Assessment has already been finalized.');
                 }
 
-                foreach ($allowedScores as $category => $payload) {
+                foreach ($allowedScores as $category =>$payload) {
                     AssessmentScore::updateOrCreate(
                         [
                             'assessment_id' => $locked->id,
@@ -205,8 +203,7 @@ class AssessmentService
                     );
                 }
 
-                $locked->load('scores');
-                $total = $this->calculateWeightedTotal($locked);
+                $locked->load('scores');$total = $this->calculateWeightedTotal($locked);
 
                 $locked->update([
                     'status' => 'finalized',
@@ -223,7 +220,7 @@ class AssessmentService
                     'evidence_id' => $attachment->id,
                 ]);
 
-                $attachment->update(['ownable_id' => $finalization->id]);
+                $attachment->update(['ownable_id' =>$finalization->id]);
 
                 return $locked->fresh(['scheme', 'scores.evaluator', 'finalizer', 'finalizations.actor']);
             });
@@ -250,14 +247,14 @@ class AssessmentService
 
     public function calculateWeightedTotal(Assessment $assessment): int
     {
-        $scoresByCategory = $assessment->scores->keyBy('category');
-        $missing = array_values(array_diff(self::REQUIRED_CATEGORIES, $scoresByCategory->keys()->all()));
+        $scoresByCategory =$assessment->scores->keyBy('category');
+        $missing = array_values(array_diff(self::REQUIRED_CATEGORIES,$scoresByCategory->keys()->all()));
 
         if (!empty($missing)) {
             abort(409, 'Cannot finalize incomplete assessment. Missing categories: ' . implode(', ', $missing));
         }
 
-        $scheme = $assessment->scheme;
+        $scheme =$assessment->scheme;
 
         $weightedSum =
             ($scoresByCategory['technical']->score * $scheme->weight_technical) +

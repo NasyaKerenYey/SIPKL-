@@ -62,30 +62,11 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('audit_logs');
-
-        if (Schema::hasColumn('mentors', 'nomor_surat_balasan')) {
-            Schema::table('mentors', function (Blueprint $table) {
-                $table->dropColumn('nomor_surat_balasan');
-            });
-        }
-
-        if (Schema::hasColumn('siswas', 'kelas')) {
-            Schema::table('siswas', function (Blueprint $table) {
-                $table->dropColumn('kelas');
-            });
-        }
-
-        if (Schema::hasColumn('siswas', 'nisn')) {
-            Schema::table('siswas', function (Blueprint $table) {
-                $table->dropUnique(['nisn']);
-                $table->dropColumn('nisn');
-            });
-        }
-
-        if (Schema::hasColumn('users', 'must_change_password')) {
-            Schema::table('users', function (Blueprint $table) {
-                $table->dropColumn('must_change_password');
-            });
-        }
+        Schema::table('mentors', fn (Blueprint $t) => Schema::hasColumn('mentors', 'nomor_surat_balasan') && $t->dropColumn('nomor_surat_balasan'));
+        Schema::table('siswas', function (Blueprint $t) {
+            if (Schema::hasColumn('siswas', 'kelas')) $t->dropColumn('kelas');
+            if (Schema::hasColumn('siswas', 'nisn')) { $t->dropUnique(['nisn']); $t->dropColumn('nisn'); }
+        });
+        Schema::table('users', fn (Blueprint $t) => Schema::hasColumn('users', 'must_change_password') && $t->dropColumn('must_change_password'));
     }
 };
