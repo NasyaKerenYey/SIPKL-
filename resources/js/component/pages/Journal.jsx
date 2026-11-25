@@ -308,7 +308,6 @@ function FormProject({ initial, minDate, maxDate, onSubmit, onCancel }) {
     tanggal: initial?.tanggal ?? maxDate,
     namaProject: initial?.namaProject ?? "",
     perencanaan: initial?.perencanaan ?? "",
-    catatanInstruktur: initial?.catatanInstruktur ?? "",
     pelaksanaan: initial?.pelaksanaan ?? "",
   });
   const [fotos, setFotos] = useState(initial?.fotos ?? []); // { id, url } url = data URL
@@ -372,8 +371,6 @@ function FormProject({ initial, minDate, maxDate, onSubmit, onCancel }) {
       e.tanggal = "Tanggal harus berada dalam periode PKL kamu.";
     if (!form.namaProject.trim()) e.namaProject = "Nama pekerjaan / project wajib diisi.";
     if (!form.perencanaan.trim()) e.perencanaan = "Perencanaan kegiatan wajib diisi.";
-    if (!form.catatanInstruktur.trim())
-      e.catatanInstruktur = 'Catatan instruktur wajib diisi (isi "-" jika tidak ada).';
     if (!form.pelaksanaan.trim()) e.pelaksanaan = "Pelaksanaan kegiatan wajib diisi.";
     if (fotos.length === 0) e.fotos = "Unggah minimal 1 foto dokumentasi.";
     return e;
@@ -389,7 +386,7 @@ function FormProject({ initial, minDate, maxDate, onSubmit, onCancel }) {
       tanggal: form.tanggal,
       namaProject: form.namaProject.trim(),
       perencanaan: form.perencanaan.trim(),
-      catatanInstruktur: form.catatanInstruktur.trim(),
+      catatanInstruktur: initial?.catatanInstruktur ?? "-",
       pelaksanaan: form.pelaksanaan.trim(),
       fotos,
     });
@@ -424,15 +421,6 @@ function FormProject({ initial, minDate, maxDate, onSubmit, onCancel }) {
           value={form.perencanaan}
           onChange={set("perencanaan")}
           className={inputClass(errors.perencanaan)}
-        />
-      </Field>
-
-      <Field label="Catatan Instruktur" error={errors.catatanInstruktur}>
-        <textarea
-          rows={2}
-          value={form.catatanInstruktur}
-          onChange={set("catatanInstruktur")}
-          className={inputClass(errors.catatanInstruktur)}
         />
       </Field>
 
@@ -830,7 +818,7 @@ function JurnalPage() {
                       {item.namaProject}
                     </Row>
                     <Row label="Perencanaan Kegiatan (Jadwal Kegiatan) :">{item.perencanaan}</Row>
-                    <Row label="Catatan Instruktur :">{item.catatanInstruktur}</Row>
+                    <Row label="Catatan Instruktur :">{item.catatanInstruktur || "-"}</Row>
                     <Row label="Pelaksanaan Kegiatan / Hasil (Uraian Proses Kerja Dan Foto) :">
                       {item.pelaksanaan}
                     </Row>
