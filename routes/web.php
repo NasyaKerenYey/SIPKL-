@@ -33,6 +33,13 @@ Route::get('/guru/siswa/{id}', fn (string $id) => Inertia::render('guru/GuruSisw
 Route::inertia('/guru/laporan', 'guru/GuruLapor');
 Route::inertia('/guru/profil', 'guru/GuruProfil');
 
+// Admin
+Route::inertia('/admin', 'admin/AdminDashboard');
+Route::inertia('/admin/akun', 'admin/AdminAkun');
+Route::inertia('/admin/perusahaan', 'admin/AdminPerusahaan');
+Route::inertia('/admin/penempatan', 'admin/AdminPenempatan');
+Route::inertia('/admin/monitoring', 'admin/AdminMonitoring');
+
 // Alamat yang tidak dikenal: halaman 404 yang rapi, URL di address bar tetap apa adanya
 Route::fallback(fn () => Inertia::render('Error', ['status' => 404])
     ->toResponse(request())

@@ -38,7 +38,12 @@ const JUDUL_HALAMAN = {
     "guru/GuruSiswaDetail": "Detail Monitoring Siswa",
     "guru/GuruLapor": "Laporan & Monitoring PKL",
     "guru/GuruProfil": "Profil Guru Pembimbing",
-    "guru/GuruGantiPassword": "Ganti Kata Sandi",
+        "guru/GuruGantiPassword": "Ganti Kata Sandi",
+    "admin/AdminDashboard": "Dashboard Admin",
+    "admin/AdminAkun": "Manajemen Akun Pengguna",
+    "admin/AdminPerusahaan": "Manajemen Perusahaan DUDI",
+    "admin/AdminPenempatan": "Penempatan & Mutasi PKL",
+    "admin/AdminMonitoring": "Monitoring Global & Penilaian",
 };
 
 // Penjaga + layout tiap halaman
