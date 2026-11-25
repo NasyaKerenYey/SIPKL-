@@ -38,20 +38,23 @@ class BaseController extends Controller
         ]);
     }
 
-    protected function userSchoolId()
+    protected function userSchoolId(?Request $request = null)
     {
-        $user = $this->user();
+        $user = auth()->user();
+        if (!$user) {
+            return null;
+        }
         
         if ($user->role === 'admin') {
-            return $user->admin->sekolah_id;
+            return $user->admin?->sekolah_id ?? $request?->input('sekolah_id');
         }
 
         if ($user->role === 'guru') {
-            return $user->guru->sekolah_id;
+            return $user->guru?->sekolah_id;
         }
 
         if ($user->role === 'siswa') {
-            return $user->siswa->sekolah_id;
+            return $user->siswa?->sekolah_id;
         }
 
         return null;
