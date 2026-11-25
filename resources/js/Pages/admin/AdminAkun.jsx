@@ -13,11 +13,11 @@ import {
   ShieldAlert,
   ShieldCheck,
   UserPlus,
-  Users,
   X,
 } from "lucide-react";
 import { getAdminSession } from "../../utils/adminAuth";
 import {
+  adminApi,
   appendAuditLog,
   loadAdminState,
   onAdminDataChange,
@@ -43,15 +43,11 @@ const ROLE_META = {
   },
 };
 
-function generateTempPassword(role = "user") {
-  const prefixMap = {
-    siswa: "Siswa",
-    guru: "Guru",
-    mentor: "Mentor",
-    admin: "Admin",
-  };
+function generateTempPassword() {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+  const prefix = Array.from({ length: 4 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
   const num = Math.floor(1000 + Math.random() * 9000);
-  return `${prefixMap[role] || "Sipkl"}#${num}`;
+  return `PKL-${prefix}${num}`;
 }
 
 function syncSystemWarnings(state) {
@@ -108,13 +104,16 @@ const EMPTY_FORM = {
   email: "",
   role: "siswa",
   no_telp: "",
-  nis: "",
-  jurusan: "XI PPLG 1",
+  alamat: "",
+  nisn: "",
+  kelas: "XI PPLG 1",
+  jurusan: "PPLG",
   nip: "",
+  nuptk: "",
   bidang_keahlian: "",
   perusahaan_id: "",
   jabatan: "",
-  surat_balasan_ref: "",
+  nomor_surat_balasan: "",
   is_active: true,
 };
 
@@ -129,6 +128,7 @@ export default function AdminAkun() {
   const [editingUser, setEditingUser] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [formError, setFormError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   const [issuedCredential, setIssuedCredential] = useState(null);
   const [copied, setCopied] = useState(false);
@@ -182,11 +182,13 @@ export default function AdminAkun() {
       const haystack = [
         u.name,
         u.email,
-        u.nis,
+        u.nisn,
+        u.kelas,
         u.nip,
+        u.nuptk,
         u.jurusan,
         u.jabatan,
-        u.surat_balasan_ref,
+        u.nomor_surat_balasan,
         companyName,
       ]
         .filter(Boolean)
@@ -198,17 +200,19 @@ export default function AdminAkun() {
 
   function openCreateModal(defaultRole = "siswa") {
     const firstActiveCompany = (state.perusahaans || []).find((p) => p.is_active);
+    const safeRole = defaultRole === "all" || defaultRole === "admin" ? "siswa" : defaultRole;
     setEditingUser(null);
     setFormError("");
     setForm({
       ...EMPTY_FORM,
-      role: defaultRole === "all" ? "siswa" : defaultRole,
+      role: safeRole,
       perusahaan_id: firstActiveCompany ? String(firstActiveCompany.id) : "",
     });
     setModalOpen(true);
   }
 
   function openEditModal(user) {
+    if (user.role === "admin") return;
     setEditingUser(user);
     setFormError("");
     setForm({
@@ -216,19 +220,22 @@ export default function AdminAkun() {
       email: user.email || "",
       role: user.role || "siswa",
       no_telp: user.no_telp || "",
-      nis: user.nis || "",
-      jurusan: user.jurusan || "XI PPLG 1",
+      alamat: user.alamat || "",
+      nisn: user.nisn || "",
+      kelas: user.kelas || "XI PPLG 1",
+      jurusan: user.jurusan || "PPLG",
       nip: user.nip || "",
+      nuptk: user.nuptk || "",
       bidang_keahlian: user.bidang_keahlian || "",
       perusahaan_id: user.perusahaan_id ? String(user.perusahaan_id) : "",
       jabatan: user.jabatan || "",
-      surat_balasan_ref: user.surat_balasan_ref || "",
+      nomor_surat_balasan: user.nomor_surat_balasan || "",
       is_active: Boolean(user.is_active),
     });
     setModalOpen(true);
   }
 
-  function handleSaveUser(e) {
+  async function handleSaveUser(e) {
     e.preventDefault();
     setFormError("");
 
@@ -247,9 +254,15 @@ export default function AdminAkun() {
       return;
     }
 
-    if (form.role === "siswa" && (!form.nis.trim() || !form.jurusan.trim())) {
-      setFormError("NIS dan Kelas/Jurusan wajib diisi untuk akun Siswa.");
-      return;
+    if (form.role === "siswa") {
+      if (!/^\d{10}$/.test(form.nisn.trim())) {
+        setFormError("NISN wajib terdiri dari tepat 10 digit angka.");
+        return;
+      }
+      if (!form.kelas.trim()) {
+        setFormError("Kelas siswa wajib diisi (contoh: XI PPLG 1).");
+        return;
+      }
     }
 
     if (form.role === "guru" && (!form.nip.trim() || !form.bidang_keahlian.trim())) {
@@ -259,10 +272,10 @@ export default function AdminAkun() {
 
     if (form.role === "mentor") {
       if (!form.perusahaan_id) {
-        setFormError("Pilih perusahaan mitra (perusahaan_id) untuk akun Mentor Industri.");
+        setFormError("Pilih perusahaan mitra untuk akun Mentor Industri.");
         return;
       }
-      if (!form.surat_balasan_ref.trim()) {
+      if (!form.nomor_surat_balasan.trim()) {
         setFormError(
           "Nomor Surat Balasan Resmi perusahaan wajib diisi sesuai kebijakan Closed Registration."
         );
@@ -273,87 +286,114 @@ export default function AdminAkun() {
     const basePayload = {
       name,
       email,
-      role: form.role,
-      no_telp: form.no_telp.trim(),
+      ...(editingUser ? {} : { role: form.role }),
+      no_telp: form.no_telp.trim() || null,
+      alamat: form.alamat.trim() || null,
       is_active: Boolean(form.is_active),
       ...(form.role === "siswa" && {
-        nis: form.nis.trim(),
-        jurusan: form.jurusan.trim(),
+        nisn: form.nisn.trim(),
+        kelas: form.kelas.trim(),
+        jurusan: form.jurusan.trim() || "Umum",
       }),
       ...(form.role === "guru" && {
-        nip: form.nip.trim(),
+        nip: form.nip.trim() || null,
+        nuptk: form.nuptk.trim() || null,
         bidang_keahlian: form.bidang_keahlian.trim(),
       }),
       ...(form.role === "mentor" && {
         perusahaan_id: Number(form.perusahaan_id),
         jabatan: form.jabatan.trim() || "Mentor Industri",
-        surat_balasan_ref: form.surat_balasan_ref.trim(),
-      }),
-      ...(form.role === "admin" && {
-        jabatan: form.jabatan.trim() || "Staf Pokja PKL",
+        nomor_surat_balasan: form.nomor_surat_balasan.trim(),
       }),
     };
 
-    const current = loadAdminState();
-    let nextUsers;
-    let nextAudit;
+    setSubmitting(true);
+    try {
+      const current = loadAdminState();
+      let nextUsers;
+      let nextAudit;
 
-    if (editingUser) {
-      nextUsers = current.users.map((u) =>
-        u.id === editingUser.id ? { ...u, ...basePayload } : u
-      );
-      const companyInfo =
-        form.role === "mentor"
-          ? ` pada ${companyMap[Number(form.perusahaan_id)]?.nama || "Perusahaan"}`
-          : "";
-      nextAudit = appendAuditLog(current, {
-        actor_name: admin?.name || "Admin Pokja PKL",
-        action: "user.updated",
-        target: `${name} (${ROLE_META[form.role]?.label || form.role})`,
-        detail: `Data akun diperbarui${companyInfo}.`,
-      });
-    } else {
-      const tempPassword = generateTempPassword(form.role);
-      const newUser = {
-        id: Date.now(),
-        ...basePayload,
-        must_change_password: true,
+      if (editingUser) {
+        const res = await adminApi.updateUser(editingUser.id, basePayload);
+        if (res && !res.ok && res.status === 422) {
+          setFormError(res.data?.message || "Validasi gagal. Periksa kembali data yang dimasukkan.");
+          return;
+        }
+
+        nextUsers = current.users.map((u) =>
+          u.id === editingUser.id ? { ...u, ...basePayload } : u
+        );
+        const companyInfo =
+          form.role === "mentor"
+            ? ` pada ${companyMap[Number(form.perusahaan_id)]?.nama || "Perusahaan"}`
+            : "";
+        nextAudit = appendAuditLog(current, {
+          actor_name: admin?.name || "Admin Pokja PKL",
+          action: "user.updated",
+          target_label: `${name} <${email}>`,
+          summary: `Memperbarui data akun ${name} (${ROLE_META[form.role]?.label || form.role})${companyInfo}.`,
+        });
+      } else {
+        const res = await adminApi.createUser(basePayload);
+        if (res && !res.ok && res.status === 422) {
+          setFormError(res.data?.message || "Validasi gagal. Periksa kembali data yang dimasukkan.");
+          return;
+        }
+
+        const apiData = res?.ok ? res.data?.data : null;
+        const tempPassword = apiData?.temporary_password || generateTempPassword();
+        const createdId = apiData?.user?.id || Date.now();
+
+        const newUser = {
+          id: createdId,
+          ...basePayload,
+          role: form.role,
+          must_change_password: true,
+        };
+        nextUsers = [newUser, ...current.users];
+        const detailText =
+          form.role === "mentor"
+            ? `Akun mentor dibuat untuk ${companyMap[Number(form.perusahaan_id)]?.nama || "DUDI"} berdasarkan surat balasan ${form.nomor_surat_balasan.trim()}.`
+            : `Menerbitkan akun baru untuk ${name} (${ROLE_META[form.role]?.label || form.role}).`;
+
+        nextAudit = appendAuditLog(current, {
+          actor_name: admin?.name || "Admin Pokja PKL",
+          action: "user.created",
+          target_label: `${name} <${email}>`,
+          summary: detailText,
+        });
+
+        setIssuedCredential({
+          title: "Akun Berhasil Diterbitkan",
+          name,
+          email,
+          roleLabel: ROLE_META[form.role]?.label || form.role,
+          tempPassword,
+        });
+        setCopied(false);
+      }
+
+      const draftState = {
+        ...current,
+        users: nextUsers,
+        auditLogs: nextAudit,
       };
-      nextUsers = [newUser, ...current.users];
-      const detailText =
-        form.role === "mentor"
-          ? `Akun mentor dibuat untuk ${companyMap[Number(form.perusahaan_id)]?.nama || "DUDI"} berdasarkan surat balasan ${form.surat_balasan_ref.trim()}.`
-          : `Akun ${ROLE_META[form.role]?.label || form.role} diterbitkan oleh Pokja PKL dengan password sementara.`;
-
-      nextAudit = appendAuditLog(current, {
-        actor_name: admin?.name || "Admin Pokja PKL",
-        action: "user.created",
-        target: `${name} (${ROLE_META[form.role]?.label || form.role})`,
-        detail: detailText,
-      });
-
-      setIssuedCredential({
-        title: "Akun Berhasil Diterbitkan",
-        name,
-        email,
-        roleLabel: ROLE_META[form.role]?.label || form.role,
-        tempPassword,
-      });
-      setCopied(false);
+      draftState.peringatanDini = syncSystemWarnings(draftState);
+      saveAdminState(draftState);
+      setModalOpen(false);
+    } finally {
+      setSubmitting(false);
     }
-
-    const draftState = {
-      ...current,
-      users: nextUsers,
-      auditLogs: nextAudit,
-    };
-    draftState.peringatanDini = syncSystemWarnings(draftState);
-    saveAdminState(draftState);
-    setModalOpen(false);
   }
 
-  function handleResetPassword(user) {
-    const tempPassword = generateTempPassword(user.role);
+  async function handleResetPassword(user) {
+    if (user.role === "admin") return;
+
+    const res = await adminApi.resetUserPassword(user.id);
+    const tempPassword = res?.ok
+      ? res.data?.data?.temporary_password || generateTempPassword()
+      : generateTempPassword();
+
     const current = loadAdminState();
     const nextUsers = current.users.map((u) =>
       u.id === user.id ? { ...u, must_change_password: true } : u
@@ -361,8 +401,8 @@ export default function AdminAkun() {
     const nextAudit = appendAuditLog(current, {
       actor_name: admin?.name || "Admin Pokja PKL",
       action: "user.password_reset",
-      target: `${user.name} (${ROLE_META[user.role]?.label || user.role})`,
-      detail: "Password direset menjadi password sementara (wajib ganti saat login berikutnya).",
+      target_label: `${user.name} <${user.email}>`,
+      summary: `Mereset kata sandi sementara untuk ${user.name} (${ROLE_META[user.role]?.label || user.role}).`,
     });
 
     const draftState = {
@@ -383,8 +423,11 @@ export default function AdminAkun() {
     setCopied(false);
   }
 
-  function handleToggleActive(user) {
-    if (admin?.email && user.email === admin.email) return;
+  async function handleToggleActive(user) {
+    if (user.role === "admin" || (admin?.email && user.email === admin.email)) return;
+
+    await adminApi.toggleUserStatus(user.id);
+
     const nextStatus = !user.is_active;
     const current = loadAdminState();
     const nextUsers = current.users.map((u) =>
@@ -393,10 +436,10 @@ export default function AdminAkun() {
     const nextAudit = appendAuditLog(current, {
       actor_name: admin?.name || "Admin Pokja PKL",
       action: nextStatus ? "user.activated" : "user.deactivated",
-      target: `${user.name} (${ROLE_META[user.role]?.label || user.role})`,
-      detail: nextStatus
-        ? "Status akun diaktifkan kembali."
-        : "Status akun dinonaktifkan (riwayat data & penempatan tetap dipertahankan).",
+      target_label: `${user.name} <${user.email}>`,
+      summary: nextStatus
+        ? `Mengaktifkan kembali akun ${user.name} (${user.role}).`
+        : `Menonaktifkan akun ${user.name} (${user.role}) tanpa menghapus riwayat data.`,
     });
 
     const draftState = {
@@ -480,7 +523,7 @@ export default function AdminAkun() {
           </div>
         )}
 
-        {/* Ringkasan Mentor per Perusahaan (Multi-Mentor Support) */}
+        {/* Ringkasan Mentor per Perusahaan */}
         <div className="mt-5 grid grid-cols-1 gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2 lg:grid-cols-3">
           {(state.perusahaans || []).map((comp) => {
             const activeMentors = mentorCountByCompany[Number(comp.id)] || 0;
@@ -556,7 +599,7 @@ export default function AdminAkun() {
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cari nama, email, NIS/NIP, perusahaan..."
+                placeholder="Cari nama, email, NISN/NIP, perusahaan..."
                 className="w-full rounded-xl border border-slate-200 py-2 pr-3 pl-8 text-xs text-slate-700 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none sm:w-64"
               />
             </div>
@@ -588,6 +631,7 @@ export default function AdminAkun() {
                   const company = user.perusahaan_id
                     ? companyMap[Number(user.perusahaan_id)]
                     : null;
+                  const isAdminRow = user.role === "admin";
 
                   return (
                     <tr key={user.id} className="hover:bg-slate-50/70">
@@ -610,8 +654,10 @@ export default function AdminAkun() {
                       <td className="px-3 py-3.5">
                         {user.role === "siswa" && (
                           <div>
-                            <p className="font-medium text-slate-800">NIS: {user.nis || "-"}</p>
-                            <p className="text-[11px] text-slate-500">{user.jurusan || "-"}</p>
+                            <p className="font-medium text-slate-800">NISN: {user.nisn || "-"}</p>
+                            <p className="text-[11px] text-slate-500">
+                              {user.kelas || "-"} • {user.jurusan || "-"}
+                            </p>
                           </div>
                         )}
                         {user.role === "guru" && (
@@ -633,7 +679,7 @@ export default function AdminAkun() {
                             </p>
                             <p className="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-600">
                               <FileCheck2 className="h-3 w-3 text-emerald-600" />
-                              Surat: {user.surat_balasan_ref || "-"}
+                              Surat: {user.nomor_surat_balasan || "-"}
                             </p>
                           </div>
                         )}
@@ -663,42 +709,47 @@ export default function AdminAkun() {
                       </td>
 
                       <td className="py-3.5 pl-3 text-right">
-                        <div className="inline-flex items-center justify-end gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => openEditModal(user)}
-                            className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
-                            title="Edit akun"
-                          >
-                            <Pencil className="h-3 w-3" />
-                            Edit
-                          </button>
+                        {isAdminRow ? (
+                          <span className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-500">
+                            Akun Terproteksi
+                          </span>
+                        ) : (
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(user)}
+                              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                              title="Edit akun"
+                            >
+                              <Pencil className="h-3 w-3" />
+                              Edit
+                            </button>
 
-                          <button
-                            type="button"
-                            onClick={() => handleResetPassword(user)}
-                            className="inline-flex items-center gap-1 rounded-xl border border-amber-200 bg-amber-50/70 px-2.5 py-1.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-100"
-                            title="Terbitkan password sementara baru"
-                          >
-                            <KeyRound className="h-3 w-3" />
-                            Reset PW
-                          </button>
+                            <button
+                              type="button"
+                              onClick={() => handleResetPassword(user)}
+                              className="inline-flex items-center gap-1 rounded-xl border border-amber-200 bg-amber-50/70 px-2.5 py-1.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-100"
+                              title="Terbitkan password sementara baru"
+                            >
+                              <KeyRound className="h-3 w-3" />
+                              Reset PW
+                            </button>
 
-                          <button
-                            type="button"
-                            onClick={() => handleToggleActive(user)}
-                            disabled={admin?.email && user.email === admin.email}
-                            className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${
-                              user.is_active
-                                ? "border-rose-200 bg-rose-50/70 text-rose-700 hover:bg-rose-100"
-                                : "border-emerald-200 bg-emerald-50/70 text-emerald-700 hover:bg-emerald-100"
-                            }`}
-                            title={user.is_active ? "Nonaktifkan akun" : "Aktifkan kembali akun"}
-                          >
-                            <Power className="h-3 w-3" />
-                            {user.is_active ? "Nonaktifkan" : "Aktifkan"}
-                          </button>
-                        </div>
+                            <button
+                              type="button"
+                              onClick={() => handleToggleActive(user)}
+                              className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold transition ${
+                                user.is_active
+                                  ? "border-rose-200 bg-rose-50/70 text-rose-700 hover:bg-rose-100"
+                                  : "border-emerald-200 bg-emerald-50/70 text-emerald-700 hover:bg-emerald-100"
+                              }`}
+                              title={user.is_active ? "Nonaktifkan akun" : "Aktifkan kembali akun"}
+                            >
+                              <Power className="h-3 w-3" />
+                              {user.is_active ? "Nonaktifkan" : "Aktifkan"}
+                            </button>
+                          </div>
+                        )}
                       </td>
                     </tr>
                   );
@@ -711,7 +762,7 @@ export default function AdminAkun() {
 
       {/* Modal Tambah / Edit Akun */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
           <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-slate-200 bg-white p-6 shadow-xl">
             <div className="flex items-start justify-between border-b border-slate-100 pb-4">
               <div>
@@ -752,7 +803,6 @@ export default function AdminAkun() {
                     <option value="siswa">Siswa PKL</option>
                     <option value="guru">Guru Pembimbing</option>
                     <option value="mentor">Mentor Industri</option>
-                    <option value="admin">Admin / Pokja PKL</option>
                   </select>
                 </div>
 
@@ -762,7 +812,7 @@ export default function AdminAkun() {
                     type="text"
                     value={form.no_telp}
                     onChange={(e) => setForm({ ...form, no_telp: e.target.value })}
-                    placeholder="0812-xxxx-xxxx"
+                    placeholder="0812xxxxxxxx"
                     className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-800"
                   />
                 </div>
@@ -796,24 +846,41 @@ export default function AdminAkun() {
 
               {/* Field Khusus Siswa */}
               {form.role === "siswa" && (
-                <div className="grid grid-cols-1 gap-3 rounded-2xl border border-emerald-100 bg-emerald-50/40 p-3.5 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-1 block font-semibold text-slate-700">NIS *</label>
-                    <input
-                      type="text"
-                      value={form.nis}
-                      onChange={(e) => setForm({ ...form, nis: e.target.value })}
-                      placeholder="Contoh: 2301048"
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800"
-                    />
+                <div className="space-y-3 rounded-2xl border border-emerald-100 bg-emerald-50/40 p-3.5">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block font-semibold text-slate-700">
+                        NISN (10 Digit) *
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={10}
+                        value={form.nisn}
+                        onChange={(e) =>
+                          setForm({ ...form, nisn: e.target.value.replace(/\D/g, "") })
+                        }
+                        placeholder="0082301048"
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-xs text-slate-800"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block font-semibold text-slate-700">Kelas *</label>
+                      <input
+                        type="text"
+                        value={form.kelas}
+                        onChange={(e) => setForm({ ...form, kelas: e.target.value })}
+                        placeholder="Contoh: XI PPLG 1"
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800"
+                      />
+                    </div>
                   </div>
                   <div>
-                    <label className="mb-1 block font-semibold text-slate-700">Kelas / Jurusan *</label>
+                    <label className="mb-1 block font-semibold text-slate-700">Kompetensi Keahlian / Jurusan</label>
                     <input
                       type="text"
                       value={form.jurusan}
                       onChange={(e) => setForm({ ...form, jurusan: e.target.value })}
-                      placeholder="Contoh: XI PPLG 1"
+                      placeholder="Contoh: PPLG / TJKT / DKV"
                       className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800"
                     />
                   </div>
@@ -822,16 +889,28 @@ export default function AdminAkun() {
 
               {/* Field Khusus Guru */}
               {form.role === "guru" && (
-                <div className="grid grid-cols-1 gap-3 rounded-2xl border border-indigo-100 bg-indigo-50/40 p-3.5 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-1 block font-semibold text-slate-700">NIP *</label>
-                    <input
-                      type="text"
-                      value={form.nip}
-                      onChange={(e) => setForm({ ...form, nip: e.target.value })}
-                      placeholder="198704122015031002"
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800"
-                    />
+                <div className="space-y-3 rounded-2xl border border-indigo-100 bg-indigo-50/40 p-3.5">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block font-semibold text-slate-700">NIP *</label>
+                      <input
+                        type="text"
+                        value={form.nip}
+                        onChange={(e) => setForm({ ...form, nip: e.target.value })}
+                        placeholder="198704122015031002"
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block font-semibold text-slate-700">NUPTK (Opsional)</label>
+                      <input
+                        type="text"
+                        value={form.nuptk}
+                        onChange={(e) => setForm({ ...form, nuptk: e.target.value })}
+                        placeholder="16 digit NUPTK"
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800"
+                      />
+                    </div>
                   </div>
                   <div>
                     <label className="mb-1 block font-semibold text-slate-700">Bidang Keahlian *</label>
@@ -846,12 +925,12 @@ export default function AdminAkun() {
                 </div>
               )}
 
-              {/* Field Khusus Mentor Industri (Relasi Perusahaan + Surat Balasan Resmi) */}
+              {/* Field Khusus Mentor Industri */}
               {form.role === "mentor" && (
                 <div className="space-y-3 rounded-2xl border border-sky-200 bg-sky-50/50 p-3.5">
                   <div>
                     <label className="mb-1 block font-semibold text-slate-700">
-                      Perusahaan Mitra (perusahaan_id) *
+                      Perusahaan Mitra *
                     </label>
                     <select
                       value={form.perusahaan_id}
@@ -874,8 +953,10 @@ export default function AdminAkun() {
                       </label>
                       <input
                         type="text"
-                        value={form.surat_balasan_ref}
-                        onChange={(e) => setForm({ ...form, surat_balasan_ref: e.target.value })}
+                        value={form.nomor_surat_balasan}
+                        onChange={(e) =>
+                          setForm({ ...form, nomor_surat_balasan: e.target.value })
+                        }
                         placeholder="Contoh: SB/NVR/2026/015"
                         className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800"
                       />
@@ -896,20 +977,6 @@ export default function AdminAkun() {
                 </div>
               )}
 
-              {/* Field Khusus Admin */}
-              {form.role === "admin" && (
-                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5">
-                  <label className="mb-1 block font-semibold text-slate-700">Jabatan Pokja PKL</label>
-                  <input
-                    type="text"
-                    value={form.jabatan}
-                    onChange={(e) => setForm({ ...form, jabatan: e.target.value })}
-                    placeholder="Sekretaris Pokja PKL"
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800"
-                  />
-                </div>
-              )}
-
               <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-4">
                 <button
                   type="button"
@@ -920,10 +987,15 @@ export default function AdminAkun() {
                 </button>
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+                  disabled={submitting}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  {editingUser ? "Simpan Perubahan" : "Terbitkan Akun"}
+                  {submitting
+                    ? "Menyimpan..."
+                    : editingUser
+                    ? "Simpan Perubahan"
+                    : "Terbitkan Akun"}
                 </button>
               </div>
             </form>

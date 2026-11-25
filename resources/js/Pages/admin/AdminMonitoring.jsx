@@ -8,15 +8,17 @@ import {
   FileCheck,
   FileText,
   History,
+  Lock,
   MapPin,
   Search,
+  Send,
   ShieldAlert,
   Upload,
-  Users,
   X,
 } from "lucide-react";
 import { getAdminSession } from "../../utils/adminAuth";
 import {
+  adminApi,
   appendAuditLog,
   loadAdminState,
   onAdminDataChange,
@@ -44,20 +46,20 @@ const FLAG_META = {
 export default function AdminMonitoring() {
   const [admin] = useState(() => getAdminSession());
   const [state, setState] = useState(() => loadAdminState());
-  const [activeTab, setActiveTab] = useState("penilaian"); // 'penilaian' | 'absensi' | 'audit'
+  const [activeTab, setActiveTab] = useState("penilaian");
   const [companyFilter, setCompanyFilter] = useState("all");
   const [search, setSearch] = useState("");
 
-  // Modal Override Finalisasi Darurat Sekolah
   const [overrideModal, setOverrideModal] = useState(null);
   const [overrideForm, setOverrideForm] = useState({
-    nilai_mentor: "",
-    nilai_guru: "",
-    catatan_override: "",
+    technical_score: "",
+    attitude_score: "",
+    reason: "",
     bukti_file: null,
     bukti_nama: "",
   });
   const [overrideError, setOverrideError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     const refresh = () => setState(loadAdminState());
@@ -92,15 +94,6 @@ export default function AdminMonitoring() {
     return map;
   }, [state.users]);
 
-  const placementMap = useMemo(() => {
-    const map = {};
-    (state.penempatans || []).forEach((p) => {
-      map[Number(p.id)] = p;
-    });
-    return map;
-  }, [state.penempatans]);
-
-  // Gabungkan penilaian akhir dengan data penempatan, siswa, guru, perusahaan, dan status mentor aktif
   const evaluationRows = useMemo(() => {
     const existingByPlacement = {};
     (state.penilaianAkhirs || []).forEach((n) => {
@@ -108,15 +101,20 @@ export default function AdminMonitoring() {
     });
 
     return (state.penempatans || [])
-      .filter((p) => p.status === "Aktif" || p.status === "Selesai")
+      .filter((p) => p.status === "Aktif" || p.status === "Selesai" || p.status === "Diputus")
       .map((p) => {
         const evalItem = existingByPlacement[Number(p.id)] || {
           id: `virtual-${p.id}`,
           penempatan_id: p.id,
           siswa_id: p.siswa_id,
+          nilai_technical: null,
+          nilai_attitude: null,
+          nilai_academic: null,
+          nilai_report: null,
           nilai_mentor: null,
           nilai_guru: null,
           nilai_akhir: null,
+          status: "draft",
           catatan_mentor: null,
           catatan_guru: null,
           is_override_admin: false,
@@ -124,7 +122,7 @@ export default function AdminMonitoring() {
           finalized_at: null,
         };
         const activeMentors = activeMentorsByCompany[Number(p.perusahaan_id)] || [];
-        const mentorUnavailable = activeMentors.length === 0;
+        const mentorUnavailable = activeMentors.length === 0 || p.status === "Diputus";
 
         return {
           ...evalItem,
@@ -138,7 +136,6 @@ export default function AdminMonitoring() {
       });
   }, [state.penempatans, state.penilaianAkhirs, userMap, companyMap, activeMentorsByCompany]);
 
-  // Data rekap kehadiran & jurnal berbasis penempatan aktif
   const attendanceMonitoringRows = useMemo(() => {
     const presets = [
       {
@@ -193,7 +190,6 @@ export default function AdminMonitoring() {
     const daruratReady = evaluationRows.filter(
       (r) => r.nilai_akhir === null && r.mentorUnavailable
     ).length;
-    const sudahOverride = evaluationRows.filter((r) => r.is_override_admin).length;
     const avgHadir =
       attendanceMonitoringRows.length > 0
         ? (
@@ -205,7 +201,6 @@ export default function AdminMonitoring() {
     return {
       belumFinal,
       daruratReady,
-      sudahOverride,
       avgHadir,
       totalAudit: (state.auditLogs || []).length,
     };
@@ -223,7 +218,7 @@ export default function AdminMonitoring() {
       if (!q) return true;
       const haystack = [
         row.siswa?.name,
-        row.siswa?.nis,
+        row.siswa?.nisn,
         row.perusahaan?.nama,
         row.guru?.name,
         row.bukti_override_nama,
@@ -247,7 +242,7 @@ export default function AdminMonitoring() {
       if (!q) return true;
       const haystack = [
         row.siswa?.name,
-        row.siswa?.nis,
+        row.siswa?.nisn,
         row.perusahaan?.nama,
         row.flagTerbaru,
         row.keteranganFlag,
@@ -263,7 +258,13 @@ export default function AdminMonitoring() {
     const q = search.trim().toLowerCase();
     return (state.auditLogs || []).filter((log) => {
       if (!q) return true;
-      const haystack = [log.actor_name, log.action, log.target, log.detail, log.created_at]
+      const haystack = [
+        log.actor_name,
+        log.action,
+        log.target_label || log.target,
+        log.summary || log.detail,
+        log.created_at,
+      ]
         .filter(Boolean)
         .join(" ")
         .toLowerCase();
@@ -274,11 +275,21 @@ export default function AdminMonitoring() {
   function openOverrideModal(row) {
     setOverrideError("");
     setOverrideForm({
-      nilai_mentor: row.nilai_mentor !== null && row.nilai_mentor !== undefined ? String(row.nilai_mentor) : "",
-      nilai_guru: row.nilai_guru !== null && row.nilai_guru !== undefined ? String(row.nilai_guru) : "85",
-      catatan_override:
+      technical_score:
+        row.nilai_technical !== null && row.nilai_technical !== undefined
+          ? String(row.nilai_technical)
+          : row.nilai_mentor !== null && row.nilai_mentor !== undefined
+          ? String(row.nilai_mentor)
+          : "",
+      attitude_score:
+        row.nilai_attitude !== null && row.nilai_attitude !== undefined
+          ? String(row.nilai_attitude)
+          : row.nilai_mentor !== null && row.nilai_mentor !== undefined
+          ? String(row.nilai_mentor)
+          : "",
+      reason:
         row.catatan_mentor ||
-        "Nilai industri diinput oleh Pokja PKL berdasarkan lembar penilaian resmi berstempel perusahaan.",
+        "Finalisasi darurat oleh Pokja PKL berdasarkan lembar penilaian resmi berstempel perusahaan karena mentor industri tidak aktif.",
       bukti_file: null,
       bukti_nama: row.bukti_override_nama || "",
     });
@@ -286,120 +297,174 @@ export default function AdminMonitoring() {
   }
 
   const previewNilaiAkhir = useMemo(() => {
-    const nm = Number(overrideForm.nilai_mentor);
-    const ng = Number(overrideForm.nilai_guru);
+    const tech = Number(overrideForm.technical_score);
+    const att = Number(overrideForm.attitude_score);
+    const guruScore = Number(overrideModal?.nilai_guru ?? 85);
     if (
-      overrideForm.nilai_mentor === "" ||
-      overrideForm.nilai_guru === "" ||
-      Number.isNaN(nm) ||
-      Number.isNaN(ng)
+      overrideForm.technical_score === "" ||
+      overrideForm.attitude_score === "" ||
+      Number.isNaN(tech) ||
+      Number.isNaN(att)
     ) {
       return null;
     }
-    return Math.round(nm * 0.6 + ng * 0.4);
-  }, [overrideForm.nilai_mentor, overrideForm.nilai_guru]);
+    const industryAvg = (tech + att) / 2;
+    return Math.round(industryAvg * 0.6 + guruScore * 0.4);
+  }, [overrideForm.technical_score, overrideForm.attitude_score, overrideModal]);
 
-  function handleSubmitOverride(e) {
+  async function handleSubmitOverride(e) {
     e.preventDefault();
     setOverrideError("");
     if (!overrideModal) return;
 
-    const nilaiMentor = Number(overrideForm.nilai_mentor);
-    const nilaiGuru = Number(overrideForm.nilai_guru);
+    const techScore = Number(overrideForm.technical_score);
+    const attScore = Number(overrideForm.attitude_score);
 
     if (
-      overrideForm.nilai_mentor === "" ||
-      Number.isNaN(nilaiMentor) ||
-      nilaiMentor < 0 ||
-      nilaiMentor > 100
+      overrideForm.technical_score === "" ||
+      Number.isNaN(techScore) ||
+      techScore < 0 ||
+      techScore > 100
     ) {
-      setOverrideError("Nilai Teknis & Sikap Industri wajib diisi antara 0 hingga 100.");
+      setOverrideError("Nilai Teknis Industri wajib diisi antara 0 hingga 100.");
       return;
     }
 
     if (
-      overrideForm.nilai_guru === "" ||
-      Number.isNaN(nilaiGuru) ||
-      nilaiGuru < 0 ||
-      nilaiGuru > 100
+      overrideForm.attitude_score === "" ||
+      Number.isNaN(attScore) ||
+      attScore < 0 ||
+      attScore > 100
     ) {
-      setOverrideError("Nilai Akademik / Laporan Guru wajib diisi antara 0 hingga 100.");
+      setOverrideError("Nilai Sikap Kerja Industri wajib diisi antara 0 hingga 100.");
+      return;
+    }
+
+    if (overrideForm.reason.trim().length < 20) {
+      setOverrideError("Alasan berita acara finalisasi darurat wajib diisi minimal 20 karakter.");
       return;
     }
 
     const fileName = overrideForm.bukti_file?.name || overrideForm.bukti_nama.trim();
     if (!fileName) {
       setOverrideError(
-        "Wajib mengunggah bukti lembar penilaian fisik/PDF resmi dari perusahaan sebelum melakukan override darurat."
+        "Wajib mengunggah bukti scan/PDF lembar penilaian resmi berstempel perusahaan."
       );
       return;
     }
 
-    const nilaiAkhir = Math.round(nilaiMentor * 0.6 + nilaiGuru * 0.4);
-    const stamp = nowStamp();
-    const current = loadAdminState();
+    setSubmitting(true);
+    try {
+      const res = await adminApi.emergencyFinalizeAssessment(overrideModal.penempatan_id, {
+        reason: overrideForm.reason.trim(),
+        evidence: overrideForm.bukti_file,
+        technical_score: techScore,
+        technical_comment: "Diinput admin melalui finalisasi darurat",
+        attitude_score: attScore,
+        attitude_comment: "Diinput admin melalui finalisasi darurat",
+      });
 
-    const exists = (current.penilaianAkhirs || []).some(
-      (n) => Number(n.penempatan_id) === Number(overrideModal.penempatan_id)
-    );
+      if (res && !res.ok && (res.status === 422 || res.status === 409)) {
+        setOverrideError(res.data?.message || "Gagal memproses finalisasi darurat.");
+        return;
+      }
 
-    const updatedRecord = {
-      id: typeof overrideModal.id === "number" ? overrideModal.id : Date.now(),
-      penempatan_id: Number(overrideModal.penempatan_id),
-      siswa_id: Number(overrideModal.siswa_id),
-      nilai_mentor: nilaiMentor,
-      nilai_guru: nilaiGuru,
-      nilai_akhir: nilaiAkhir,
-      catatan_mentor: overrideForm.catatan_override.trim(),
-      catatan_guru: overrideModal.catatan_guru || "Terverifikasi Pokja PKL.",
-      is_override_admin: true,
-      bukti_override_nama: fileName,
-      finalized_at: stamp,
-    };
+      const nilaiGuru = Number(overrideModal.nilai_guru ?? 85);
+      const industryAvg = Math.round((techScore + attScore) / 2);
+      const nilaiAkhir = Math.round(industryAvg * 0.6 + nilaiGuru * 0.4);
+      const stamp = nowStamp();
+      const current = loadAdminState();
 
-    const nextPenilaians = exists
-      ? (current.penilaianAkhirs || []).map((n) =>
-          Number(n.penempatan_id) === Number(overrideModal.penempatan_id) ? updatedRecord : n
-        )
-      : [updatedRecord, ...(current.penilaianAkhirs || [])];
-
-    // Cek apakah masih ada siswa belum final dengan mentor nonaktif untuk menyinkronkan warn-1
-    const stillHasPendingInactiveMentor = (current.penempatans || []).some((p) => {
-      if (p.status !== "Aktif" && p.status !== "Selesai") return false;
-      const rec = nextPenilaians.find((n) => Number(n.penempatan_id) === Number(p.id));
-      if (rec && rec.nilai_akhir !== null) return false;
-      const activeMentors = (current.users || []).filter(
-        (u) => u.role === "mentor" && u.is_active && Number(u.perusahaan_id) === Number(p.perusahaan_id)
+      const exists = (current.penilaianAkhirs || []).some(
+        (n) => Number(n.penempatan_id) === Number(overrideModal.penempatan_id)
       );
-      return activeMentors.length === 0;
-    });
 
-    const nextWarnings = stillHasPendingInactiveMentor
-      ? current.peringatanDini || []
-      : (current.peringatanDini || []).filter((w) => w.id !== "warn-1");
+      const updatedRecord = {
+        id: typeof overrideModal.id === "number" ? overrideModal.id : Date.now(),
+        penempatan_id: Number(overrideModal.penempatan_id),
+        siswa_id: Number(overrideModal.siswa_id),
+        nilai_technical: techScore,
+        nilai_attitude: attScore,
+        nilai_academic: overrideModal.nilai_academic ?? nilaiGuru,
+        nilai_report: overrideModal.nilai_report ?? nilaiGuru,
+        nilai_mentor: industryAvg,
+        nilai_guru: nilaiGuru,
+        nilai_akhir: nilaiAkhir,
+        status: "finalized",
+        catatan_mentor: overrideForm.reason.trim(),
+        catatan_guru: overrideModal.catatan_guru || "Terverifikasi Guru Pembimbing.",
+        is_override_admin: true,
+        bukti_override_nama: fileName,
+        finalized_at: stamp,
+      };
 
-    const siswaLabel = `${overrideModal.siswa?.name || "Siswa"} (NIS ${
-      overrideModal.siswa?.nis || "-"
-    })`;
+      const nextPenilaians = exists
+        ? (current.penilaianAkhirs || []).map((n) =>
+            Number(n.penempatan_id) === Number(overrideModal.penempatan_id) ? updatedRecord : n
+          )
+        : [updatedRecord, ...(current.penilaianAkhirs || [])];
+
+      const stillHasPendingInactiveMentor = (current.penempatans || []).some((p) => {
+        if (p.status !== "Aktif" && p.status !== "Selesai") return false;
+        const rec = nextPenilaians.find((n) => Number(n.penempatan_id) === Number(p.id));
+        if (rec && rec.nilai_akhir !== null) return false;
+        const activeMentors = (current.users || []).filter(
+          (u) => u.role === "mentor" && u.is_active && Number(u.perusahaan_id) === Number(p.perusahaan_id)
+        );
+        return activeMentors.length === 0;
+      });
+
+      const nextWarnings = stillHasPendingInactiveMentor
+        ? current.peringatanDini || []
+        : (current.peringatanDini || []).filter((w) => w.id !== "warn-1");
+
+      const siswaLabel = `${overrideModal.siswa?.name || "Siswa"} (NISN ${
+        overrideModal.siswa?.nisn || "-"
+      })`;
+      const nextAudit = appendAuditLog(current, {
+        actor_name: admin?.name || "Admin Pokja PKL",
+        action: "assessment.emergency_finalized",
+        target_label: siswaLabel,
+        summary: `Finalisasi darurat nilai akhir (${nilaiAkhir}) berdasarkan bukti resmi "${fileName}".`,
+      });
+
+      saveAdminState({
+        ...current,
+        penilaianAkhirs: nextPenilaians,
+        peringatanDini: nextWarnings,
+        auditLogs: nextAudit,
+      });
+      setOverrideModal(null);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleReleaseAssessment(row) {
+    if (typeof row.id === "number") {
+      await adminApi.releaseAssessment(row.id);
+    }
+    const current = loadAdminState();
+    const nextPenilaians = (current.penilaianAkhirs || []).map((n) =>
+      Number(n.penempatan_id) === Number(row.penempatan_id)
+        ? { ...n, status: "released", released_at: nowStamp() }
+        : n
+    );
     const nextAudit = appendAuditLog(current, {
       actor_name: admin?.name || "Admin Pokja PKL",
-      action: "penilaian.override_darurat",
-      target: siswaLabel,
-      detail: `Finalisasi darurat nilai akhir (${nilaiAkhir}) berdasarkan bukti resmi "${fileName}".`,
+      action: "assessment.released",
+      target_label: `${row.siswa?.name || "Siswa"}`,
+      summary: `Merilis hasil penilaian akhir (${row.nilai_akhir}) ke akun siswa.`,
     });
-
     saveAdminState({
       ...current,
       penilaianAkhirs: nextPenilaians,
-      peringatanDini: nextWarnings,
       auditLogs: nextAudit,
     });
-    setOverrideModal(null);
   }
 
   return (
     <div className="space-y-6">
-      {/* Header & KPI */}
       <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xs">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
@@ -436,7 +501,6 @@ export default function AdminMonitoring() {
         </div>
       </div>
 
-      {/* Navigasi Sub-Tab & Filter */}
       <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xs">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap gap-1.5">
@@ -505,7 +569,6 @@ export default function AdminMonitoring() {
           </div>
         </div>
 
-        {/* TAB 1: PENILAIAN AKHIR & HAK FINALISASI DARURAT SEKOLAH */}
         {activeTab === "penilaian" && (
           <div className="mt-5 overflow-x-auto">
             <table className="w-full border-collapse text-left text-xs">
@@ -514,7 +577,7 @@ export default function AdminMonitoring() {
                   <th className="py-3 pr-4">Siswa & Perusahaan</th>
                   <th className="px-3 py-3">Nilai Industri (60%)</th>
                   <th className="px-3 py-3">Nilai Guru (40%)</th>
-                  <th className="px-3 py-3">Nilai Akhir & Bukti</th>
+                  <th className="px-3 py-3">Nilai Akhir & Status</th>
                   <th className="py-3 pl-3 text-right">Wewenang Sekolah</th>
                 </tr>
               </thead>
@@ -533,19 +596,26 @@ export default function AdminMonitoring() {
                           {row.siswa?.name || `Siswa #${row.siswa_id}`}
                         </p>
                         <p className="text-[11px] text-slate-500">
-                          NIS: {row.siswa?.nis || "-"} • {row.perusahaan?.nama || "-"}
+                          NISN: {row.siswa?.nisn || "-"} • {row.perusahaan?.nama || "-"}
                         </p>
                         {row.mentorUnavailable && (
                           <span className="mt-1 inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-700">
                             <AlertTriangle className="h-3 w-3" />
-                            Mentor Perusahaan Nonaktif
+                            Mentor Nonaktif / Penempatan Diputus
                           </span>
                         )}
                       </td>
 
                       <td className="px-3 py-3.5">
                         {row.nilai_mentor !== null && row.nilai_mentor !== undefined ? (
-                          <span className="font-bold text-slate-900">{row.nilai_mentor}</span>
+                          <div>
+                            <span className="font-bold text-slate-900">{row.nilai_mentor}</span>
+                            {row.nilai_technical !== null && row.nilai_attitude !== null && (
+                              <p className="text-[11px] text-slate-400">
+                                Teknis: {row.nilai_technical} • Sikap: {row.nilai_attitude}
+                              </p>
+                            )}
+                          </div>
                         ) : (
                           <span className="rounded-lg bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">
                             Belum Diinput
@@ -589,10 +659,10 @@ export default function AdminMonitoring() {
                                 Bukti: {row.bukti_override_nama}
                               </p>
                             )}
-                            {row.finalized_at && (
-                              <p className="text-[10px] text-slate-400">
-                                Difinalisasi: {row.finalized_at}
-                              </p>
+                            {row.status === "released" && (
+                              <span className="inline-block rounded bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700">
+                                Dirilis ke Siswa
+                              </span>
                             )}
                           </div>
                         ) : (
@@ -604,20 +674,33 @@ export default function AdminMonitoring() {
                       </td>
 
                       <td className="py-3.5 pl-3 text-right">
-                        <button
-                          type="button"
-                          onClick={() => openOverrideModal(row)}
-                          className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-semibold transition ${
-                            row.nilai_akhir === null && row.mentorUnavailable
-                              ? "bg-rose-600 text-white hover:bg-rose-700"
-                              : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                          }`}
-                        >
-                          <Upload className="h-3.5 w-3.5" />
-                          {row.is_override_admin
-                            ? "Perbarui Override"
-                            : "Finalisasi Darurat"}
-                        </button>
+                        {row.nilai_akhir === null ? (
+                          <button
+                            type="button"
+                            onClick={() => openOverrideModal(row)}
+                            className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-semibold transition ${
+                              row.mentorUnavailable
+                                ? "bg-rose-600 text-white hover:bg-rose-700"
+                                : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                            }`}
+                          >
+                            <Upload className="h-3.5 w-3.5" />
+                            Finalisasi Darurat
+                          </button>
+                        ) : row.status !== "released" ? (
+                          <button
+                            type="button"
+                            onClick={() => handleReleaseAssessment(row)}
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-emerald-700"
+                          >
+                            <Send className="h-3.5 w-3.5" />
+                            Rilis ke Siswa
+                          </button>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-500">
+                            Terkunci
+                          </span>
+                        )}
                       </td>
                     </tr>
                   ))
@@ -627,7 +710,6 @@ export default function AdminMonitoring() {
           </div>
         )}
 
-        {/* TAB 2: PANTAUAN ABSENSI & FLAG LOKASI GPS */}
         {activeTab === "absensi" && (
           <div className="mt-5 overflow-x-auto">
             <table className="w-full border-collapse text-left text-xs">
@@ -695,7 +777,6 @@ export default function AdminMonitoring() {
           </div>
         )}
 
-        {/* TAB 3: LOG AUDIT AKTIVITAS SISTEM */}
         {activeTab === "audit" && (
           <div className="mt-5 overflow-x-auto">
             <table className="w-full border-collapse text-left text-xs">
@@ -704,7 +785,7 @@ export default function AdminMonitoring() {
                   <th className="py-3 pr-4">Waktu</th>
                   <th className="px-3 py-3">Aktor</th>
                   <th className="px-3 py-3">Aksi & Target</th>
-                  <th className="py-3 pl-3">Detail Perubahan</th>
+                  <th className="py-3 pl-3">Ringkasan Perubahan</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -727,9 +808,13 @@ export default function AdminMonitoring() {
                         <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-700">
                           {log.action}
                         </span>
-                        <p className="mt-1 font-medium text-slate-900">{log.target}</p>
+                        <p className="mt-1 font-medium text-slate-900">
+                          {log.target_label || log.target}
+                        </p>
                       </td>
-                      <td className="py-3 pl-3 text-slate-600">{log.detail}</td>
+                      <td className="py-3 pl-3 text-slate-600">
+                        {log.summary || log.detail}
+                      </td>
                     </tr>
                   ))
                 )}
@@ -739,9 +824,8 @@ export default function AdminMonitoring() {
         )}
       </div>
 
-      {/* Modal Hak Finalisasi Darurat Sekolah (Override Nilai Akhir) */}
       {overrideModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
           <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-slate-200 bg-white p-6 shadow-xl">
             <div className="flex items-start justify-between border-b border-slate-100 pb-4">
               <div>
@@ -770,23 +854,35 @@ export default function AdminMonitoring() {
               )}
 
               <div className="rounded-2xl border border-amber-200 bg-amber-50/80 p-3 text-[11px] text-amber-900">
-                <strong>Aturan Finalisasi Darurat:</strong> Digunakan apabila mentor industri tidak aktif hingga akhir periode penilaian. Wajib melampirkan bukti scan/PDF lembar penilaian resmi berstempel perusahaan.
+                <strong>Aturan Wewenang Penilaian:</strong> Admin hanya dapat menginput komponen nilai industri (<strong>Teknis</strong> & <strong>Sikap</strong>) berdasarkan lembar nilai fisik/PDF perusahaan. Komponen <strong>Akademik & Laporan Guru</strong> terkunci sesuai input guru pembimbing.
+              </div>
+
+              <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5">
+                <div className="flex items-center gap-2 text-slate-700">
+                  <Lock className="h-3.5 w-3.5 text-slate-500" />
+                  <span>Nilai Akademik & Laporan Guru ({overrideModal.guru?.name || "Guru"}):</span>
+                </div>
+                <span className="font-bold text-slate-900">
+                  {overrideModal.nilai_guru !== null && overrideModal.nilai_guru !== undefined
+                    ? `${overrideModal.nilai_guru} / 100`
+                    : "Belum diinput guru"}
+                </span>
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block font-semibold text-slate-700">
-                    Nilai Teknis & Sikap Industri (60%) *
+                    Nilai Teknis Industri (0–100) *
                   </label>
                   <input
                     type="number"
                     min={0}
                     max={100}
-                    value={overrideForm.nilai_mentor}
+                    value={overrideForm.technical_score}
                     onChange={(e) =>
-                      setOverrideForm({ ...overrideForm, nilai_mentor: e.target.value })
+                      setOverrideForm({ ...overrideForm, technical_score: e.target.value })
                     }
-                    placeholder="0 - 100"
+                    placeholder="Contoh: 88"
                     className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800"
                     required
                   />
@@ -794,17 +890,17 @@ export default function AdminMonitoring() {
 
                 <div>
                   <label className="mb-1 block font-semibold text-slate-700">
-                    Nilai Akademik / Laporan Guru (40%) *
+                    Nilai Sikap Kerja Industri (0–100) *
                   </label>
                   <input
                     type="number"
                     min={0}
                     max={100}
-                    value={overrideForm.nilai_guru}
+                    value={overrideForm.attitude_score}
                     onChange={(e) =>
-                      setOverrideForm({ ...overrideForm, nilai_guru: e.target.value })
+                      setOverrideForm({ ...overrideForm, attitude_score: e.target.value })
                     }
-                    placeholder="0 - 100"
+                    placeholder="Contoh: 90"
                     className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800"
                     required
                   />
@@ -814,7 +910,7 @@ export default function AdminMonitoring() {
               {previewNilaiAkhir !== null && (
                 <div className="flex items-center justify-between rounded-2xl border border-emerald-200 bg-emerald-50/70 px-4 py-2.5">
                   <span className="font-semibold text-emerald-900">
-                    Pratinjau Nilai Akhir Gabungan:
+                    Estimasi Nilai Akhir Gabungan:
                   </span>
                   <span className="text-base font-extrabold text-emerald-700">
                     {previewNilaiAkhir} / 100
@@ -838,6 +934,7 @@ export default function AdminMonitoring() {
                     });
                   }}
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-700 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-900 file:px-3 file:py-1 file:text-[11px] file:font-semibold file:text-white"
+                  required
                 />
                 {overrideForm.bukti_nama && (
                   <p className="mt-1 flex items-center gap-1 text-[11px] font-medium text-emerald-700">
@@ -849,15 +946,16 @@ export default function AdminMonitoring() {
 
               <div>
                 <label className="mb-1 block font-semibold text-slate-700">
-                  Catatan Berita Acara Override
+                  Berita Acara / Alasan Finalisasi Darurat (Min. 20 karakter) *
                 </label>
                 <textarea
-                  rows={2}
-                  value={overrideForm.catatan_override}
+                  rows={3}
+                  value={overrideForm.reason}
                   onChange={(e) =>
-                    setOverrideForm({ ...overrideForm, catatan_override: e.target.value })
+                    setOverrideForm({ ...overrideForm, reason: e.target.value })
                   }
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800"
+                  required
                 />
               </div>
 
@@ -871,9 +969,10 @@ export default function AdminMonitoring() {
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-rose-600 px-4 py-2 font-semibold text-white hover:bg-rose-700"
+                  disabled={submitting}
+                  className="rounded-xl bg-rose-600 px-4 py-2 font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
                 >
-                  Sahkan Nilai Akhir Darurat
+                  {submitting ? "Memproses..." : "Sahkan Nilai Akhir Darurat"}
                 </button>
               </div>
             </form>

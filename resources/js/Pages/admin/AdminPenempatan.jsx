@@ -9,12 +9,14 @@ import {
   History,
   Plus,
   Search,
+  UserCog,
   Users,
   X,
   XCircle,
 } from "lucide-react";
 import { getAdminSession } from "../../utils/adminAuth";
 import {
+  adminApi,
   appendAuditLog,
   loadAdminState,
   onAdminDataChange,
@@ -64,8 +66,8 @@ export default function AdminPenempatan() {
   });
   const [createError, setCreateError] = useState("");
 
-  // Modal Mutasi (Pindah) atau Penghentian (Diputus / Selesai)
-  const [actionModal, setActionModal] = useState(null); // { mode: 'Pindah' | 'Diputus' | 'Selesai', penempatan }
+  // Modal Mutasi / Diputus / Selesai / Ganti Guru
+  const [actionModal, setActionModal] = useState(null); // { mode: 'Pindah' | 'Diputus' | 'Selesai' | 'GantiGuru', penempatan }
   const [actionForm, setActionForm] = useState({
     tanggal_selesai: todayIso(),
     alasan_perubahan: "",
@@ -74,6 +76,7 @@ export default function AdminPenempatan() {
     new_tanggal_mulai: todayIso(),
   });
   const [actionError, setActionError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     const refresh = () => setState(loadAdminState());
@@ -170,8 +173,8 @@ export default function AdminPenempatan() {
       if (!q) return true;
       const haystack = [
         p.siswa?.name,
-        p.siswa?.nis,
-        p.siswa?.jurusan,
+        p.siswa?.nisn,
+        p.siswa?.kelas,
         p.perusahaan?.nama,
         p.guru?.name,
         p.status,
@@ -195,7 +198,7 @@ export default function AdminPenempatan() {
     setCreateOpen(true);
   }
 
-  function handleCreatePlacement(e) {
+  async function handleCreatePlacement(e) {
     e.preventDefault();
     setCreateError("");
 
@@ -215,58 +218,73 @@ export default function AdminPenempatan() {
       return;
     }
 
-    const current = loadAdminState();
     const siswa = userMap[siswaId];
     const perusahaan = companyMap[perusahaanId];
     const guru = userMap[guruId];
 
-    const newPlacementId = Date.now();
-    const newPlacement = {
-      id: newPlacementId,
-      siswa_id: siswaId,
-      perusahaan_id: perusahaanId,
-      guru_id: guruId,
-      tahun_ajaran: current.tahunAjaranAktif || "2026/2027",
-      tanggal_mulai: createForm.tanggal_mulai,
-      tanggal_selesai: null,
-      status: "Aktif",
-      alasan_perubahan: null,
-    };
+    setSubmitting(true);
+    try {
+      await adminApi.createPlacement({
+        siswa_id: siswa?.profile?.id ?? siswaId,
+        perusahaan_id: perusahaanId,
+        teacher_id: guru?.profile?.id ?? guruId,
+        start_date: createForm.tanggal_mulai,
+      });
 
-    const newPenilaian = {
-      id: newPlacementId + 1,
-      penempatan_id: newPlacementId,
-      siswa_id: siswaId,
-      nilai_mentor: null,
-      nilai_guru: null,
-      nilai_akhir: null,
-      catatan_mentor: null,
-      catatan_guru: null,
-      is_override_admin: false,
-      bukti_override_nama: null,
-      finalized_at: null,
-    };
+      const current = loadAdminState();
+      const newPlacementId = Date.now();
+      const newPlacement = {
+        id: newPlacementId,
+        siswa_id: siswaId,
+        perusahaan_id: perusahaanId,
+        guru_id: guruId,
+        tahun_ajaran: current.tahunAjaranAktif || "2026/2027",
+        tanggal_mulai: createForm.tanggal_mulai,
+        tanggal_selesai: null,
+        status: "Aktif",
+        alasan_perubahan: null,
+      };
 
-    const nextAudit = appendAuditLog(current, {
-      actor_name: admin?.name || "Admin Pokja PKL",
-      action: "penempatan.created",
-      target: `${siswa?.name || "Siswa"} (NIS ${siswa?.nis || "-"})`,
-      detail: `Ditempatkan di ${perusahaan?.nama || "Perusahaan"} dengan Guru Pembimbing ${guru?.name || "-"} mulai ${createForm.tanggal_mulai}.`,
-    });
+      const newPenilaian = {
+        id: newPlacementId + 1,
+        penempatan_id: newPlacementId,
+        siswa_id: siswaId,
+        nilai_mentor: null,
+        nilai_guru: null,
+        nilai_akhir: null,
+        catatan_mentor: null,
+        catatan_guru: null,
+        is_override_admin: false,
+        bukti_override_nama: null,
+        finalized_at: null,
+      };
 
-    saveAdminState({
-      ...current,
-      penempatans: [newPlacement, ...(current.penempatans || [])],
-      penilaianAkhirs: [newPenilaian, ...(current.penilaianAkhirs || [])],
-      auditLogs: nextAudit,
-    });
-    setCreateOpen(false);
+      const nextAudit = appendAuditLog(current, {
+        actor_name: admin?.name || "Admin Pokja PKL",
+        action: "placement.created",
+        target_label: `${siswa?.name || "Siswa"} (NISN ${siswa?.nisn || "-"})`,
+        summary: `Menempatkan ${siswa?.name || "Siswa"} ke ${perusahaan?.nama || "Perusahaan"} dengan Guru Pembimbing ${guru?.name || "-"} mulai ${createForm.tanggal_mulai}.`,
+      });
+
+      saveAdminState({
+        ...current,
+        penempatans: [newPlacement, ...(current.penempatans || [])],
+        penilaianAkhirs: [newPenilaian, ...(current.penilaianAkhirs || [])],
+        auditLogs: nextAudit,
+      });
+      setCreateOpen(false);
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   function openActionModal(mode, penempatan) {
     setActionError("");
     const alternativeCompany = activeCompanies.find(
       (c) => Number(c.id) !== Number(penempatan.perusahaan_id)
+    );
+    const alternativeGuru = activeGurus.find(
+      (g) => Number(g.id) !== Number(penempatan.guru_id)
     );
     const today = todayIso();
     setActionForm({
@@ -275,19 +293,72 @@ export default function AdminPenempatan() {
       new_perusahaan_id: alternativeCompany
         ? String(alternativeCompany.id)
         : String(penempatan.perusahaan_id),
-      new_guru_id: String(penempatan.guru_id || ""),
+      new_guru_id:
+        mode === "GantiGuru"
+          ? alternativeGuru
+            ? String(alternativeGuru.id)
+            : ""
+          : String(penempatan.guru_id || ""),
       new_tanggal_mulai: today,
     });
     setActionModal({ mode, penempatan });
   }
 
-  function handleConfirmAction(e) {
+  async function handleConfirmAction(e) {
     e.preventDefault();
     setActionError("");
     if (!actionModal) return;
 
     const { mode, penempatan } = actionModal;
     const alasan = actionForm.alasan_perubahan.trim();
+
+    if (mode === "GantiGuru") {
+      if (!actionForm.new_guru_id) {
+        setActionError("Pilih Guru Pembimbing pengganti.");
+        return;
+      }
+      if (Number(actionForm.new_guru_id) === Number(penempatan.guru_id)) {
+        setActionError("Pilih guru pembimbing yang berbeda dari guru saat ini.");
+        return;
+      }
+      if (alasan.length < 5) {
+        setActionError("Tuliskan alasan pergantian guru minimal 5 karakter.");
+        return;
+      }
+
+      setSubmitting(true);
+      try {
+        const newGuru = userMap[Number(actionForm.new_guru_id)];
+        await adminApi.changePlacementTeacher(penempatan.id, {
+          teacher_id: newGuru?.profile?.id ?? Number(actionForm.new_guru_id),
+          effective_date: actionForm.tanggal_selesai,
+          reason: alasan,
+        });
+
+        const current = loadAdminState();
+        const nextPlacements = (current.penempatans || []).map((item) =>
+          item.id === penempatan.id
+            ? { ...item, guru_id: Number(actionForm.new_guru_id) }
+            : item
+        );
+        const nextAudit = appendAuditLog(current, {
+          actor_name: admin?.name || "Admin Pokja PKL",
+          action: "placement.teacher_changed",
+          target_label: `${penempatan.siswa?.name || "Siswa"}`,
+          summary: `Mengganti guru pembimbing ${penempatan.siswa?.name} menjadi ${newGuru?.name || "-"} (efektif ${actionForm.tanggal_selesai}). Alasan: ${alasan}`,
+        });
+
+        saveAdminState({
+          ...current,
+          penempatans: nextPlacements,
+          auditLogs: nextAudit,
+        });
+        setActionModal(null);
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
 
     if (!actionForm.tanggal_selesai) {
       setActionError("Tanggal selesai / efektif perubahan wajib diisi.");
@@ -312,91 +383,110 @@ export default function AdminPenempatan() {
       }
     }
 
-    const current = loadAdminState();
-    const siswaName = `${penempatan.siswa?.name || "Siswa"} (NIS ${penempatan.siswa?.nis || "-"})`;
-    const oldCompanyName = penempatan.perusahaan?.nama || "Perusahaan lama";
+    setSubmitting(true);
+    try {
+      const current = loadAdminState();
+      const siswaName = `${penempatan.siswa?.name || "Siswa"} (NISN ${penempatan.siswa?.nisn || "-"})`;
+      const oldCompanyName = penempatan.perusahaan?.nama || "Perusahaan lama";
 
-    // 1. Non-Deletion Policy: Baris lama TIDAK dihapus, hanya diubah status & dicatat tanggal + alasan
-    let nextPlacements = (current.penempatans || []).map((item) => {
-      if (item.id !== penempatan.id) return item;
-      return {
-        ...item,
-        status: mode,
-        tanggal_selesai: actionForm.tanggal_selesai,
-        alasan_perubahan:
-          mode === "Selesai"
-            ? alasan || "Menyelesaikan masa PKL sesuai jadwal."
-            : alasan,
-      };
-    });
+      let nextPlacements = (current.penempatans || []).map((item) => {
+        if (item.id !== penempatan.id) return item;
+        return {
+          ...item,
+          status: mode,
+          tanggal_selesai: actionForm.tanggal_selesai,
+          alasan_perubahan:
+            mode === "Selesai"
+              ? alasan || "Menyelesaikan masa PKL sesuai jadwal."
+              : alasan,
+        };
+      });
 
-    let nextPenilaians = [...(current.penilaianAkhirs || [])];
-    let auditAction = "penempatan.updated";
-    let auditDetail = "";
+      let nextPenilaians = [...(current.penilaianAkhirs || [])];
+      let auditAction = "placement.updated";
+      let auditDetail = "";
 
-    // 2. Jika status Pindah, buat baris penempatan baru berstatus Aktif di perusahaan tujuan
-    if (mode === "Pindah") {
-      const newId = Date.now();
-      const newPerusahaanId = Number(actionForm.new_perusahaan_id);
-      const newGuruId = Number(actionForm.new_guru_id);
-      const newCompanyName = companyMap[newPerusahaanId]?.nama || "Perusahaan baru";
+      if (mode === "Pindah") {
+        const newId = Date.now();
+        const newPerusahaanId = Number(actionForm.new_perusahaan_id);
+        const newGuruId = Number(actionForm.new_guru_id);
+        const newGuru = userMap[newGuruId];
+        const newCompanyName = companyMap[newPerusahaanId]?.nama || "Perusahaan baru";
 
-      nextPlacements = [
-        {
-          id: newId,
-          siswa_id: Number(penempatan.siswa_id),
-          perusahaan_id: newPerusahaanId,
-          guru_id: newGuruId,
-          tahun_ajaran: penempatan.tahun_ajaran || current.tahunAjaranAktif || "2026/2027",
-          tanggal_mulai: actionForm.new_tanggal_mulai,
-          tanggal_selesai: null,
-          status: "Aktif",
-          alasan_perubahan: null,
-        },
-        ...nextPlacements,
-      ];
+        await adminApi.transferPlacement(penempatan.id, {
+          transfer_date: actionForm.new_tanggal_mulai,
+          reason: alasan,
+          new_perusahaan_id: newPerusahaanId,
+          new_teacher_id: newGuru?.profile?.id ?? newGuruId,
+        });
 
-      nextPenilaians = [
-        {
-          id: newId + 1,
-          penempatan_id: newId,
-          siswa_id: Number(penempatan.siswa_id),
-          nilai_mentor: null,
-          nilai_guru: null,
-          nilai_akhir: null,
-          catatan_mentor: null,
-          catatan_guru: null,
-          is_override_admin: false,
-          bukti_override_nama: null,
-          finalized_at: null,
-        },
-        ...nextPenilaians,
-      ];
+        nextPlacements = [
+          {
+            id: newId,
+            siswa_id: Number(penempatan.siswa_id),
+            perusahaan_id: newPerusahaanId,
+            guru_id: newGuruId,
+            tahun_ajaran: penempatan.tahun_ajaran || current.tahunAjaranAktif || "2026/2027",
+            tanggal_mulai: actionForm.new_tanggal_mulai,
+            tanggal_selesai: null,
+            status: "Aktif",
+            alasan_perubahan: null,
+          },
+          ...nextPlacements,
+        ];
 
-      auditAction = "penempatan.mutasi";
-      auditDetail = `Status lama di ${oldCompanyName} diubah ke Pindah (${actionForm.tanggal_selesai}); baris Aktif baru dibuat di ${newCompanyName}. Alasan: ${alasan}`;
-    } else if (mode === "Diputus") {
-      auditAction = "penempatan.diputus";
-      auditDetail = `Penempatan di ${oldCompanyName} diubah menjadi Diputus pada ${actionForm.tanggal_selesai} (arsip tetap disimpan). Alasan: ${alasan}`;
-    } else {
-      auditAction = "penempatan.selesai";
-      auditDetail = `Penempatan di ${oldCompanyName} ditandai Selesai pada ${actionForm.tanggal_selesai}.`;
+        nextPenilaians = [
+          {
+            id: newId + 1,
+            penempatan_id: newId,
+            siswa_id: Number(penempatan.siswa_id),
+            nilai_mentor: null,
+            nilai_guru: null,
+            nilai_akhir: null,
+            catatan_mentor: null,
+            catatan_guru: null,
+            is_override_admin: false,
+            bukti_override_nama: null,
+            finalized_at: null,
+          },
+          ...nextPenilaians,
+        ];
+
+        auditAction = "placement.transferred";
+        auditDetail = `Status lama di ${oldCompanyName} diubah ke Pindah (${actionForm.tanggal_selesai}); baris Aktif baru dibuat di ${newCompanyName}. Alasan: ${alasan}`;
+      } else if (mode === "Diputus") {
+        await adminApi.terminatePlacement(penempatan.id, {
+          end_date: actionForm.tanggal_selesai,
+          reason: alasan,
+        });
+        auditAction = "placement.terminated";
+        auditDetail = `Penempatan di ${oldCompanyName} diubah menjadi Diputus pada ${actionForm.tanggal_selesai} (arsip tetap disimpan). Alasan: ${alasan}`;
+      } else {
+        await adminApi.completePlacement(penempatan.id, {
+          end_date: actionForm.tanggal_selesai,
+          reason: alasan || "Masa PKL selesai.",
+        });
+        auditAction = "placement.completed";
+        auditDetail = `Penempatan di ${oldCompanyName} ditandai Selesai pada ${actionForm.tanggal_selesai}.`;
+      }
+
+      const nextAudit = appendAuditLog(current, {
+        actor_name: admin?.name || "Admin Pokja PKL",
+        action: auditAction,
+        target_label: siswaName,
+        summary: auditDetail,
+      });
+
+      saveAdminState({
+        ...current,
+        penempatans: nextPlacements,
+        penilaianAkhirs: nextPenilaians,
+        auditLogs: nextAudit,
+      });
+      setActionModal(null);
+    } finally {
+      setSubmitting(false);
     }
-
-    const nextAudit = appendAuditLog(current, {
-      actor_name: admin?.name || "Admin Pokja PKL",
-      action: auditAction,
-      target: siswaName,
-      detail: auditDetail,
-    });
-
-    saveAdminState({
-      ...current,
-      penempatans: nextPlacements,
-      penilaianAkhirs: nextPenilaians,
-      auditLogs: nextAudit,
-    });
-    setActionModal(null);
   }
 
   return (
@@ -413,7 +503,7 @@ export default function AdminPenempatan() {
               Penempatan & Mutasi Siswa PKL
             </h1>
             <p className="mt-1 text-xs text-slate-500">
-              Penempatan diikat ke entitas perusahaan (perusahaan_id) dan guru pembimbing. Perpindahan atau pemutusan PKL diarsipkan secara historis tanpa menghapus data lama.
+              Penempatan diikat ke entitas perusahaan dan guru pembimbing. Pergantian guru dapat dilakukan langsung tanpa memutus penempatan DUDI.
             </p>
           </div>
 
@@ -498,7 +588,7 @@ export default function AdminPenempatan() {
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cari siswa, NIS, perusahaan, guru..."
+                placeholder="Cari siswa, NISN, perusahaan, guru..."
                 className="w-full rounded-xl border border-slate-200 py-2 pr-3 pl-8 text-xs text-slate-700 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none sm:w-64"
               />
             </div>
@@ -513,7 +603,7 @@ export default function AdminPenempatan() {
                 <th className="px-3 py-3">Perusahaan Mitra & Mentor Aktif</th>
                 <th className="px-3 py-3">Guru Pembimbing</th>
                 <th className="px-3 py-3">Periode & Status</th>
-                <th className="py-3 pl-3 text-right">Aksi Historis</th>
+                <th className="py-3 pl-3 text-right">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -538,7 +628,7 @@ export default function AdminPenempatan() {
                           {item.siswa?.name || `Siswa #${item.siswa_id}`}
                         </p>
                         <p className="text-[11px] text-slate-500">
-                          NIS: {item.siswa?.nis || "-"} • {item.siswa?.jurusan || "-"}
+                          NISN: {item.siswa?.nisn || "-"} • {item.siswa?.kelas || item.siswa?.jurusan || "-"}
                         </p>
                       </td>
 
@@ -587,19 +677,29 @@ export default function AdminPenempatan() {
                           <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
                             <button
                               type="button"
+                              onClick={() => openActionModal("GantiGuru", item)}
+                              className="inline-flex items-center gap-1 rounded-xl border border-indigo-200 bg-indigo-50/80 px-2.5 py-1.5 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100"
+                              title="Ganti guru pembimbing tanpa mutasi DUDI"
+                            >
+                              <UserCog className="h-3 w-3" />
+                              Ganti Guru
+                            </button>
+
+                            <button
+                              type="button"
                               onClick={() => openActionModal("Pindah", item)}
                               className="inline-flex items-center gap-1 rounded-xl border border-amber-200 bg-amber-50/80 px-2.5 py-1.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-100"
                               title="Arsipkan tempat lama sebagai Pindah dan buat penempatan baru"
                             >
                               <ArrowRightLeft className="h-3 w-3" />
-                              Mutasi / Pindah
+                              Mutasi
                             </button>
 
                             <button
                               type="button"
                               onClick={() => openActionModal("Diputus", item)}
                               className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50/80 px-2.5 py-1.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-100"
-                              title="Tandai penempatan diputus dengan alasan resmi tanpa menghapus arsip"
+                              title="Tandai penempatan diputus tanpa menghapus arsip"
                             >
                               <XCircle className="h-3 w-3" />
                               Diputus
@@ -632,7 +732,7 @@ export default function AdminPenempatan() {
 
       {/* Modal Penempatan Siswa Baru */}
       {createOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
           <div className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-6 shadow-xl">
             <div className="flex items-start justify-between border-b border-slate-100 pb-4">
               <div>
@@ -661,7 +761,7 @@ export default function AdminPenempatan() {
                 <div className="flex items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-amber-800">
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                   <p>
-                    Semua akun siswa aktif saat ini sudah memiliki penempatan PKL aktif. Untuk memindahkan siswa ke perusahaan lain, gunakan tombol <strong>Mutasi / Pindah</strong> pada tabel penempatan.
+                    Semua akun siswa aktif saat ini sudah memiliki penempatan PKL aktif. Untuk memindahkan siswa ke perusahaan lain, gunakan tombol <strong>Mutasi</strong> pada tabel penempatan.
                   </p>
                 </div>
               ) : (
@@ -677,7 +777,7 @@ export default function AdminPenempatan() {
                       <option value="">-- Pilih Siswa --</option>
                       {availableStudents.map((s) => (
                         <option key={s.id} value={s.id}>
-                          {s.name} — NIS {s.nis || "-"} ({s.jurusan || "-"})
+                          {s.name} — NISN {s.nisn || "-"} ({s.kelas || s.jurusan || "-"})
                         </option>
                       ))}
                     </select>
@@ -685,7 +785,7 @@ export default function AdminPenempatan() {
 
                   <div>
                     <label className="mb-1 block font-semibold text-slate-700">
-                      Perusahaan Mitra (perusahaan_id) *
+                      Perusahaan Mitra *
                     </label>
                     <select
                       value={createForm.perusahaan_id}
@@ -756,9 +856,10 @@ export default function AdminPenempatan() {
                 {availableStudents.length > 0 && (
                   <button
                     type="submit"
-                    className="rounded-xl bg-slate-900 px-4 py-2 font-semibold text-white hover:bg-slate-800"
+                    disabled={submitting}
+                    className="rounded-xl bg-slate-900 px-4 py-2 font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
                   >
-                    Simpan Penempatan
+                    {submitting ? "Menyimpan..." : "Simpan Penempatan"}
                   </button>
                 )}
               </div>
@@ -767,19 +868,20 @@ export default function AdminPenempatan() {
         </div>
       )}
 
-      {/* Modal Mutasi (Pindah) / Diputus / Selesai */}
+      {/* Modal Ganti Guru / Mutasi (Pindah) / Diputus / Selesai */}
       {actionModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
           <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-slate-200 bg-white p-6 shadow-xl">
             <div className="flex items-start justify-between border-b border-slate-100 pb-4">
               <div>
                 <h2 className="text-base font-bold text-slate-900">
+                  {actionModal.mode === "GantiGuru" && "Ganti Guru Pembimbing"}
                   {actionModal.mode === "Pindah" && "Mutasi / Pindah Tempat PKL"}
                   {actionModal.mode === "Diputus" && "Pemutusan Penempatan PKL (Di-Cut)"}
                   {actionModal.mode === "Selesai" && "Selesaikan Masa Penempatan PKL"}
                 </h2>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  Siswa: <strong>{actionModal.penempatan.siswa?.name}</strong> • Kantor saat ini:{" "}
+                  Siswa: <strong>{actionModal.penempatan.siswa?.name}</strong> • Kantor:{" "}
                   <strong>{actionModal.penempatan.perusahaan?.nama}</strong>
                 </p>
               </div>
@@ -799,120 +901,190 @@ export default function AdminPenempatan() {
                 </div>
               )}
 
-              <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-3 text-[11px] text-amber-900">
-                <strong>Non-Deletion Policy:</strong> Baris penempatan di{" "}
-                <strong>{actionModal.penempatan.perusahaan?.nama}</strong> tidak akan dihapus, melainkan disimpan sebagai arsip berstatus{" "}
-                <strong>{actionModal.mode}</strong> agar seluruh jurnal harian dan absensi lama tetap utuh.
-              </div>
-
-              <div>
-                <label className="mb-1 block font-semibold text-slate-700">
-                  Tanggal Selesai di Tempat Lama *
-                </label>
-                <input
-                  type="date"
-                  value={actionForm.tanggal_selesai}
-                  onChange={(e) =>
-                    setActionForm({ ...actionForm, tanggal_selesai: e.target.value })
-                  }
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block font-semibold text-slate-700">
-                  Alasan / Keterangan Resmi{" "}
-                  {actionModal.mode === "Selesai" ? "(Opsional)" : "*"}
-                </label>
-                <textarea
-                  rows={3}
-                  value={actionForm.alasan_perubahan}
-                  onChange={(e) =>
-                    setActionForm({ ...actionForm, alasan_perubahan: e.target.value })
-                  }
-                  placeholder={
-                    actionModal.mode === "Pindah"
-                      ? "Contoh: Penyesuaian kompetensi pengembangan aplikasi web atas persetujuan sekolah & DUDI."
-                      : actionModal.mode === "Diputus"
-                      ? "Contoh: Restrukturisasi tim internal perusahaan per surat pemberitahuan DUDI."
-                      : "Contoh: Telah menuntaskan seluruh periode PKL semester ganjil."
-                  }
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800"
-                />
-              </div>
-
-              {actionModal.mode === "Pindah" && (
-                <div className="space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4">
-                  <p className="font-bold text-slate-800">
-                    Data Penempatan Baru (Status: Aktif)
-                  </p>
+              {actionModal.mode === "GantiGuru" ? (
+                <>
+                  <div className="rounded-2xl border border-indigo-200 bg-indigo-50/70 p-3 text-[11px] text-indigo-900">
+                    Pergantian guru pembimbing tidak memutus penempatan siswa di{" "}
+                    <strong>{actionModal.penempatan.perusahaan?.nama}</strong>. Riwayat penugasan guru lama tetap tercatat di sistem.
+                  </div>
 
                   <div>
                     <label className="mb-1 block font-semibold text-slate-700">
-                      Perusahaan DUDI Tujuan *
+                      Guru Pembimbing Baru *
                     </label>
                     <select
-                      value={actionForm.new_perusahaan_id}
+                      value={actionForm.new_guru_id}
                       onChange={(e) =>
-                        setActionForm({ ...actionForm, new_perusahaan_id: e.target.value })
+                        setActionForm({ ...actionForm, new_guru_id: e.target.value })
                       }
                       className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-medium text-slate-800"
                       required
                     >
-                      <option value="">-- Pilih Perusahaan Tujuan --</option>
-                      {activeCompanies.map((c) => (
+                      <option value="">-- Pilih Guru Pembimbing Pengganti --</option>
+                      {activeGurus.map((g) => (
                         <option
-                          key={c.id}
-                          value={c.id}
-                          disabled={Number(c.id) === Number(actionModal.penempatan.perusahaan_id)}
+                          key={g.id}
+                          value={g.id}
+                          disabled={Number(g.id) === Number(actionModal.penempatan.guru_id)}
                         >
-                          {c.nama}
-                          {Number(c.id) === Number(actionModal.penempatan.perusahaan_id)
-                            ? " (Kantor Saat Ini)"
+                          {g.name}
+                          {Number(g.id) === Number(actionModal.penempatan.guru_id)
+                            ? " (Guru Saat Ini)"
                             : ""}
                         </option>
                       ))}
                     </select>
                   </div>
 
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div>
-                      <label className="mb-1 block font-semibold text-slate-700">
-                        Guru Pembimbing *
-                      </label>
-                      <select
-                        value={actionForm.new_guru_id}
-                        onChange={(e) =>
-                          setActionForm({ ...actionForm, new_guru_id: e.target.value })
-                        }
-                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-medium text-slate-800"
-                        required
-                      >
-                        {activeGurus.map((g) => (
-                          <option key={g.id} value={g.id}>
-                            {g.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="mb-1 block font-semibold text-slate-700">
-                        Tanggal Mulai Baru *
-                      </label>
-                      <input
-                        type="date"
-                        value={actionForm.new_tanggal_mulai}
-                        onChange={(e) =>
-                          setActionForm({ ...actionForm, new_tanggal_mulai: e.target.value })
-                        }
-                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-800"
-                        required
-                      />
-                    </div>
+                  <div>
+                    <label className="mb-1 block font-semibold text-slate-700">
+                      Tanggal Efektif Pergantian *
+                    </label>
+                    <input
+                      type="date"
+                      value={actionForm.tanggal_selesai}
+                      onChange={(e) =>
+                        setActionForm({ ...actionForm, tanggal_selesai: e.target.value })
+                      }
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800"
+                      required
+                    />
                   </div>
-                </div>
+
+                  <div>
+                    <label className="mb-1 block font-semibold text-slate-700">
+                      Alasan Pergantian Guru *
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={actionForm.alasan_perubahan}
+                      onChange={(e) =>
+                        setActionForm({ ...actionForm, alasan_perubahan: e.target.value })
+                      }
+                      placeholder="Contoh: Penyesuaian distribusi beban bimbingan guru semester genap."
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800"
+                      required
+                    />
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-3 text-[11px] text-amber-900">
+                    <strong>Non-Deletion Policy:</strong> Baris penempatan di{" "}
+                    <strong>{actionModal.penempatan.perusahaan?.nama}</strong> tidak akan dihapus, melainkan disimpan sebagai arsip berstatus{" "}
+                    <strong>{actionModal.mode}</strong> agar seluruh jurnal harian dan absensi lama tetap utuh.
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block font-semibold text-slate-700">
+                      Tanggal Selesai di Tempat Lama *
+                    </label>
+                    <input
+                      type="date"
+                      value={actionForm.tanggal_selesai}
+                      onChange={(e) =>
+                        setActionForm({ ...actionForm, tanggal_selesai: e.target.value })
+                      }
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800"
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block font-semibold text-slate-700">
+                      Alasan / Keterangan Resmi{" "}
+                      {actionModal.mode === "Selesai" ? "(Opsional)" : "*"}
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={actionForm.alasan_perubahan}
+                      onChange={(e) =>
+                        setActionForm({ ...actionForm, alasan_perubahan: e.target.value })
+                      }
+                      placeholder={
+                        actionModal.mode === "Pindah"
+                          ? "Contoh: Penyesuaian kompetensi pengembangan aplikasi web atas persetujuan sekolah & DUDI."
+                          : actionModal.mode === "Diputus"
+                          ? "Contoh: Restrukturisasi tim internal perusahaan per surat pemberitahuan DUDI."
+                          : "Contoh: Telah menuntaskan seluruh periode PKL semester ganjil."
+                      }
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800"
+                    />
+                  </div>
+
+                  {actionModal.mode === "Pindah" && (
+                    <div className="space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4">
+                      <p className="font-bold text-slate-800">
+                        Data Penempatan Baru (Status: Aktif)
+                      </p>
+
+                      <div>
+                        <label className="mb-1 block font-semibold text-slate-700">
+                          Perusahaan DUDI Tujuan *
+                        </label>
+                        <select
+                          value={actionForm.new_perusahaan_id}
+                          onChange={(e) =>
+                            setActionForm({ ...actionForm, new_perusahaan_id: e.target.value })
+                          }
+                          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-medium text-slate-800"
+                          required
+                        >
+                          <option value="">-- Pilih Perusahaan Tujuan --</option>
+                          {activeCompanies.map((c) => (
+                            <option
+                              key={c.id}
+                              value={c.id}
+                              disabled={Number(c.id) === Number(actionModal.penempatan.perusahaan_id)}
+                            >
+                              {c.nama}
+                              {Number(c.id) === Number(actionModal.penempatan.perusahaan_id)
+                                ? " (Kantor Saat Ini)"
+                                : ""}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div>
+                          <label className="mb-1 block font-semibold text-slate-700">
+                            Guru Pembimbing *
+                          </label>
+                          <select
+                            value={actionForm.new_guru_id}
+                            onChange={(e) =>
+                              setActionForm({ ...actionForm, new_guru_id: e.target.value })
+                            }
+                            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-medium text-slate-800"
+                            required
+                          >
+                            {activeGurus.map((g) => (
+                              <option key={g.id} value={g.id}>
+                                {g.name}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="mb-1 block font-semibold text-slate-700">
+                            Tanggal Mulai Baru *
+                          </label>
+                          <input
+                            type="date"
+                            value={actionForm.new_tanggal_mulai}
+                            onChange={(e) =>
+                              setActionForm({ ...actionForm, new_tanggal_mulai: e.target.value })
+                            }
+                            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-800"
+                            required
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </>
               )}
 
               <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-4">
@@ -925,15 +1097,22 @@ export default function AdminPenempatan() {
                 </button>
                 <button
                   type="submit"
-                  className={`rounded-xl px-4 py-2 font-semibold text-white ${
+                  disabled={submitting}
+                  className={`rounded-xl px-4 py-2 font-semibold text-white disabled:opacity-50 ${
                     actionModal.mode === "Diputus"
                       ? "bg-rose-600 hover:bg-rose-700"
                       : "bg-slate-900 hover:bg-slate-800"
                   }`}
                 >
-                  {actionModal.mode === "Pindah" && "Proses Mutasi & Aktifkan Baru"}
-                  {actionModal.mode === "Diputus" && "Konfirmasi Pemutusan"}
-                  {actionModal.mode === "Selesai" && "Tandai Selesai"}
+                  {submitting
+                    ? "Memproses..."
+                    : actionModal.mode === "GantiGuru"
+                    ? "Simpan Pergantian Guru"
+                    : actionModal.mode === "Pindah"
+                    ? "Proses Mutasi & Aktifkan Baru"
+                    : actionModal.mode === "Diputus"
+                    ? "Konfirmasi Pemutusan"
+                    : "Tandai Selesai"}
                 </button>
               </div>
             </form>
