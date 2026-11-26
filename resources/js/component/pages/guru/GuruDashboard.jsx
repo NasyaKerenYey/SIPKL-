@@ -1,26 +1,21 @@
 import GuruLayout from "../../layout/GuruLayout";
 import { useEffect, useState } from "react";
 import { Link } from "../../../utils/router";
+import { Clock, Flag, Send, Users } from "lucide-react";
 import { getGuruSession } from "../../../utils/guruAuth";
 import { fmtTanggal, ringkasanGuru } from "../../../utils/guruData";
 import { Badge, EmptyState, StatusBadge } from "../../guru/ui";
 
-const TONE_STAT = {
-    green: "bg-emerald-100 text-emerald-800",
-    blue: "bg-sky-100 text-sky-800",
-    amber: "bg-amber-100 text-amber-800",
-    violet: "bg-violet-100 text-violet-800",
-};
-
-function KotakStat({ value, label, tone }) {
-    return (
-        <div className={"rounded-xl px-2 py-4 text-center " + TONE_STAT[tone]}>
-            <p className="text-2xl font-bold">{value}</p>
-            <p className="mt-0.5 text-[11px] font-bold uppercase tracking-wide">
-                {label}
-            </p>
-        </div>
-    );
+function KotakStat({ value, label, icon: Icon }) {
+  return (
+    <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-xs">
+      <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+        <Icon className="h-5 w-5" />
+      </div>
+      <p className="mt-3 text-2xl font-bold text-slate-800">{value}</p>
+      <p className="text-xs font-semibold text-slate-500">{label}</p>
+    </div>
+  );
 }
 
 export default function GuruDashboard() {
@@ -40,32 +35,23 @@ export default function GuruDashboard() {
             title="Dashboard"
             subtitle={`Halo, ${namaBersih}. Ringkasan siswa bimbingan dan laporan dari mentor.`}
         >
-            <section className="bg-white p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-100 shadow-xs">
+            <section className="rounded-2xl border border-slate-100 bg-white p-4 shadow-xs sm:rounded-3xl sm:p-6">
                 <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                    <KotakStat
-                        value={data.siswaAktif}
-                        label={`Siswa aktif (${data.siswaTotal} total)`}
-                        tone="green"
-                    />
-                    <KotakStat
-                        value={data.laporanBaru}
-                        label="Laporan baru"
-                        tone="blue"
-                    />
-                    <KotakStat
-                        value={data.perluData}
-                        label="Menunggu data mentor"
-                        tone="amber"
-                    />
-                    <KotakStat
-                        value={data.menungguAdmin}
-                        label="Menunggu admin"
-                        tone="violet"
-                    />
+                    {[
+                        [data.siswaAktif, "Siswa aktif (" + data.siswaTotal + " total)", "bg-emerald-100 text-emerald-800"],
+                        [data.laporanBaru, "Laporan baru", "bg-sky-100 text-sky-800"],
+                        [data.perluData, "Menunggu data mentor", "bg-amber-100 text-amber-800"],
+                        [data.menungguAdmin, "Menunggu admin", "bg-violet-100 text-violet-800"],
+                    ].map(([angka, label, warna]) => (
+                        <div key={label} className={"rounded-xl px-2 py-4 text-center " + warna}>
+                            <p className="text-2xl font-bold">{angka}</p>
+                            <p className="mt-0.5 text-[11px] font-bold uppercase tracking-wide">{label}</p>
+                        </div>
+                    ))}
                 </div>
             </section>
 
-                        <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">
                 <section className="bg-white p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-100 shadow-xs">
                     <div className="mb-3 flex items-center justify-between gap-2">
                         <h2 className="text-sm sm:text-base font-bold text-slate-900">

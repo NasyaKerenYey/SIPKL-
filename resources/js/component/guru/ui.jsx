@@ -44,7 +44,7 @@ const STATUS_TONE = {
 export function Badge({ tone = "slate", upper = false, children }) {
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-bold ${upper ? "uppercase tracking-wide" : ""} ${TONES[tone] || TONES.slate}`}
+      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ${upper ? "uppercase tracking-wide" : ""} ${TONES[tone] || TONES.slate}`}
     >
       {children}
     </span>
@@ -90,9 +90,9 @@ export function Button({
 // Kotak statistik (Hadir / Sakit / Izin / Alpa): angka besar, label 12px
 export function Tile({ value, label, tone = "slate" }) {
   return (
-    <div className={`rounded-xl py-2 text-center ${TILE[tone] || TILE.slate}`}>
-      <p className="text-base font-bold text-slate-800">{value}</p>
-      <p className="text-[9px] font-bold text-slate-500 tracking-wider uppercase">
+    <div className={`rounded-xl py-3 text-center ${TILE[tone] || TILE.slate}`}>
+      <p className="text-2xl font-bold text-slate-800">{value}</p>
+      <p className="text-xs font-semibold text-slate-500">
         {label}
       </p>
     </div>

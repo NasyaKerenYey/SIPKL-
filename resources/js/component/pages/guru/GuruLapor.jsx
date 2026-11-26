@@ -108,7 +108,14 @@ export default function GuruLapor() {
         setError("");
     };
 
-    const kirim = (e) => {
+    const tutupDetail = () => {
+    tutup();
+    const next = new URLSearchParams(params);
+    next.delete("id");
+    setParams(next, { replace: true });
+  };
+
+  const kirim = (e) => {
         e.preventDefault();
         let r;
         if (mode === "catatan")
@@ -156,70 +163,58 @@ export default function GuruLapor() {
                 {siswaId && (
                     <button
                         onClick={() => setParams({}, { replace: true })}
-                        className="rounded-full bg-amber-100 px-4 py-1.5 text-xs font-bold text-amber-800"
+                        className="rounded-full bg-emerald-50 px-4 py-1.5 text-xs font-bold text-emerald-800"
                     >
                         Filter siswa ✕
                     </button>
                 )}
             </div>
 
-            <div className="grid items-start gap-6 lg:grid-cols-5">
-                <Card className="p-3 lg:col-span-2">
-                    {tampil.length === 0 ? (
-                        <EmptyState
-                            title="Tidak ada laporan"
-                            desc="Tidak ada laporan pada filter ini."
-                        />
-                    ) : (
-                        <ul className="space-y-1.5">
-                            {tampil.map((l) => (
-                                <li key={l.id}>
-                                    <button
-                                        onClick={() => pilih(l.id)}
-                                        className={`block w-full rounded-2xl p-4 text-left transition ${terpilih?.id === l.id ? "bg-emerald-50 ring-1 ring-emerald-200" : "hover:bg-slate-50"}`}
-                                    >
-                                        <div className="flex items-center justify-between gap-2">
-                                            <p className="text-sm font-bold text-slate-800">
-                                                {l.siswa.nama}
-                                            </p>
-                                            <StatusBadge status={l.status} />
-                                        </div>
-                                        <div className="mt-1.5 flex items-center gap-2">
-                                            <StatusBadge status={l.jenis} />
-                                            <span className="text-[11px] font-semibold text-slate-400">
-                                                {fmtWaktu(l.tanggal)}
-                                            </span>
-                                        </div>
-                                        <p className="mt-2 line-clamp-2 text-xs font-semibold text-slate-500">
-                                            {l.uraian}
-                                        </p>
-                                    </button>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                </Card>
+            {tampil.length === 0 ? (
+  <Card className="p-4">
+    <EmptyState title="Tidak ada laporan" desc="Tidak ada laporan pada filter ini." />
+  </Card>
+) : (
+  <div className="space-y-4">
+    {tampil.map((l) => (
+      <article key={l.id} className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-xs sm:rounded-3xl sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <h3 className="min-w-0 break-words text-sm font-bold text-slate-800">{l.siswa.nama}</h3>
+          <StatusBadge status={l.status} />
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <StatusBadge status={l.jenis} />
+          <span className="text-[11px] font-medium text-slate-400">{fmtWaktu(l.tanggal)}</span>
+        </div>
+        <p className="break-words text-[11px] font-medium text-slate-400">{l.siswa.perusahaan.nama} &bull; Mentor: {l.mentorNama}</p>
+        <p className="line-clamp-3 text-xs font-medium leading-relaxed text-slate-500">{l.uraian}</p>
+        <Button className="w-full sm:w-auto" onClick={() => pilih(l.id)}>Lihat detail</Button>
+      </article>
+    ))}
+  </div>
+)}
 
-                <div className="lg:col-span-3">
-                    {!terpilih ? (
-                        <Card className="p-6">
-                            <EmptyState
-                                title="Pilih laporan"
-                                desc="Pilih satu laporan di daftar untuk melihat detail dan menindaklanjuti."
-                            />
-                        </Card>
-                    ) : (
-                        <Card className="p-6">
-                            <div className="flex flex-wrap items-start justify-between gap-2">
+<Modal
+  open={Boolean(terpilih)}
+  title={mode ? MODAL[mode].title : "Detail laporan"}
+  onClose={mode ? tutup : tutupDetail}
+  footer={mode && (
+    <>
+      <Button variant="secondary" onClick={tutup}>Batal</Button>
+      <Button type="submit" form="form-lapor-guru">{MODAL[mode].submit}</Button>
+    </>
+  )}
+>
+  {terpilih && !mode && <div><div className="flex flex-wrap items-start justify-between gap-2">
                                 <div>
                                     <h2 className="text-sm font-bold text-slate-900">
                                         {terpilih.siswa.nama}
                                     </h2>
-                                    <p className="text-xs font-semibold text-slate-500">
+                                    <p className="text-xs font-medium text-slate-500">
                                         {terpilih.siswa.kelas} ·{" "}
                                         {terpilih.siswa.perusahaan.nama}
                                     </p>
-                                    <p className="text-[11px] font-semibold text-slate-400">
+                                    <p className="text-[11px] font-medium text-slate-400">
                                         Dilaporkan oleh {terpilih.mentorNama} ·{" "}
                                         {fmtWaktu(terpilih.tanggal)}
                                     </p>
@@ -231,7 +226,7 @@ export default function GuruLapor() {
                             </div>
                             <Link
                                 to={`/guru/siswa/${terpilih.siswa.id}`}
-                                className="mt-2 inline-block text-xs font-semibold text-emerald-700 hover:underline"
+                                className="mt-2 inline-block text-xs font-medium text-emerald-700 hover:underline"
                             >
                                 Lihat absensi, jurnal, dan nilai siswa →
                             </Link>
@@ -239,13 +234,13 @@ export default function GuruLapor() {
                             <h3 className="mt-5 text-xs font-bold text-slate-700">
                                 Uraian mentor
                             </h3>
-                            <p className="mt-1 whitespace-pre-line rounded-2xl bg-slate-50 p-4 text-xs font-semibold text-slate-700">
+                            <p className="mt-1 whitespace-pre-line rounded-2xl bg-slate-50 p-4 text-xs font-medium text-slate-700">
                                 {terpilih.uraian}
                             </p>
 
                             {terpilih.status === "Perlu data tambahan" &&
                                 terpilih.permintaanData && (
-                                    <div className="mt-4 rounded-2xl bg-amber-50 p-4 text-xs font-semibold text-amber-900">
+                                    <div className="mt-4 rounded-2xl bg-slate-100 p-4 text-xs font-medium text-slate-600">
                                         <p className="font-bold">
                                             Menunggu data dari mentor
                                         </p>
@@ -256,7 +251,7 @@ export default function GuruLapor() {
                                 )}
 
                             {terpilih.rekomendasi && (
-                                <div className="mt-4 rounded-2xl bg-emerald-50 p-4 text-xs font-semibold text-emerald-900">
+                                <div className="mt-4 rounded-2xl bg-emerald-50 p-4 text-xs font-medium text-emerald-900">
                                     <p className="font-bold">
                                         Rekomendasi guru:{" "}
                                         {
@@ -276,11 +271,11 @@ export default function GuruLapor() {
                             <h3 className="mt-5 text-xs font-bold text-slate-700">
                                 Riwayat tindak lanjut
                             </h3>
-                            <ol className="mt-3 space-y-4 border-l-2 border-slate-100 pl-5">
+                            <ol className="ml-2 mt-3 space-y-4 border-l-2 border-slate-100 pl-5">
                                 {terpilih.timeline.map((t, i) => (
                                     <li key={i} className="relative">
                                         <span className="absolute -left-[27px] top-1.5 h-3 w-3 rounded-full border-2 border-white bg-emerald-500" />
-                                        <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-400">
+                                        <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium text-slate-400">
                                             <Badge
                                                 tone={
                                                     t.oleh === "Guru"
@@ -293,7 +288,7 @@ export default function GuruLapor() {
                                             <span>{SUMBER[t.tipe]}</span>
                                             <span>{fmtWaktu(t.waktu)}</span>
                                         </div>
-                                        <p className="mt-1 text-xs font-semibold text-slate-700">
+                                        <p className="mt-1 text-xs font-medium text-slate-700">
                                             {t.teks}
                                         </p>
                                     </li>
@@ -323,7 +318,7 @@ export default function GuruLapor() {
                                         </Button>
                                     </div>
                                     {!sudahHubungi && (
-                                        <p className="text-[11px] font-semibold text-slate-500">
+                                        <p className="text-[11px] font-medium text-slate-500">
                                             Tombol “Teruskan ke admin” aktif
                                             setelah Anda mencatat hasil
                                             menghubungi siswa.
@@ -334,7 +329,7 @@ export default function GuruLapor() {
 
                             {terpilih.status === "Perlu data tambahan" && (
                                 <div className="mt-6 border-t border-slate-100 pt-5">
-                                    <p className="text-xs font-semibold text-slate-500">
+                                    <p className="text-xs font-medium text-slate-500">
                                         Laporan akan kembali berstatus Baru
                                         setelah mentor mengirim data tambahan.
                                     </p>
@@ -364,51 +359,30 @@ export default function GuruLapor() {
                             )}
 
                             {terpilih.status === "Menunggu admin" && (
-                                <p className="mt-6 border-t border-slate-100 pt-5 text-xs font-semibold text-slate-500">
+                                <p className="mt-6 border-t border-slate-100 pt-5 text-xs font-medium text-slate-500">
                                     Sudah diteruskan. Menunggu keputusan admin.
                                 </p>
                             )}
                             {STATUS_KEPUTUSAN.includes(terpilih.status) && (
-                                <p className="mt-6 border-t border-slate-100 pt-5 text-xs font-semibold text-slate-500">
+                                <p className="mt-6 border-t border-slate-100 pt-5 text-xs font-medium text-slate-500">
                                     Laporan sudah diputuskan oleh admin.
                                 </p>
-                            )}
-                        </Card>
-                    )}
-                </div>
-            </div>
-
-            <Modal
-                open={Boolean(mode)}
-                title={mode ? MODAL[mode].title : ""}
-                onClose={tutup}
-                footer={
-                    <>
-                        <Button variant="secondary" onClick={tutup}>
-                            Batal
-                        </Button>
-                        <Button type="submit" form="form-lapor-guru">
-                            {mode ? MODAL[mode].submit : ""}
-                        </Button>
-                    </>
-                }
-            >
-                {mode && (
-                    <form
+                            )}</div>}
+  {terpilih && mode && <form
                         id="form-lapor-guru"
                         onSubmit={kirim}
                         className="space-y-4"
                     >
                         {mode === "teruskan" && (
                             <fieldset>
-                                <legend className="mb-1.5 text-xs font-semibold text-slate-700">
+                                <legend className="mb-1.5 text-xs font-medium text-slate-700">
                                     Rekomendasi
                                 </legend>
                                 <div className="space-y-2">
                                     {REKOMENDASI.map((r) => (
                                         <label
                                             key={r.value}
-                                            className="flex items-center gap-2 text-xs font-semibold text-slate-700"
+                                            className="flex items-center gap-2 text-xs font-medium text-slate-700"
                                         >
                                             <input
                                                 type="radio"
@@ -438,11 +412,10 @@ export default function GuruLapor() {
                                 onChange={(e) => setTeks(e.target.value)}
                             />
                         </Field>
-                    </form>
-                )}
-            </Modal>
+                    </form>}
+</Modal>
 
-            {node}
+{node}
         </GuruLayout>
     );
 }
