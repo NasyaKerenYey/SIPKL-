@@ -76,3 +76,7 @@ body,
 html {
     overflow-x: clip;
 }
+
+#app {
+  scrollbar-gutter: stable;
+}

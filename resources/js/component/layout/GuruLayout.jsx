@@ -189,7 +189,7 @@ function GuruShell({ title, subtitle, toastEl, hideProfile, children }) {
                 />
 
                 <div className="lg:pl-32 lg:pr-8">
-                    <main className="w-full max-w-6xl mx-auto p-4 sm:p-6 lg:px-0 lg:py-8 space-y-5 sm:space-y-6 pb-16">
+                    <main className="w-full max-w-6xl mx-auto p-4 sm:py-6 lg:px-0 lg:py-8 space-y-5 sm:space-y-6 pb-16">
                         {children === undefined ? (
                             <Outlet />
                         ) : (
