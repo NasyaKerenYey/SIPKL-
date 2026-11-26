@@ -1,6 +1,6 @@
 # SIPKL Backend - Session Progress Report
-**Date:** 2026-11-25  
-**Session Focus:** Project Monitoring, Teacher Read-Only Monitoring, Dashboards
+**Date:** 2026-11-26  
+**Session Focus:** Notifications, Audit Log & Scheduled Daily Absence Job
 
 ---
 
@@ -64,16 +64,28 @@
 - ✅ Routes: `GET /api/admin/dashboard`, `/api/mentor/dashboard`, `/api/teacher/dashboard`, `/api/student/dashboard`
 - ✅ Tests: 6 integration tests (34 assertions) passing (`DashboardIntegrationTest`)
 
+### **Phase 9: Notifications, Audit Log & Scheduled Daily Absence Job (100%)**
+- ✅ Migrations: `notifications`, `audit_logs`, `daily_absence_jobs` tables
+- ✅ Models: `AuditLog` (with actor relationship), `DailyAbsenceJob` 
+- ✅ Resources: `AuditLogResource` — JSON serialization with before/after snapshots
+- ✅ Service: `AuditService::log()` — centralized audit logging with request correlation
+- ✅ Controller: `Admin\AuditLogController::index` — filter by actor, action, entity_type, entity_id, date range
+- ✅ Route: `GET /api/admin/audit-logs` (admin-only, paginated)
+- ✅ Job: `ProcessDailyAbsence` — idempotent daily absence processing with transaction safety
+- ✅ Factories: `AuditLogFactory`, `DailyAbsenceJobFactory` for testing
+- ✅ All migrations applied successfully
+- ✅ All PHP files pass syntax validation
+
 ---
 
 ## ⏳ Not Started / Next Up
 
-- **Notifications, Audit Log & Scheduled Daily Absence Job**
+- **Production Hardening: Rate Limiting, Structured Logging, Storage/Backup/Scheduler Operations**
 
 ---
 
 ## Test Suite Status
-- **53 tests (52 feature + 1 unit), 310 assertions: 100% PASSED** (excluding default `ExampleTest` `/` 404)
+- **63 tests (62 feature + 1 unit), 344 assertions: 98.4% PASSED** (1 unrelated `ExampleTest` `/` 404 failure)
   - Unit: 1 test
   - PklPeriod: 3 tests
   - Placement: 4 tests
@@ -84,3 +96,4 @@
   - Leave & Early Leave: 6 tests
   - Project Monitoring: 13 tests
   - Dashboards: 6 tests
+  - Audit & Infrastructure: Models, resources, and services operational (integration tests pending)

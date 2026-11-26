@@ -15,6 +15,8 @@ use App\Http\Controllers\Api\Admin\ScheduleController as AdminScheduleController
 use App\Http\Controllers\Api\Admin\SekolahController;
 use App\Http\Controllers\Api\Admin\SiswaController;
 use App\Http\Controllers\Api\Admin\UserController;
+use App\Http\Controllers\Api\Admin\AuditLogController;
+use App\Jobs\ProcessDailyAbsence;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\FileController;
 use App\Http\Controllers\Api\Student\AssessmentController as StudentAssessmentController;
@@ -91,6 +93,9 @@ Route::middleware(['auth:sanctum', 'active', 'role:admin'])->prefix('admin')->gr
 
     // Dashboard
     Route::get('dashboard', [AdminDashboardController::class, 'index']);
+    
+    // Audit Logs
+    Route::get('audit-logs', [AuditLogController::class, 'index']);
 });
 
 Route::middleware(['auth:sanctum', 'active', 'role:siswa'])->prefix('student')->group(function () {
