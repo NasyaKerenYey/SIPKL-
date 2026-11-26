@@ -44,6 +44,7 @@ Route::get('/user', function (Request $request) {
 })->middleware('auth:sanctum');
 
 Route::post('/v1/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
+Route::post('/v1/activate', [AuthController::class, 'activate'])->middleware('throttle:5,1');
 
 Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::post('/v1/logout', [AuthController::class, 'logout']);
@@ -55,6 +56,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
 Route::middleware(['auth:sanctum', 'active', 'role:admin'])->prefix('admin')->group(function () {
     Route::post('users/{user}/reset-password', [UserController::class, 'resetPassword']);
     Route::patch('users/{user}/status', [UserController::class, 'toggleStatus']);
+    Route::post('siswa/import-csv', [UserController::class, 'importSiswaCsv']);
     Route::apiResource('users', UserController::class)->except(['destroy']);
 
     Route::apiResource('sekolahs', SekolahController::class)->except(['destroy']);
@@ -62,6 +64,8 @@ Route::middleware(['auth:sanctum', 'active', 'role:admin'])->prefix('admin')->gr
     Route::apiResource('mentors', MentorController::class)->except(['destroy']);
     Route::apiResource('guru', GuruController::class)->except(['destroy']);
     Route::apiResource('siswa', SiswaController::class)->except(['destroy']);
+    Route::post('periods/{period}/close-and-deactivate', [PklPeriodController::class, 'closeAndDeactivate']);
+    Route::get('periods/{period}/export-csv', [PklPeriodController::class, 'exportCsv']);
     Route::apiResource('periods', PklPeriodController::class)->except(['destroy']);
 
     Route::get('companies/{company}/schedules', [AdminScheduleController::class, 'index']);
@@ -71,6 +75,7 @@ Route::middleware(['auth:sanctum', 'active', 'role:admin'])->prefix('admin')->gr
     Route::delete('companies/{company}/holidays/{holiday}', [AdminScheduleController::class, 'destroyHoliday']);
 
     Route::patch('placements/{placement}/teacher', [PlacementController::class, 'changeTeacher']);
+    Route::patch('placements/{placement}/mentor', [PlacementController::class, 'changeMentor']);
     Route::post('placements/{placement}/transfer', [PlacementController::class, 'transfer']);
     Route::post('placements/{placement}/terminate', [PlacementController::class, 'terminate']);
     Route::post('placements/{placement}/complete', [PlacementController::class, 'complete']);

@@ -60,6 +60,7 @@ export default function AdminPenempatan() {
   const [createForm, setCreateForm] = useState({
     siswa_id: "",
     perusahaan_id: "",
+    mentor_id: "",
     guru_id: "",
     tanggal_mulai: todayIso(),
   });
@@ -71,11 +72,16 @@ export default function AdminPenempatan() {
     tanggal_selesai: todayIso(),
     alasan_perubahan: "",
     new_perusahaan_id: "",
+    new_mentor_id: "",
     new_guru_id: "",
     new_tanggal_mulai: todayIso(),
   });
   const [actionError, setActionError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [periodModalOpen, setPeriodModalOpen] = useState(false);
+  const [periodForm, setPeriodForm] = useState({ name: "", start_date: todayIso(), end_date: "" });
+  const [periodBusyId, setPeriodBusyId] = useState(null);
+  const [periodFeedback, setPeriodFeedback] = useState("");
 
   useEffect(() => {
     const refresh = () => setState(loadAdminState());
@@ -153,6 +159,7 @@ export default function AdminPenempatan() {
         siswa: userMap[Number(p.siswa_id)] || null,
         perusahaan: companyMap[Number(p.perusahaan_id)] || null,
         guru: userMap[Number(p.guru_id)] || null,
+        mentor: p.mentor_id ? userMap[Number(p.mentor_id)] || null : null,
         mentors: activeMentorsByCompany[Number(p.perusahaan_id)] || [],
       }))
       .sort((a, b) => {
@@ -175,6 +182,7 @@ export default function AdminPenempatan() {
         p.siswa?.nisn,
         p.siswa?.kelas,
         p.perusahaan?.nama,
+        p.mentor?.name,
         p.guru?.name,
         p.status,
         p.alasan_perubahan,
@@ -186,11 +194,72 @@ export default function AdminPenempatan() {
     });
   }, [enrichedPlacements, statusFilter, companyFilter, search]);
 
+  async function handleCreatePeriod(e) {
+    e.preventDefault();
+    if (!periodForm.name.trim() || !periodForm.start_date || !periodForm.end_date) return;
+    setSubmitting(true);
+    try {
+      const res = await adminApi.createPeriod({
+        name: periodForm.name.trim(),
+        start_date: periodForm.start_date,
+        end_date: periodForm.end_date,
+        status: "active",
+      });
+      if (!res?.ok) {
+        setPeriodFeedback(res?.data?.message || "Gagal membuat periode PKL.");
+        return;
+      }
+      await syncAdminFromApi();
+      setPeriodModalOpen(false);
+      setPeriodFeedback("Periode PKL baru berhasil ditambahkan.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleCloseAndDeactivatePeriod(period) {
+    const ok = window.confirm(
+      `Tutup periode "${period.name}" dan nonaktifkan seluruh akun siswa di periode ini?\n\n` +
+      `• Siswa pada periode lain (beda angkatan/gelombang) TIDAK akan terpengaruh.\n` +
+      `• Seluruh riwayat absensi, jurnal, dan nilai tetap tersimpan sebagai arsip selama maksimal 2 tahun.`
+    );
+    if (!ok) return;
+
+    setPeriodBusyId(period.id);
+    setPeriodFeedback("");
+    try {
+      const res = await adminApi.closeAndDeactivatePeriod(period.id);
+      if (!res?.ok) {
+        setPeriodFeedback(res?.data?.message || "Gagal menutup periode.");
+        return;
+      }
+      await syncAdminFromApi();
+      setPeriodFeedback(res.data?.message || "Periode ditutup dan akun siswa dinonaktifkan.");
+    } finally {
+      setPeriodBusyId(null);
+    }
+  }
+
+  async function handleDownloadPeriodCsv(period) {
+    setPeriodBusyId(period.id);
+    try {
+      const res = await adminApi.exportPeriodCsv(period.id, period.name);
+      if (!res?.ok) {
+        setPeriodFeedback("Gagal mengunduh file arsip CSV periode.");
+      }
+    } finally {
+      setPeriodBusyId(null);
+    }
+  }
+
   function openCreateModal() {
+    const defaultCompId = activeCompanies[0] ? String(activeCompanies[0].id) : "";
+    const defaultMentors = defaultCompId ? activeMentorsByCompany[Number(defaultCompId)] || [] : [];
     setCreateError("");
     setCreateForm({
       siswa_id: availableStudents[0] ? String(availableStudents[0].id) : "",
-      perusahaan_id: activeCompanies[0] ? String(activeCompanies[0].id) : "",
+      perusahaan_id: defaultCompId,
+      mentor_id: defaultMentors[0] ? String(defaultMentors[0].id) : "",
       guru_id: activeGurus[0] ? String(activeGurus[0].id) : "",
       tanggal_mulai: todayIso(),
     });
@@ -220,6 +289,8 @@ export default function AdminPenempatan() {
     const siswa = userMap[siswaId];
     const perusahaan = companyMap[perusahaanId];
     const guru = userMap[guruId];
+    const mentorId = Number(createForm.mentor_id);
+    const mentor = mentorId ? userMap[mentorId] : null;
 
     const current = loadAdminState();
     if (!current.activePeriodId) {
@@ -233,6 +304,7 @@ export default function AdminPenempatan() {
         siswa_id: siswa?.profile?.id ?? siswaId,
         pkl_period_id: current.activePeriodId,
         perusahaan_id: perusahaanId,
+        mentor_id: mentor?.profile?.id ?? (mentorId || null),
         teacher_id: guru?.profile?.id ?? guruId,
         start_date: createForm.tanggal_mulai,
       });
@@ -255,13 +327,27 @@ export default function AdminPenempatan() {
     const alternativeGuru = activeGurus.find(
       (g) => Number(g.id) !== Number(penempatan.guru_id)
     );
+    const companyMentors = activeMentorsByCompany[Number(penempatan.perusahaan_id)] || [];
+    const alternativeMentor = companyMentors.find(
+      (m) => Number(m.id) !== Number(penempatan.mentor_id)
+    );
+    const targetCompId = alternativeCompany
+      ? String(alternativeCompany.id)
+      : String(penempatan.perusahaan_id);
+    const targetCompMentors = activeMentorsByCompany[Number(targetCompId)] || [];
     const today = todayIso();
     setActionForm({
       tanggal_selesai: today,
       alasan_perubahan: "",
-      new_perusahaan_id: alternativeCompany
-        ? String(alternativeCompany.id)
-        : String(penempatan.perusahaan_id),
+      new_perusahaan_id: targetCompId,
+      new_mentor_id:
+        mode === "GantiMentor"
+          ? alternativeMentor
+            ? String(alternativeMentor.id)
+            : ""
+          : targetCompMentors[0]
+          ? String(targetCompMentors[0].id)
+          : "",
       new_guru_id:
         mode === "GantiGuru"
           ? alternativeGuru
@@ -280,6 +366,40 @@ export default function AdminPenempatan() {
 
     const { mode, penempatan } = actionModal;
     const alasan = actionForm.alasan_perubahan.trim();
+
+    if (mode === "GantiMentor") {
+      if (!actionForm.new_mentor_id) {
+        setActionError("Pilih Mentor Industri pengganti.");
+        return;
+      }
+      if (Number(actionForm.new_mentor_id) === Number(penempatan.mentor_id)) {
+        setActionError("Pilih mentor industri yang berbeda dari mentor saat ini.");
+        return;
+      }
+      if (alasan.length < 5) {
+        setActionError("Tuliskan alasan pergantian mentor minimal 5 karakter.");
+        return;
+      }
+
+      setSubmitting(true);
+      try {
+        const newMentor = userMap[Number(actionForm.new_mentor_id)];
+        const res = await adminApi.changePlacementMentor(penempatan.id, {
+          mentor_id: newMentor?.profile?.id ?? Number(actionForm.new_mentor_id),
+          effective_date: actionForm.tanggal_selesai,
+          reason: alasan,
+        });
+        if (!res || !res.ok) {
+          setActionError(res?.data?.message || "Gagal mengganti mentor industri.");
+          return;
+        }
+        await syncAdminFromApi();
+        setActionModal(null);
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
 
     if (mode === "GantiGuru") {
       if (!actionForm.new_guru_id) {
@@ -345,10 +465,13 @@ export default function AdminPenempatan() {
         const newPerusahaanId = Number(actionForm.new_perusahaan_id);
         const newGuruId = Number(actionForm.new_guru_id);
         const newGuru = userMap[newGuruId];
+        const newMentorId = Number(actionForm.new_mentor_id);
+        const newMentor = newMentorId ? userMap[newMentorId] : null;
         res = await adminApi.transferPlacement(penempatan.id, {
           transfer_date: actionForm.new_tanggal_mulai,
           reason: alasan,
           new_perusahaan_id: newPerusahaanId,
+          new_mentor_id: newMentor?.profile?.id ?? (newMentorId || null),
           new_teacher_id: newGuru?.profile?.id ?? newGuruId,
         });
       } else if (mode === "Diputus") {
@@ -425,6 +548,93 @@ export default function AdminPenempatan() {
             <p className="text-[11px] font-medium text-slate-500">Selesai PKL</p>
             <p className="mt-1 text-lg font-bold text-slate-700">{stats.selesai} Siswa</p>
           </div>
+        </div>
+      </div>
+
+      {/* Panel Manajemen Periode PKL & Kebijakan Retensi Arsip 2 Tahun (Poin 7) */}
+      <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xs">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-sm font-bold text-slate-900">
+              Manajemen Periode & Arsip 2 Tahun (Non-Deletion Lifecycle)
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Nonaktifkan akun siswa secara massal saat periode PKL selesai tanpa menghapus riwayat. Arsip disimpan otomatis maksimal 2 tahun (730 hari) dan dapat diunduh kapan saja dalam format CSV.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setPeriodForm({ name: "", start_date: todayIso(), end_date: "" });
+              setPeriodModalOpen(true);
+            }}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Tambah Periode PKL
+          </button>
+        </div>
+
+        {periodFeedback && (
+          <div className="mt-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-800">
+            {periodFeedback}
+          </div>
+        )}
+
+        <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+          {(state.periods || []).map((period) => {
+            const isCompleted = period.status === "completed";
+            return (
+              <div
+                key={period.id}
+                className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-bold text-slate-900">{period.name}</p>
+                    <span
+                      className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${
+                        isCompleted
+                          ? "border-slate-200 bg-slate-200/70 text-slate-700"
+                          : "border-emerald-200 bg-emerald-50 text-emerald-700"
+                      }`}
+                    >
+                      {isCompleted ? "Selesai (Arsip)" : "Periode Aktif"}
+                    </span>
+                  </div>
+                  <p className="mt-1 font-mono text-[11px] text-slate-600">
+                    Jadwal: {period.start_date} s.d. {period.end_date}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-slate-500">
+                    Total Penempatan: <strong>{period.placements_count ?? 0}</strong> • Batas Simpan Arsip 2 Tahun:{" "}
+                    <strong>{period.retention_until || "-"}</strong>
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 border-t border-slate-200/70 pt-3">
+                  <button
+                    type="button"
+                    disabled={periodBusyId === period.id}
+                    onClick={() => handleDownloadPeriodCsv(period)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3 py-1.5 text-[11px] font-semibold text-sky-700 hover:bg-sky-100 disabled:opacity-50"
+                  >
+                    Unduh Rekap Arsip (CSV)
+                  </button>
+
+                  {!isCompleted && (
+                    <button
+                      type="button"
+                      disabled={periodBusyId === period.id}
+                      onClick={() => handleCloseAndDeactivatePeriod(period)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+                    >
+                      Tutup Periode & Nonaktifkan Siswa
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
 
@@ -525,8 +735,10 @@ export default function AdminPenempatan() {
                         </p>
                         <p className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-500">
                           <Users className="h-3 w-3 text-slate-400" />
-                          {item.mentors.length > 0
-                            ? `Mentor: ${item.mentors.map((m) => m.name).join(", ")}`
+                          {item.mentor
+                            ? `Mentor Siswa: ${item.mentor.name}${item.mentors.length > 1 ? ` (${item.mentors.length} mentor di DUDI)` : ""}`
+                            : item.mentors.length > 0
+                            ? `Mentor DUDI: ${item.mentors.map((m) => m.name).join(", ")}`
                             : "Belum ada mentor aktif di kantor ini"}
                         </p>
                       </td>
@@ -561,6 +773,16 @@ export default function AdminPenempatan() {
                       <td className="py-3.5 pl-3 text-right">
                         {isAktif ? (
                           <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => openActionModal("GantiMentor", item)}
+                              className="inline-flex items-center gap-1 rounded-xl border border-sky-200 bg-sky-50/80 px-2.5 py-1.5 text-[11px] font-semibold text-sky-700 hover:bg-sky-100"
+                              title="Ganti mentor industri khusus siswa ini tanpa memutus penempatan"
+                            >
+                              <UserCog className="h-3 w-3" />
+                              Ganti Mentor
+                            </button>
+
                             <button
                               type="button"
                               onClick={() => openActionModal("GantiGuru", item)}
@@ -615,6 +837,79 @@ export default function AdminPenempatan() {
           </table>
         </div>
       </div>
+
+      {periodModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-xl">
+            <div className="flex items-start justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h2 className="text-base font-bold text-slate-900">Tambah Periode PKL Baru</h2>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Pisahkan periode antar angkatan/gelombang agar masa aktif akun siswa tidak bentrok.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPeriodModalOpen(false)}
+                className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <form onSubmit={handleCreatePeriod} className="mt-4 space-y-3 text-xs">
+              <div>
+                <label className="mb-1 block font-semibold text-slate-700">Nama Periode *</label>
+                <input
+                  type="text"
+                  placeholder="Contoh: Gelombang 1 - Kelas XI (2026/2027)"
+                  value={periodForm.name}
+                  onChange={(e) => setPeriodForm({ ...periodForm, name: e.target.value })}
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800"
+                  required
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-700">Tanggal Mulai *</label>
+                  <input
+                    type="date"
+                    value={periodForm.start_date}
+                    onChange={(e) => setPeriodForm({ ...periodForm, start_date: e.target.value })}
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-700">Tanggal Selesai *</label>
+                  <input
+                    type="date"
+                    value={periodForm.end_date}
+                    onChange={(e) => setPeriodForm({ ...periodForm, end_date: e.target.value })}
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800"
+                    required
+                  />
+                </div>
+              </div>
+              <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setPeriodModalOpen(false)}
+                  className="rounded-xl border border-slate-200 px-4 py-2 font-semibold text-slate-600"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="rounded-xl bg-slate-900 px-4 py-2 font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+                >
+                  {submitting ? "Menyimpan..." : "Simpan Periode"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Modal Penempatan Siswa Baru */}
       {createOpen && (
@@ -675,9 +970,17 @@ export default function AdminPenempatan() {
                     </label>
                     <select
                       value={createForm.perusahaan_id}
-                      onChange={(e) =>
-                        setCreateForm({ ...createForm, perusahaan_id: e.target.value })
-                      }
+                      onChange={(e) => {
+                        const nextCompId = e.target.value;
+                        const compMentors = nextCompId
+                          ? activeMentorsByCompany[Number(nextCompId)] || []
+                          : [];
+                        setCreateForm({
+                          ...createForm,
+                          perusahaan_id: nextCompId,
+                          mentor_id: compMentors[0] ? String(compMentors[0].id) : "",
+                        });
+                      }}
                       className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-medium text-slate-800"
                       required
                     >
@@ -691,6 +994,27 @@ export default function AdminPenempatan() {
                         );
                       })}
                     </select>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block font-semibold text-slate-700">
+                      Mentor Industri (Spesifik Siswa)
+                    </label>
+                    <select
+                      value={createForm.mentor_id}
+                      onChange={(e) => setCreateForm({ ...createForm, mentor_id: e.target.value })}
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-medium text-slate-800"
+                    >
+                      <option value="">-- Otomatis / Belum Ditentukan --</option>
+                      {(activeMentorsByCompany[Number(createForm.perusahaan_id)] || []).map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.name} {m.jabatan ? `(${m.jabatan})` : ""}
+                        </option>
+                      ))}
+                    </select>
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      Jika satu perusahaan memiliki beberapa mentor, pilih mentor khusus yang membimbing siswa ini.
+                    </p>
                   </div>
 
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -761,6 +1085,7 @@ export default function AdminPenempatan() {
             <div className="flex items-start justify-between border-b border-slate-100 pb-4">
               <div>
                 <h2 className="text-base font-bold text-slate-900">
+                  {actionModal.mode === "GantiMentor" && "Ganti Mentor Industri Siswa"}
                   {actionModal.mode === "GantiGuru" && "Ganti Guru Pembimbing"}
                   {actionModal.mode === "Pindah" && "Mutasi / Pindah Tempat PKL"}
                   {actionModal.mode === "Diputus" && "Pemutusan Penempatan PKL (Di-Cut)"}
@@ -787,7 +1112,86 @@ export default function AdminPenempatan() {
                 </div>
               )}
 
-              {actionModal.mode === "GantiGuru" ? (
+              {actionModal.mode === "GantiMentor" ? (
+                <>
+                  <div className="rounded-2xl border border-sky-200 bg-sky-50/70 p-3 text-[11px] text-sky-900">
+                    Pergantian mentor industri berlaku khusus untuk siswa ini di{" "}
+                    <strong>{actionModal.penempatan.perusahaan?.nama}</strong> tanpa memutus riwayat absensi & jurnal.
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block font-semibold text-slate-700">
+                      Mentor Industri Saat Ini
+                    </label>
+                    <input
+                      type="text"
+                      value={actionModal.penempatan.mentor?.name || "Belum ditentukan"}
+                      disabled
+                      className="w-full rounded-xl border border-slate-200 bg-slate-100 px-3 py-2 text-slate-600"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block font-semibold text-slate-700">
+                      Mentor Industri Pengganti *
+                    </label>
+                    <select
+                      value={actionForm.new_mentor_id}
+                      onChange={(e) =>
+                        setActionForm({ ...actionForm, new_mentor_id: e.target.value })
+                      }
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-medium text-slate-800"
+                      required
+                    >
+                      <option value="">-- Pilih Mentor Pengganti di Kantor Ini --</option>
+                      {(activeMentorsByCompany[Number(actionModal.penempatan.perusahaan_id)] || []).map(
+                        (m) => (
+                          <option
+                            key={m.id}
+                            value={m.id}
+                            disabled={Number(m.id) === Number(actionModal.penempatan.mentor_id)}
+                          >
+                            {m.name} {m.jabatan ? `(${m.jabatan})` : ""}
+                            {Number(m.id) === Number(actionModal.penempatan.mentor_id)
+                              ? " (Saat Ini)"
+                              : ""}
+                          </option>
+                        )
+                      )}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block font-semibold text-slate-700">
+                      Tanggal Efektif Pergantian
+                    </label>
+                    <input
+                      type="date"
+                      value={actionForm.tanggal_selesai}
+                      onChange={(e) =>
+                        setActionForm({ ...actionForm, tanggal_selesai: e.target.value })
+                      }
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block font-semibold text-slate-700">
+                      Alasan Pergantian Mentor *
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={actionForm.alasan_perubahan}
+                      onChange={(e) =>
+                        setActionForm({ ...actionForm, alasan_perubahan: e.target.value })
+                      }
+                      placeholder="Contoh: Pembagian tim divisi UI/UX dan Backend di perusahaan mitra."
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800"
+                      required
+                    />
+                  </div>
+                </>
+              ) : actionModal.mode === "GantiGuru" ? (
                 <>
                   <div className="rounded-2xl border border-indigo-200 bg-indigo-50/70 p-3 text-[11px] text-indigo-900">
                     Pergantian guru pembimbing tidak memutus penempatan siswa di{" "}
@@ -910,9 +1314,17 @@ export default function AdminPenempatan() {
                         </label>
                         <select
                           value={actionForm.new_perusahaan_id}
-                          onChange={(e) =>
-                            setActionForm({ ...actionForm, new_perusahaan_id: e.target.value })
-                          }
+                          onChange={(e) => {
+                            const nextCompId = e.target.value;
+                            const compMentors = nextCompId
+                              ? activeMentorsByCompany[Number(nextCompId)] || []
+                              : [];
+                            setActionForm({
+                              ...actionForm,
+                              new_perusahaan_id: nextCompId,
+                              new_mentor_id: compMentors[0] ? String(compMentors[0].id) : "",
+                            });
+                          }}
                           className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-medium text-slate-800"
                           required
                         >
@@ -929,6 +1341,28 @@ export default function AdminPenempatan() {
                                 : ""}
                             </option>
                           ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="mb-1 block font-semibold text-slate-700">
+                          Mentor Industri Tujuan
+                        </label>
+                        <select
+                          value={actionForm.new_mentor_id}
+                          onChange={(e) =>
+                            setActionForm({ ...actionForm, new_mentor_id: e.target.value })
+                          }
+                          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-medium text-slate-800"
+                        >
+                          <option value="">-- Otomatis / Belum Ditentukan --</option>
+                          {(activeMentorsByCompany[Number(actionForm.new_perusahaan_id)] || []).map(
+                            (m) => (
+                              <option key={m.id} value={m.id}>
+                                {m.name} {m.jabatan ? `(${m.jabatan})` : ""}
+                              </option>
+                            )
+                          )}
                         </select>
                       </div>
 
@@ -992,6 +1426,8 @@ export default function AdminPenempatan() {
                 >
                   {submitting
                     ? "Memproses..."
+                    : actionModal.mode === "GantiMentor"
+                    ? "Simpan Pergantian Mentor"
                     : actionModal.mode === "GantiGuru"
                     ? "Simpan Pergantian Guru"
                     : actionModal.mode === "Pindah"

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import Sidebar from "../component/layout/Sidebar";
 import { PKL } from "../utils/profile";
+import useProfile from "../hooks/useProfile";
 import { fileToCompressedDataUrl } from "../utils/attendance";
 import {
   Bell,
@@ -727,7 +727,7 @@ function ConfirmDelete({ item, label, onConfirm, onCancel }) {
 /* ============================== HALAMAN UTAMA ============================== */
 
 function JurnalPage() {
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const { profile } = useProfile();
   const [viewMode, setViewMode] = useState("harian"); // 'harian' | 'project'
   const [selectedMonth, setSelectedMonth] = useState("ALL");
   const [selectedStatus, setSelectedStatus] = useState("ALL");
@@ -769,8 +769,9 @@ function JurnalPage() {
   const label = isHarian ? "jurnal harian" : "catatan project";
 
   // Periode PKL dari profil siswa; batas akhir tidak melewati hari ini
-  const minDate = PKL.mulai;
-  const maxDate = PKL.selesai < todayISO() ? PKL.selesai : todayISO();
+  const minDate = profile?.penempatan?.mulai || PKL.mulai;
+  const selesaiPkl = profile?.penempatan?.selesai || PKL.selesai;
+  const maxDate = selesaiPkl < todayISO() ? selesaiPkl : todayISO();
 
   // Pilihan bulan mengikuti masa PKL (bulan terbaru di atas)
   const monthOptions = useMemo(() => buildMonthRange(minDate, maxDate).reverse(), [minDate, maxDate]);
@@ -839,7 +840,7 @@ function JurnalPage() {
   const formExisting = activeData.filter((d) => d.id !== formState?.item?.id);
 
   return (
-    <div className="min-h-screen w-full bg-slate-100 font-poppins text-slate-800 overflow-x-hidden">
+    <div>
       {/* TOAST */}
       <div
         className={`fixed top-4 right-4 left-4 sm:left-auto z-[70] transition-all duration-300 ${
@@ -857,22 +858,10 @@ function JurnalPage() {
           <span className="text-xs font-medium">{toast.message}</span>
         </div>
       </div>
-
-      <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
-
-      <div className="md:pl-24 w-full">
-        <main className="w-full max-w-5xl mx-auto p-4 sm:p-6 lg:p-8 space-y-5 sm:space-y-6 pb-28 overflow-x-hidden">
+      <div className="space-y-5 sm:space-y-6 pb-24">
           {/* HEADER */}
           <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start gap-3">
-              <button
-                onClick={() => setIsSidebarOpen((v) => !v)}
-                aria-label={isSidebarOpen ? "Tutup menu" : "Buka menu"}
-                aria-expanded={isSidebarOpen}
-                className="p-2 text-slate-700 hover:text-emerald-700 md:hidden rounded-xl bg-white shadow-sm border border-slate-200 cursor-pointer transition-all active:scale-95 min-h-[44px] min-w-[44px] flex items-center justify-center shrink-0"
-              >
-                {isSidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-              </button>
               <div>
                 <h1 className="mt-0.5 text-xl sm:text-2xl font-bold text-slate-900">
                   Jurnal Kegiatan Harian
@@ -1037,7 +1026,6 @@ function JurnalPage() {
                 </article>
               ))}
           </section>
-        </main>
       </div>
 
       {/* TOMBOL TAMBAH */}

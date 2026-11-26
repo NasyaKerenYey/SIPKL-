@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Bell, Menu, X } from "lucide-react";
-import Sidebar from "../component/layout/Sidebar";
 import useAttendance from "../hooks/useAttendance";
 import useProfile from "../hooks/useProfile";
 import AttendanceBanner from "../component/attendance/AttendanceBanner";
@@ -15,8 +14,7 @@ import {
 } from "../utils/attendanceRules";
 
 function Absensi() {
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [showAbsenModal, setShowAbsenModal] = useState(false);
+    const [showAbsenModal, setShowAbsenModal] = useState(false);
 
   const { profile } = useProfile();
   const { now, todayRecord, isSunday, stats, weekDays, history, saveAttendance } = useAttendance({
@@ -56,7 +54,7 @@ function Absensi() {
   };
 
   return (
-    <div className="min-h-screen w-full bg-slate-100 font-poppins text-slate-800 overflow-x-hidden">
+    <div>
       {/* TOAST */}
       <div
         role="status"
@@ -70,21 +68,9 @@ function Absensi() {
           <span className="text-xs font-medium">{toast.message}</span>
         </div>
       </div>
-
-      <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
-
-      <div className="md:pl-24 w-full">
-        <main className="w-full max-w-6xl mx-auto p-4 sm:p-6 lg:p-8 space-y-5 sm:space-y-6 overflow-x-hidden">
+      <div className="space-y-5 sm:space-y-6">
           {/* HEADER */}
           <header className="flex items-center gap-3">
-            <button
-              onClick={() => setIsSidebarOpen((v) => !v)}
-              aria-label={isSidebarOpen ? "Tutup menu" : "Buka menu"}
-              aria-expanded={isSidebarOpen}
-              className="p-2 text-slate-700 hover:text-emerald-700 md:hidden rounded-xl bg-white shadow-sm border border-slate-200 cursor-pointer transition-all active:scale-95 min-h-[44px] min-w-[44px] flex items-center justify-center shrink-0"
-            >
-              {isSidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-            </button>
             <div className="min-w-0">
               <h1 className="text-xl sm:text-2xl font-bold text-slate-900 truncate">Absensi</h1>
               <p className="text-xs text-slate-500 mt-0.5 truncate">
@@ -107,7 +93,6 @@ function Absensi() {
 
           {/* Tanpa prop limit = semua riwayat tampil */}
           <AttendanceHistory history={history} />
-        </main>
       </div>
 
       <AttendanceModal

@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import Sidebar from '../component/layout/Sidebar';
 import { 
   BookOpen, 
   ShieldAlert, 
@@ -54,26 +53,13 @@ const daftarDokumen = [
 ];
 
 function Info() {
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-
+  
   return (
-    <div className="min-h-screen w-full bg-slate-100 font-poppins text-slate-800 overflow-x-hidden">
-      <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
-
-      <div className="md:pl-24 w-full">
-        <main className="w-full max-w-5xl mx-auto p-4 sm:p-6 lg:p-8 space-y-5 sm:space-y-6 overflow-x-hidden">
+    <div>
+      <div className="space-y-5 sm:space-y-6">
           
           {/* HEADER HALAMAN */}
           <header className="flex items-start gap-3">
-            <button
-              type="button"
-              onClick={() => setIsSidebarOpen((v) => !v)}
-              aria-label={isSidebarOpen ? "Tutup menu" : "Buka menu"}
-              aria-expanded={isSidebarOpen}
-              className="p-2 text-slate-700 hover:text-emerald-700 md:hidden rounded-xl bg-white shadow-sm border border-slate-200 cursor-pointer transition-all active:scale-95 min-h-[44px] min-w-[44px] flex items-center justify-center shrink-0"
-            >
-              {isSidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-            </button>
             <div>
               <h1 className="text-xl sm:text-2xl font-bold text-slate-900">Pusat Informasi & Pedoman PKL</h1>
               <p className="text-xs text-slate-500 mt-1">
@@ -204,8 +190,6 @@ function Info() {
               Hubungi Pokja PKL
             </a>
           </div>
-
-        </main>
       </div>
     </div>
   );

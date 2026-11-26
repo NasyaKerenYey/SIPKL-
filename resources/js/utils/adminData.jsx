@@ -72,6 +72,9 @@ function normalizeUserRecord(u) {
     jabatan: u.jabatan ?? p.jabatan ?? "",
     no_telp: u.no_telp ?? p.no_telp ?? "",
     alamat: u.alamat ?? p.alamat ?? "",
+    is_activated: u.is_activated !== undefined ? Boolean(u.is_activated) : true,
+    activated_at: u.activated_at ?? null,
+    activation_expires_at: u.activation_expires_at ?? null,
   };
 }
 
@@ -348,6 +351,12 @@ export const adminApi = {
     };
   },
 
+  importSiswaCsv(file) {
+    const formData = new FormData();
+    formData.append("file", file);
+    return api("/api/admin/siswa/import-csv", { method: "POST", body: formData });
+  },
+
   createUser(payload) {
     return api("/api/admin/users", { method: "POST", body: payload });
   },
@@ -410,6 +419,13 @@ export const adminApi = {
     });
   },
 
+  changePlacementMentor(placementId, payload) {
+    return api(`/api/admin/placements/${placementId}/mentor`, {
+      method: "PATCH",
+      body: payload,
+    });
+  },
+
   transferPlacement(placementId, payload) {
     return api(`/api/admin/placements/${placementId}/transfer`, {
       method: "POST",
@@ -452,6 +468,33 @@ export const adminApi = {
     });
   },
 
+  createPeriod(payload) {
+    return api("/api/admin/periods", { method: "POST", body: payload });
+  },
+
+  closeAndDeactivatePeriod(periodId) {
+    return api(`/api/admin/periods/${periodId}/close-and-deactivate`, { method: "POST" });
+  },
+
+  async exportPeriodCsv(periodId, periodName = "periode") {
+    const token = localStorage.getItem("sipkl_token") || sessionStorage.getItem("sipkl_token") || "";
+    const base = import.meta.env.VITE_API_URL || "";
+    const res = await fetch(`${base}/api/admin/periods/${periodId}/export-csv`, {
+      headers: {
+        Accept: "text/csv",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+    });
+    if (!res.ok) return { ok: false, status: res.status };
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `arsip_pkl_${String(periodName).replace(/[^a-zA-Z0-9_-]+/g, "_").toLowerCase()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    return { ok: true };
+  },
   releaseAssessment(assessmentId) {
     return api(`/api/admin/assessments/${assessmentId}/release`, { method: "POST" });
   },

@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api\Admin;
 
+use Illuminate\Http\Request;
+
 use App\Http\Controllers\Api\BaseController;
 use App\Http\Requests\StoreCompanyHolidayRequest;
 use App\Http\Requests\StoreCompanyScheduleRequest;

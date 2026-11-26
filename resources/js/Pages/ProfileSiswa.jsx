@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import Sidebar from "../component/layout/Sidebar";
 import {
   AlertTriangle,
   Bell,
@@ -119,7 +118,6 @@ function ProfileSiswa() {
   const { profile, updateProfile, refreshProfile } = useProfile();
   const penempatan = profile?.penempatan || null;
 
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [activeTab, setActiveTab] = useState(() =>
     profile?.must_change_password ? "keamanan" : "biodata"
   );
@@ -290,7 +288,7 @@ function ProfileSiswa() {
   }, [penempatan]);
 
   return (
-    <div className="min-h-screen w-full bg-slate-100 font-poppins text-slate-800 overflow-x-hidden">
+    <div>
       <div
         className={`fixed top-4 right-4 left-4 sm:left-auto z-[70] transition-all duration-300 ${
           toast.show ? "opacity-100 translate-y-0" : "opacity-0 -translate-y-4 pointer-events-none"
@@ -307,20 +305,8 @@ function ProfileSiswa() {
           <span className="text-xs font-medium">{toast.message}</span>
         </div>
       </div>
-
-      <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
-
-      <div className="md:pl-24 w-full">
-        <main className="w-full max-w-6xl mx-auto p-4 sm:p-6 lg:p-8 space-y-5 sm:space-y-6 overflow-x-hidden">
+      <div className="space-y-5 sm:space-y-6">
           <header className="flex items-center gap-3">
-            <button
-              onClick={() => setIsSidebarOpen((v) => !v)}
-              aria-label={isSidebarOpen ? "Tutup menu" : "Buka menu"}
-              aria-expanded={isSidebarOpen}
-              className="p-2 text-slate-700 hover:text-emerald-700 md:hidden rounded-xl bg-white shadow-sm border border-slate-200 cursor-pointer transition-all active:scale-95 min-h-[44px] min-w-[44px] flex items-center justify-center shrink-0"
-            >
-              {isSidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-            </button>
             <h1 className="text-xl sm:text-2xl font-bold text-slate-900">Profil Saya</h1>
           </header>
 
@@ -409,19 +395,6 @@ function ProfileSiswa() {
                         <ExternalLink className="w-4 h-4" /> Buka di Google Maps
                       </a>
                     )}
-
-                    <div className="space-y-1.5">
-                      <div className="flex justify-between text-[11px] font-semibold">
-                        <span className="text-slate-500">{pkl.status}</span>
-                        <span className="text-emerald-700">{pkl.percent}%</span>
-                      </div>
-                      <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
-                        <div
-                          className="h-full bg-emerald-500 rounded-full transition-all duration-500"
-                          style={{ width: `${pkl.percent}%` }}
-                        />
-                      </div>
-                    </div>
                   </>
                 ) : (
                   <p className="text-xs text-slate-500">
@@ -432,18 +405,14 @@ function ProfileSiswa() {
             </div>
 
             <div className="lg:col-span-2 bg-white p-4 sm:p-6 rounded-3xl shadow-sm border border-slate-100 space-y-6 min-w-0">
-              <div role="tablist" className="flex gap-2 sm:gap-5 border-b border-slate-100 overflow-x-auto pb-1">
+              <div role="tablist" className="grid grid-cols-3 gap-1.5 rounded-2xl bg-slate-100/90 p-1.5">
                 {TABS.map((tab) => (
                   <button
                     key={tab.id}
                     role="tab"
                     aria-selected={activeTab === tab.id}
                     onClick={() => setActiveTab(tab.id)}
-                    className={`shrink-0 whitespace-nowrap text-xs sm:text-sm font-bold py-2.5 px-3 min-h-[44px] -mb-px border-b-2 transition-all cursor-pointer flex items-center justify-center ${
-                      activeTab === tab.id
-                        ? "text-emerald-600 border-emerald-600"
-                        : "text-slate-400 border-transparent hover:text-slate-600"
-                    }`}
+                    className={`whitespace-nowrap text-xs sm:text-sm font-bold py-2.5 px-3 min-h-[42px] rounded-xl transition-all cursor-pointer flex items-center justify-center ${activeTab === tab.id ? "bg-white text-emerald-700 shadow-xs" : "text-slate-500 hover:text-slate-800"}`}
                   >
                     {tab.label}
                   </button>
@@ -593,76 +562,118 @@ function ProfileSiswa() {
               )}
 
               {activeTab === "keamanan" && (
-                <form onSubmit={submitPassword} className="space-y-4 max-w-sm" noValidate>
-                  <div className="flex items-start gap-2 p-3 bg-slate-50 rounded-xl text-[11px] text-slate-500">
-                    <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                    <span>Gunakan minimal 8 karakter dengan kombinasi huruf dan angka.</span>
-                  </div>
+                <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+                  <form onSubmit={submitPassword} className="xl:col-span-7 space-y-4" noValidate>
+                    <Field label="Password Lama" error={pwErrors.old}>
+                      <PasswordInput
+                        value={pw.old}
+                        onChange={updatePw("old")}
+                        show={showPw}
+                        onToggle={() => setShowPw((v) => !v)}
+                        hasError={!!pwErrors.old}
+                        autoComplete="current-password"
+                      />
+                    </Field>
 
-                  <Field label="Password Lama" error={pwErrors.old}>
-                    <PasswordInput
-                      value={pw.old}
-                      onChange={updatePw("old")}
-                      show={showPw}
-                      onToggle={() => setShowPw((v) => !v)}
-                      hasError={!!pwErrors.old}
-                      autoComplete="current-password"
-                    />
-                  </Field>
+                    <Field label="Password Baru" error={pwErrors.next}>
+                      <PasswordInput
+                        value={pw.next}
+                        onChange={updatePw("next")}
+                        show={showPw}
+                        onToggle={() => setShowPw((v) => !v)}
+                        hasError={!!pwErrors.next}
+                        autoComplete="new-password"
+                      />
+                    </Field>
 
-                  <Field label="Password Baru" error={pwErrors.next}>
-                    <PasswordInput
-                      value={pw.next}
-                      onChange={updatePw("next")}
-                      show={showPw}
-                      onToggle={() => setShowPw((v) => !v)}
-                      hasError={!!pwErrors.next}
-                      autoComplete="new-password"
-                    />
-                  </Field>
-
-                  {pw.next && (
-                    <div className="space-y-1">
-                      <div className="grid grid-cols-4 gap-1">
-                        {[0, 1, 2, 3].map((i) => (
-                          <div
-                            key={i}
-                            className={`h-1.5 rounded-full transition-colors ${
-                              i < strength ? STRENGTH[strength].bar : "bg-slate-200"
-                            }`}
-                          />
-                        ))}
+                    {pw.next && (
+                      <div className="space-y-1">
+                        <div className="grid grid-cols-4 gap-1.5">
+                          {[0, 1, 2, 3].map((i) => (
+                            <div
+                              key={i}
+                              className={`h-1.5 rounded-full transition-colors ${
+                                i < strength ? STRENGTH[strength].bar : "bg-slate-200"
+                              }`}
+                            />
+                          ))}
+                        </div>
+                        <p className="text-[11px] text-slate-500">
+                          Kekuatan sandi: <span className="font-semibold text-slate-700">{STRENGTH[strength].label}</span>
+                        </p>
                       </div>
-                      <p className="text-[11px] text-slate-500">
-                        Kekuatan: {STRENGTH[strength].label}
-                      </p>
+                    )}
+
+                    <Field label="Konfirmasi Password Baru" error={pwErrors.confirm}>
+                      <PasswordInput
+                        value={pw.confirm}
+                        onChange={updatePw("confirm")}
+                        show={showPw}
+                        onToggle={() => setShowPw((v) => !v)}
+                        hasError={!!pwErrors.confirm}
+                        autoComplete="new-password"
+                      />
+                    </Field>
+
+                    <div className="pt-1">
+                      <button
+                        type="submit"
+                        disabled={savingPw}
+                        className="w-full sm:w-auto py-2.5 px-6 min-h-[44px] bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold text-xs rounded-xl transition-colors cursor-pointer flex items-center justify-center gap-2"
+                      >
+                        {savingPw && <Loader2 className="w-4 h-4 animate-spin" />}
+                        {savingPw ? "Menyimpan..." : "Simpan Password"}
+                      </button>
                     </div>
-                  )}
+                  </form>
 
-                  <Field label="Konfirmasi Password Baru" error={pwErrors.confirm}>
-                    <PasswordInput
-                      value={pw.confirm}
-                      onChange={updatePw("confirm")}
-                      show={showPw}
-                      onToggle={() => setShowPw((v) => !v)}
-                      hasError={!!pwErrors.confirm}
-                      autoComplete="new-password"
-                    />
-                  </Field>
+                  <aside className="xl:col-span-5 rounded-2xl border border-slate-200/80 bg-slate-50/90 p-4 sm:p-5 space-y-4 text-xs">
+                    <div className="flex items-start gap-3">
+                      <div className="p-2 rounded-xl bg-emerald-100 text-emerald-700 shrink-0">
+                        <ShieldCheck className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <h3 className="font-bold text-slate-900">Ketentuan Kata Sandi</h3>
+                        <p className="text-[11px] text-slate-500 mt-0.5">
+                          Jaga kerahasiaan akun PKL Anda dari pihak lain.
+                        </p>
+                      </div>
+                    </div>
 
-                  <button
-                    type="submit"
-                    disabled={savingPw}
-                    className="w-full sm:w-auto py-2.5 px-5 min-h-[44px] bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold text-xs rounded-xl transition-colors cursor-pointer flex items-center justify-center gap-2"
-                  >
-                    {savingPw && <Loader2 className="w-4 h-4 animate-spin" />}
-                    {savingPw ? "Menyimpan..." : "Simpan Password"}
-                  </button>
-                </form>
+                    <ul className="space-y-2 text-[11px] text-slate-600">
+                      <li className="flex items-start gap-2">
+                        <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                        <span>Minimal <strong>8 karakter</strong> dengan kombinasi huruf dan angka.</span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                        <span>Wajib memasukkan password lama setiap kali memperbarui sandi.</span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                        <span>Jika lupa password, hubungi Guru Pembimbing atau Admin PKL untuk penerbitan kode pemulihan baru.</span>
+                      </li>
+                    </ul>
+
+                    <div className={`rounded-xl border p-3 text-[11px] ${
+                      profile?.must_change_password
+                        ? "bg-amber-50 border-amber-200 text-amber-800"
+                        : "bg-white border-slate-200 text-slate-600"
+                    }`}>
+                      <span className="font-bold block mb-0.5">
+                        {profile?.must_change_password ? "Status: Menggunakan Sandi Awal" : "Status: Sandi Pribadi Aktif"}
+                      </span>
+                      <span>
+                        {profile?.must_change_password
+                          ? "Segera ganti password sementara Anda sekarang."
+                          : "Akun Anda sudah terlindungi dengan kata sandi pribadi."}
+                      </span>
+                    </div>
+                  </aside>
+                </div>
               )}
             </div>
           </div>
-        </main>
       </div>
     </div>
   );

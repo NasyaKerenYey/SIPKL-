@@ -11,8 +11,19 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
-#[Fillable(['name', 'email', 'password', 'role', 'is_active', 'must_change_password'])]
-#[Hidden(['password', 'remember_token'])]
+#[Fillable([
+    'name',
+    'email',
+    'password',
+    'role',
+    'is_active',
+    'must_change_password',
+    'password_changed_at',
+    'activation_code_hash',
+    'activation_expires_at',
+    'activated_at',
+])]
+#[Hidden(['password', 'remember_token', 'activation_code_hash'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
@@ -25,7 +36,17 @@ class User extends Authenticatable
             'password' => 'hashed',
             'is_active' => 'boolean',
             'must_change_password' => 'boolean',
+            'password_changed_at' => 'datetime',
+            'activation_expires_at' => 'datetime',
+            'activated_at' => 'datetime',
         ];
+    }
+
+    public function isPendingActivation(): bool
+    {
+        return $this->role === 'siswa'
+            && $this->activated_at === null
+            && $this->activation_code_hash !== null;
     }
 
     public function siswa(): HasOne

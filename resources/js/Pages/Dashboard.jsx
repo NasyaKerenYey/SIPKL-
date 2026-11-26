@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { router } from "@inertiajs/react";
 import { Bell, Building2, Menu, X } from "lucide-react";
-import Sidebar from "../component/layout/Sidebar";
 import Logosipkl from "../assets/logo sipkl.png";
 import useAttendance from "../hooks/useAttendance";
 import AttendanceBanner from "../component/attendance/AttendanceBanner";
@@ -132,8 +131,7 @@ function PenempatanCard({ penempatan }) {
 function Dashboard() {
   const { profile } = useProfile();
   const { toast, showToast } = useToast();
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [showAbsenModal, setShowAbsenModal] = useState(false);
+    const [showAbsenModal, setShowAbsenModal] = useState(false);
 
   const {
     now,
@@ -186,7 +184,7 @@ function Dashboard() {
   };
 
   return (
-    <div className="min-h-screen w-full bg-slate-100 font-poppins text-slate-800 overflow-x-hidden">
+    <div>
       {/* TOAST */}
       <div
         role="status"
@@ -202,22 +200,10 @@ function Dashboard() {
           <span className="text-xs font-medium">{toast.message}</span>
         </div>
       </div>
-
-      <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
-
-      <div className="md:pl-24 w-full">
-        <main className="w-full max-w-6xl mx-auto p-4 sm:p-6 lg:p-8 space-y-5 sm:space-y-6 overflow-x-hidden">
-          {/* HEADER */}
-          <header className="flex items-center justify-between gap-3">
+      <div className="space-y-5 sm:space-y-6">
+          {/* HEADER DESKTOP */}
+          <header className="hidden lg:flex items-center justify-between gap-3">
             <div className="flex items-center gap-2 sm:gap-3">
-              <button
-                onClick={() => setIsSidebarOpen((v) => !v)}
-                aria-label={isSidebarOpen ? "Tutup menu" : "Buka menu"}
-                aria-expanded={isSidebarOpen}
-                className="p-2 text-slate-700 hover:text-emerald-700 md:hidden rounded-xl bg-white shadow-sm border border-slate-200 cursor-pointer transition-all active:scale-95 min-h-[44px] min-w-[44px] flex items-center justify-center shrink-0"
-              >
-                {isSidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-              </button>
               <img
                 src={Logosipkl}
                 alt="SIPKL"
@@ -293,7 +279,6 @@ function Dashboard() {
           <PenempatanCard penempatan={penempatan} />
 
           <AttendanceHistory history={history} limit={4} />
-        </main>
       </div>
 
       <AttendanceModal

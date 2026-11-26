@@ -2,12 +2,18 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Http\Controllers\Controller;
-use App\Http\Resources\UserResource;
-use App\Models\User;
 use App\Services\AuditLogger;
+
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use App\Models\User;
+
+use App\Http\Controllers\Controller;
+use App\Http\Resources\UserResource;
+use App\ModelsUser;
+use App\ServicesAuditLogger;
+use Illuminate\HttpRequest;
+use Illuminate\Support\FacadesHash;
 
 class AuthController extends Controller
 {
@@ -18,20 +24,36 @@ class AuthController extends Controller
             'password' => ['required', 'string'],
         ]);
 
-        $user = User::where('email', $credentials['email'])->first();
+        $email = strtolower(trim($credentials['email']));
+        $user = User::where('email', $email)->first();
 
-        if (!$user || !Hash::check($credentials['password'], $user->password)) {
+        if (!$user) {
             return response()->json([
                 'success' => false,
-                'message' => 'Email atau password salah',
+                'message' => 'Email atau password salah.',
             ], 401);
         }
 
         if (!$user->is_active) {
             return response()->json([
                 'success' => false,
-                'message' => 'Akun tidak aktif. Silahkan hubungi Admin.',
+                'message' => 'Akun tidak aktif. Silakan hubungi Admin sekolah.',
             ], 403);
+        }
+
+        if ($user->isPendingActivation()) {
+            return response()->json([
+                'success' => false,
+                'requires_activation' => true,
+                'message' => 'Akun siswa belum diaktivasi. Silakan aktivasi menggunakan email @smk.belajar.id dan kode aktivasi dari Admin.',
+            ], 403);
+        }
+
+        if (!Hash::check($credentials['password'], $user->password)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Email atau password salah.',
+            ], 401);
         }
 
         $token = $user->createToken('sipkl-token')->plainTextToken;
@@ -41,6 +63,103 @@ class AuthController extends Controller
             'message' => 'Login berhasil',
             'data' => [
                 'user' => new UserResource($user->load('siswa', 'guru', 'mentor', 'admin')),
+                'token' => $token,
+            ],
+        ], 200);
+    }
+
+    public function activate(Request $request)
+    {
+        $validated = $request->validate([
+            'email' => [
+                'required',
+                'email',
+                'regex:/^[a-zA-Z0-9._%+-]+@smk\.belajar\.id$/i',
+            ],
+            'activation_code' => ['required', 'string', 'min:6', 'max:32'],
+            'password' => [
+                'required',
+                'string',
+                'min:8',
+                'confirmed',
+                'regex:/^(?=.*[A-Za-z])(?=.*\d).+$/',
+            ],
+        ], [
+            'email.regex' => 'Aktivasi hanya berlaku untuk email siswa @smk.belajar.id.',
+            'password.regex' => 'Password baru wajib minimal 8 karakter dengan kombinasi huruf dan angka.',
+        ]);
+
+        $email = strtolower(trim($validated['email']));
+        $code = strtoupper(trim($validated['activation_code']));
+
+        $user = User::where('email', $email)
+            ->where('role', 'siswa')
+            ->first();
+
+        if (!$user) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Akun siswa dengan email tersebut tidak ditemukan. Hubungi Admin PKL.',
+            ], 422);
+        }
+
+        if (!$user->is_active) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Akun dinonaktifkan oleh Admin sekolah.',
+            ], 403);
+        }
+
+        if (!$user->isPendingActivation()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Akun ini sudah aktif. Silakan langsung masuk menggunakan email dan password Anda.',
+            ], 422);
+        }
+
+        if ($user->activation_expires_at && now()->greaterThan($user->activation_expires_at)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Kode aktivasi sudah kedaluwarsa (batas 14 hari). Minta Admin menerbitkan kode aktivasi baru.',
+            ], 422);
+        }
+
+        if (!Hash::check($code, $user->activation_code_hash)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Kode aktivasi tidak sesuai. Periksa kembali kode dari Admin sekolah.',
+                'errors' => [
+                    'activation_code' => ['Kode aktivasi tidak sesuai.'],
+                ],
+            ], 422);
+        }
+
+        $user->update([
+            'password' => Hash::make($validated['password']),
+            'activation_code_hash' => null,
+            'activation_expires_at' => null,
+            'activated_at' => now(),
+            'password_changed_at' => now(),
+            'must_change_password' => false,
+        ]);
+
+        AuditLogger::record(
+            $user,
+            'student.activated',
+            "Siswa {$user->name} ({$user->email}) berhasil mengaktivasi akun PKL.",
+            $user,
+            $user->email,
+            [],
+            $request
+        );
+
+        $token = $user->createToken('sipkl-token')->plainTextToken;
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Aktivasi akun berhasil. Selamat datang di SIPKL!',
+            'data' => [
+                'user' => new UserResource($user->fresh()->load('siswa', 'guru', 'mentor', 'admin')),
                 'token' => $token,
             ],
         ], 200);
@@ -67,6 +186,7 @@ class AuthController extends Controller
 
         $user->update([
             'password' => Hash::make($validated['password']),
+            'password_changed_at' => now(),
             'must_change_password' => false,
         ]);
 

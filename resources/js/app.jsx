@@ -7,6 +7,7 @@ import GuruGuard from "./component/GuruGuard";
 import GuruLayout from "./component/layout/GuruLayout";
 import AdminGuard from "./component/AdminGuard";
 import AdminLayout from "./component/layout/AdminLayout";
+import StudentLayout from "./component/layout/StudentLayout";
 import Footer from "./component/layout/Footer";
 
 const NAMA_APP = "SIPKL SMKN 2 Pekanbaru";
@@ -86,7 +87,7 @@ const layoutUntuk = (name) => {
     }
     if (HALAMAN_SISWA.includes(name)) {
         return (page) => (
-            <OutletContext.Provider value={page}>
+            <OutletContext.Provider value={<StudentLayout>{page}</StudentLayout>}>
                 <ProtectedRoute />
             </OutletContext.Provider>
         );

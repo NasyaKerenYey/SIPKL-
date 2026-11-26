@@ -41,6 +41,15 @@ class PlacementController extends BaseController
         $placement = DB::transaction(function () use ($request) {
             $data = $request->validated();
             $data['status'] = 'active';
+            if (empty($data['mentor_id']) && !empty($data['perusahaan_id'])) {
+                $defaultMentor = Mentor::where('perusahaan_id', $data['perusahaan_id'])
+                    ->whereHas('user', fn ($q) => $q->where('is_active', true))
+                    ->orderBy('id')
+                    ->first();
+                if ($defaultMentor) {
+                    $data['mentor_id'] = $defaultMentor->id;
+                }
+            }
 
             $placement = Placement::create($data);
 
@@ -151,6 +160,65 @@ class PlacementController extends BaseController
         return $this->successResponse(
             new PlacementResource($placement->fresh(['siswa.user', 'perusahaan', 'pklPeriod', 'teacher.user', 'mentor.user'])),
             'Guru pembimbing berhasil diperbarui tanpa memutus penempatan.'
+        );
+    }
+
+    public function changeMentor(Request $request, Placement $placement)
+    {
+        $validated = $request->validate([
+            'mentor_id' => ['required', 'integer', 'exists:mentors,id'],
+            'effective_date' => ['nullable', 'date'],
+            'reason' => ['required', 'string', 'min:5', 'max:500'],
+        ]);
+
+        if ($placement->status !== 'active') {
+            return $this->errorResponse('Mentor industri hanya dapat diganti pada penempatan aktif.', 422);
+        }
+
+        if ((int) $placement->mentor_id === (int) $validated['mentor_id']) {
+            return $this->errorResponse('Mentor industri yang dipilih sama dengan mentor saat ini.', 422);
+        }
+
+        $newMentor = Mentor::with('user')->findOrFail($validated['mentor_id']);
+        if ((int) $newMentor->perusahaan_id !== (int) $placement->perusahaan_id) {
+            return $this->errorResponse('Mentor yang dipilih tidak terdaftar pada perusahaan penempatan siswa ini.', 422);
+        }
+
+        $effectiveDate = $validated['effective_date'] ?? now()->toDateString();
+
+        DB::transaction(function () use ($placement, $newMentor, $validated, $effectiveDate, $request) {
+            PlacementAssignment::where('placement_id', $placement->id)
+                ->where('role', 'mentor')
+                ->whereNull('end_date')
+                ->update(['end_date' => $effectiveDate]);
+
+            PlacementAssignment::create([
+                'placement_id' => $placement->id,
+                'user_id' => $newMentor->user_id,
+                'role' => 'mentor',
+                'start_date' => $effectiveDate,
+                'assigned_by' => $request->user()?->id,
+            ]);
+
+            $placement->update([
+                'mentor_id' => $newMentor->id,
+            ]);
+
+            $placement->load(['siswa.user', 'perusahaan']);
+            AuditLogger::record(
+                $request->user(),
+                'placement.mentor_changed',
+                "Mengganti mentor industri {$placement->siswa?->user?->name} menjadi {$newMentor->user?->name}.",
+                $placement,
+                $placement->siswa?->user?->name,
+                ['new_mentor_id' => $newMentor->id, 'reason' => $validated['reason']],
+                $request
+            );
+        });
+
+        return $this->successResponse(
+            new PlacementResource($placement->fresh(['siswa.user', 'perusahaan', 'pklPeriod', 'teacher.user', 'mentor.user'])),
+            'Mentor industri berhasil diperbarui.'
         );
     }
 

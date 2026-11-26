@@ -8,11 +8,25 @@ import {
   Lock,
   Pencil,
   Plus,
+  CheckCircle2,
+  Clock,
+  Download,
+  FileSpreadsheet,
   Power,
   Search,
   ShieldAlert,
   ShieldCheck,
+  ArrowUpRight,
+  Briefcase,
+  CalendarRange,
+  Eye,
+  GraduationCap,
+  MapPin,
+  Phone,
+  Upload,
+  UserCheck,
   UserPlus,
+  Users,
   X,
 } from "lucide-react";
 import { getAdminSession } from "../../utils/adminAuth";
@@ -132,6 +146,14 @@ export default function AdminAkun() {
   const [issuedCredential, setIssuedCredential] = useState(null);
   const [copied, setCopied] = useState(false);
 
+  const [csvModalOpen, setCsvModalOpen] = useState(false);
+  const [csvFile, setCsvFile] = useState(null);
+  const [csvUploading, setCsvUploading] = useState(false);
+  const [csvError, setCsvError] = useState("");
+  const [csvResult, setCsvResult] = useState(null);
+
+  const [detailUser, setDetailUser] = useState(null);
+
   useEffect(() => {
     const refresh = () => setState(loadAdminState());
     return onAdminDataChange(refresh);
@@ -144,6 +166,146 @@ export default function AdminAkun() {
     });
     return map;
   }, [state.perusahaans]);
+
+  const userMap = useMemo(() => {
+    const map = {};
+    (state.users || []).forEach((u) => {
+      map[Number(u.id)] = u;
+    });
+    return map;
+  }, [state.users]);
+
+  const detailRelations = useMemo(() => {
+    if (!detailUser) return null;
+    const target = userMap[Number(detailUser.id)] || detailUser;
+    const placements = state.penempatans || [];
+    const assessments = state.penilaianAkhirs || [];
+    const allUsers = state.users || [];
+
+    const enrichPlacement = (p) => {
+      const siswa = userMap[Number(p.siswa_id)] || null;
+      const guru = userMap[Number(p.guru_id)] || null;
+      const company = companyMap[Number(p.perusahaan_id)] || null;
+      const companyMentors = allUsers.filter(
+        (u) =>
+          u.role === "mentor" &&
+          u.is_active &&
+          Number(u.perusahaan_id) === Number(p.perusahaan_id)
+      );
+      const specificMentor = p.mentor_id ? userMap[Number(p.mentor_id)] || null : null;
+      const assessment =
+        assessments.find((a) => Number(a.penempatan_id) === Number(p.id)) || null;
+
+      return {
+        ...p,
+        siswa,
+        guru,
+        company,
+        specificMentor,
+        companyMentors,
+        assessment,
+      };
+    };
+
+    if (target.role === "siswa") {
+      const studentPlacements = placements
+        .filter((p) => Number(p.siswa_id) === Number(target.id))
+        .map(enrichPlacement)
+        .sort((a, b) => Number(b.id) - Number(a.id));
+
+      const activePlacement =
+        studentPlacements.find((p) => p.status === "Aktif") ||
+        studentPlacements[0] ||
+        null;
+      const historyPlacements = studentPlacements.filter(
+        (p) => !activePlacement || Number(p.id) !== Number(activePlacement.id)
+      );
+
+      return {
+        user: target,
+        activePlacement,
+        historyPlacements,
+      };
+    }
+
+    if (target.role === "guru") {
+      const guidedAll = placements
+        .filter((p) => Number(p.guru_id) === Number(target.id))
+        .map(enrichPlacement)
+        .sort((a, b) => Number(b.id) - Number(a.id));
+
+      const activeGuided = guidedAll.filter((p) => p.status === "Aktif");
+      const pastGuided = guidedAll.filter((p) => p.status !== "Aktif");
+
+      const companyGroupMap = {};
+      activeGuided.forEach((p) => {
+        const cid = Number(p.perusahaan_id);
+        if (!companyGroupMap[cid]) {
+          companyGroupMap[cid] = {
+            company: p.company,
+            mentors: p.companyMentors,
+            students: [],
+          };
+        }
+        companyGroupMap[cid].students.push(p);
+      });
+
+      return {
+        user: target,
+        activeGuided,
+        pastGuided,
+        companyGroups: Object.values(companyGroupMap),
+      };
+    }
+
+    if (target.role === "mentor") {
+      const company = target.perusahaan_id
+        ? companyMap[Number(target.perusahaan_id)] || null
+        : null;
+      const coMentors = target.perusahaan_id
+        ? allUsers.filter(
+            (u) =>
+              u.role === "mentor" &&
+              Number(u.perusahaan_id) === Number(target.perusahaan_id) &&
+              Number(u.id) !== Number(target.id)
+          )
+        : [];
+
+      const directPlacements = placements
+        .filter((p) => Number(p.mentor_id) === Number(target.id))
+        .map(enrichPlacement)
+        .sort((a, b) => Number(b.id) - Number(a.id));
+
+      const companyActiveUnassigned = target.perusahaan_id
+        ? placements
+            .filter(
+              (p) =>
+                p.status === "Aktif" &&
+                Number(p.perusahaan_id) === Number(target.perusahaan_id) &&
+                !p.mentor_id
+            )
+            .map(enrichPlacement)
+        : [];
+
+      return {
+        user: target,
+        company,
+        coMentors,
+        activeStudents: directPlacements.filter((p) => p.status === "Aktif"),
+        pastStudents: directPlacements.filter((p) => p.status !== "Aktif"),
+        companyActiveUnassigned,
+      };
+    }
+
+    return {
+      user: target,
+      summary: {
+        activePlacements: placements.filter((p) => p.status === "Aktif").length,
+        activeCompanies: (state.perusahaans || []).filter((c) => c.is_active).length,
+        totalUsers: allUsers.length,
+      },
+    };
+  }, [detailUser, userMap, companyMap, state.penempatans, state.penilaianAkhirs, state.users, state.perusahaans]);
 
   const mentorCountByCompany = useMemo(() => {
     const counts = {};
@@ -164,7 +326,8 @@ export default function AdminAkun() {
       guru: users.filter((u) => u.role === "guru").length,
       mentor: users.filter((u) => u.role === "mentor").length,
       admin: users.filter((u) => u.role === "admin").length,
-      tempPwd: users.filter((u) => u.must_change_password).length,
+      tempPwd: users.filter((u) => u.role !== "siswa" && u.must_change_password).length,
+      pendingActivation: users.filter((u) => u.role === "siswa" && u.is_activated === false).length,
     };
   }, [state.users]);
 
@@ -174,7 +337,8 @@ export default function AdminAkun() {
       if (roleFilter !== "all" && u.role !== roleFilter) return false;
       if (statusFilter === "active" && !u.is_active) return false;
       if (statusFilter === "inactive" && u.is_active) return false;
-      if (statusFilter === "temp" && !u.must_change_password) return false;
+      if (statusFilter === "temp" && (u.role === "siswa" || !u.must_change_password)) return false;
+      if (statusFilter === "pending_activation" && !(u.role === "siswa" && u.is_activated === false)) return false;
 
       if (!q) return true;
       const companyName = u.perusahaan_id ? companyMap[Number(u.perusahaan_id)]?.nama || "" : "";
@@ -254,6 +418,10 @@ export default function AdminAkun() {
     }
 
     if (form.role === "siswa") {
+      if (!/^[a-zA-Z0-9._%+-]+@smk\.belajar\.id$/i.test(email)) {
+        setFormError("Email siswa wajib menggunakan akun belajar.id (@smk.belajar.id).");
+        return;
+      }
       if (!/^\d{10}$/.test(form.nisn.trim())) {
         setFormError("NISN wajib terdiri dari tepat 10 digit angka.");
         return;
@@ -329,15 +497,21 @@ export default function AdminAkun() {
           return;
         }
         const apiData = res.data?.data || {};
+        const activationCode = apiData.activation_code;
         const tempPassword = apiData.temporary_password;
+        const secret = activationCode || tempPassword;
         await syncAdminFromApi();
-        if (tempPassword) {
+        if (secret) {
           setIssuedCredential({
-            title: "Akun Berhasil Diterbitkan",
+            title: activationCode
+              ? "Akun Siswa & Kode Aktivasi 14 Hari Diterbitkan"
+              : "Akun Berhasil Diterbitkan",
             name,
             email,
             roleLabel: ROLE_META[form.role]?.label || form.role,
-            tempPassword,
+            isActivationCode: Boolean(activationCode),
+            expiresAt: apiData.activation_expires_at || null,
+            tempPassword: secret,
           });
           setCopied(false);
         }
@@ -357,16 +531,23 @@ export default function AdminAkun() {
       return;
     }
 
-    const tempPassword = res.data?.data?.temporary_password;
+    const apiData = res.data?.data || {};
+    const activationCode = apiData.activation_code;
+    const tempPassword = apiData.temporary_password;
+    const secret = activationCode || tempPassword;
     await syncAdminFromApi();
 
-    if (tempPassword) {
+    if (secret) {
       setIssuedCredential({
-        title: "Password Sementara Berhasil Dibuat",
+        title: activationCode
+          ? "Kode Aktivasi 14 Hari Berhasil Diterbitkan Ulang"
+          : "Password Sementara Berhasil Dibuat",
         name: user.name,
         email: user.email,
         roleLabel: ROLE_META[user.role]?.label || user.role,
-        tempPassword,
+        isActivationCode: Boolean(activationCode),
+        expiresAt: apiData.activation_expires_at || null,
+        tempPassword: secret,
       });
       setCopied(false);
     }
@@ -384,11 +565,80 @@ export default function AdminAkun() {
     await syncAdminFromApi();
   }
 
+  function formatShortDate(isoStr) {
+    if (!isoStr) return "-";
+    const d = new Date(isoStr);
+    if (Number.isNaN(d.getTime())) return "-";
+    return d.toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" });
+  }
+
   function copyCredentialText() {
     if (!issuedCredential) return;
-    const text = `Akun SIPKL (${issuedCredential.roleLabel})\nNama: ${issuedCredential.name}\nEmail: ${issuedCredential.email}\nPassword Sementara: ${issuedCredential.tempPassword}\n(Wajib ganti password saat login pertama)`;
+    const text = issuedCredential.isActivationCode
+      ? `Aktivasi Akun SIPKL (Siswa PKL)\nNama: ${issuedCredential.name}\nEmail Belajar.id: ${issuedCredential.email}\nKode Aktivasi (Berlaku 14 Hari): ${issuedCredential.tempPassword}\nBuka halaman Login -> pilih tab "Aktivasi Siswa" untuk membuat password baru.`
+      : `Akun SIPKL (${issuedCredential.roleLabel})\nNama: ${issuedCredential.name}\nEmail: ${issuedCredential.email}\nPassword Sementara: ${issuedCredential.tempPassword}\n(Wajib ganti password saat login pertama)`;
     navigator.clipboard?.writeText(text);
     setCopied(true);
+  }
+
+  function downloadCsvTemplate() {
+    const csvContent = [
+      "nama,nisn,email,kelas,jurusan,no_telp",
+      "Ahmad Fauzan,0081234567,ahmad.fauzan12@smk.belajar.id,XI PPLG 1,PPLG,081234567890",
+      "Siti Rahmawati,0081234568,siti.rahmawati34@smk.belajar.id,XI TJKT 2,TJKT,082198765432",
+    ].join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "template_impor_siswa_sipkl.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function handleImportCsv(e) {
+    e.preventDefault();
+    if (!csvFile) {
+      setCsvError("Pilih file CSV data siswa terlebih dahulu.");
+      return;
+    }
+    setCsvError("");
+    setCsvUploading(true);
+    try {
+      const res = await adminApi.importSiswaCsv(csvFile);
+      if (!res || !res.ok) {
+        setCsvError(res?.data?.message || "Gagal mengimpor file CSV siswa.");
+        return;
+      }
+      setCsvResult(res.data?.data || null);
+      await syncAdminFromApi();
+    } finally {
+      setCsvUploading(false);
+    }
+  }
+
+  function downloadImportedCodesCsv() {
+    const rows = csvResult?.created || [];
+    if (!rows.length) return;
+    const header = "nama,nisn,email,kelas,jurusan,kode_aktivasi_14_hari,berlaku_hingga";
+    const body = rows.map((r) =>
+      [
+        `"${String(r.name || "").replace(/"/g, '""')}"`,
+        r.nisn,
+        r.email,
+        `"${String(r.kelas || "").replace(/"/g, '""')}"`,
+        `"${String(r.jurusan || "").replace(/"/g, '""')}"`,
+        r.activation_code,
+        formatShortDate(r.activation_expires_at),
+      ].join(",")
+    );
+    const blob = new Blob([[header, ...body].join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `kode_aktivasi_siswa_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
   }
 
   return (
@@ -409,14 +659,30 @@ export default function AdminAkun() {
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => openCreateModal(roleFilter)}
-            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-slate-800"
-          >
-            <UserPlus className="h-4 w-4" />
-            Terbitkan Akun Baru
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setCsvFile(null);
+                setCsvError("");
+                setCsvResult(null);
+                setCsvModalOpen(true);
+              }}
+              className="inline-flex items-center justify-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100"
+            >
+              <Upload className="h-4 w-4" />
+              Impor CSV Siswa
+            </button>
+
+            <button
+              type="button"
+              onClick={() => openCreateModal(roleFilter)}
+              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-slate-800"
+            >
+              <UserPlus className="h-4 w-4" />
+              Terbitkan Akun Baru
+            </button>
+          </div>
         </div>
 
         {/* Banner Kredensial Sementara */}
@@ -428,11 +694,16 @@ export default function AdminAkun() {
                 {issuedCredential.title} — {issuedCredential.name} ({issuedCredential.roleLabel})
               </div>
               <p className="text-xs text-emerald-800">
-                Email: <span className="font-semibold">{issuedCredential.email}</span> • Password Sementara:{" "}
+                Email: <span className="font-semibold">{issuedCredential.email}</span> •{" "}
+                {issuedCredential.isActivationCode ? "Kode Aktivasi (14 Hari):" : "Password Sementara:"}{" "}
                 <code className="rounded bg-white px-2 py-0.5 font-mono font-bold text-emerald-900">
                   {issuedCredential.tempPassword}
                 </code>{" "}
-                <span className="text-[11px] text-emerald-700">(Wajib ganti password saat login pertama)</span>
+                <span className="text-[11px] text-emerald-700">
+                  {issuedCredential.isActivationCode
+                    ? `(Berlaku s/d ${formatShortDate(issuedCredential.expiresAt)} • Hanya tampil sekali)`
+                    : "(Wajib ganti password saat login pertama)"}
+                </span>
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -523,6 +794,7 @@ export default function AdminAkun() {
               <option value="all">Semua Status</option>
               <option value="active">Aktif</option>
               <option value="inactive">Nonaktif</option>
+              <option value="pending_activation">Belum Aktivasi ({counts.pendingActivation})</option>
               <option value="temp">Password Sementara ({counts.tempPwd})</option>
             </select>
 
@@ -567,9 +839,16 @@ export default function AdminAkun() {
                   const isAdminRow = user.role === "admin";
 
                   return (
-                    <tr key={user.id} className="hover:bg-slate-50/70">
+                    <tr
+                      key={user.id}
+                      onClick={() => setDetailUser(user)}
+                      className="cursor-pointer transition hover:bg-slate-50/90"
+                    >
                       <td className="py-3.5 pr-4">
-                        <p className="font-semibold text-slate-900">{user.name}</p>
+                        <div className="flex items-center gap-1.5">
+                          <p className="font-semibold text-slate-900">{user.name}</p>
+                          <ArrowUpRight className="h-3.5 w-3.5 text-slate-400" />
+                        </div>
                         <p className="text-[11px] text-slate-500">{user.email}</p>
                         {user.no_telp && (
                           <p className="text-[11px] text-slate-400">{user.no_telp}</p>
@@ -632,22 +911,60 @@ export default function AdminAkun() {
                           >
                             {user.is_active ? "Aktif" : "Nonaktif"}
                           </span>
-                          {user.must_change_password && (
-                            <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
-                              <ShieldAlert className="h-3 w-3" />
-                              Password Sementara
-                            </span>
+                          {user.role === "siswa" ? (
+                            user.is_activated === false ? (
+                              <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
+                                <Clock className="h-3 w-3" />
+                                Menunggu Aktivasi
+                                {user.activation_expires_at ? ` (s/d ${formatShortDate(user.activation_expires_at)})` : ""}
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-sky-700">
+                                <CheckCircle2 className="h-3 w-3" />
+                                Teraktivasi
+                              </span>
+                            )
+                          ) : (
+                            user.must_change_password && (
+                              <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
+                                <ShieldAlert className="h-3 w-3" />
+                                Password Sementara
+                              </span>
+                            )
                           )}
                         </div>
                       </td>
 
-                      <td className="py-3.5 pl-3 text-right">
+                      <td
+                        className="py-3.5 pl-3 text-right"
+                        onClick={(e) => e.stopPropagation()}
+                      >
                         {isAdminRow ? (
-                          <span className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-500">
-                            Akun Terproteksi
-                          </span>
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setDetailUser(user)}
+                              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                            >
+                              <Eye className="h-3 w-3" />
+                              Detail
+                            </button>
+                            <span className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-500">
+                              Terproteksi
+                            </span>
+                          </div>
                         ) : (
                           <div className="inline-flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setDetailUser(user)}
+                              className="inline-flex items-center gap-1 rounded-xl border border-indigo-200 bg-indigo-50/70 px-2.5 py-1.5 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100"
+                              title="Lihat detail & relasi akun"
+                            >
+                              <Eye className="h-3 w-3" />
+                              Detail
+                            </button>
+
                             <button
                               type="button"
                               onClick={() => openEditModal(user)}
@@ -665,7 +982,7 @@ export default function AdminAkun() {
                               title="Terbitkan password sementara baru"
                             >
                               <KeyRound className="h-3 w-3" />
-                              Reset PW
+                              {user.role === "siswa" ? "Kode Baru" : "Reset PW"}
                             </button>
 
                             <button
@@ -765,15 +1082,22 @@ export default function AdminAkun() {
                 </div>
 
                 <div>
-                  <label className="mb-1 block font-semibold text-slate-700">Email Login *</label>
+                  <label className="mb-1 block font-semibold text-slate-700">
+                    {form.role === "siswa" ? "Email Belajar.id *" : "Email Login *"}
+                  </label>
                   <input
                     type="email"
                     value={form.email}
                     onChange={(e) => setForm({ ...form, email: e.target.value })}
-                    placeholder="nama@domain.id"
+                    placeholder={form.role === "siswa" ? "nama@smk.belajar.id" : "nama@domain.id"}
                     className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-800"
                     required
                   />
+                  {form.role === "siswa" && (
+                    <p className="mt-1 text-[10px] text-emerald-700">
+                      Wajib domain @smk.belajar.id • Kode aktivasi 14 hari dibuat otomatis.
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -934,6 +1258,594 @@ export default function AdminAkun() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Detail & Relasi Pengguna */}
+      {detailUser && detailRelations && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          onClick={() => setDetailUser(null)}
+        >
+          <div
+            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-slate-200 bg-white p-6 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header Modal */}
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                      (ROLE_META[detailRelations.user.role] || ROLE_META.siswa).badge
+                    }`}
+                  >
+                    {(ROLE_META[detailRelations.user.role] || ROLE_META.siswa).label}
+                  </span>
+                  <span
+                    className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                      detailRelations.user.is_active
+                        ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                        : "border-rose-200 bg-rose-50 text-rose-700"
+                    }`}
+                  >
+                    {detailRelations.user.is_active ? "Aktif" : "Nonaktif"}
+                  </span>
+                </div>
+                <h2 className="text-lg font-bold text-slate-900">{detailRelations.user.name}</h2>
+                <p className="text-xs text-slate-500">{detailRelations.user.email}</p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                {detailRelations.user.role !== "admin" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const u = detailRelations.user;
+                      setDetailUser(null);
+                      openEditModal(u);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    Edit Akun
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setDetailUser(null)}
+                  className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-4 space-y-5 text-xs">
+              {/* Biodata & Identitas Dasar */}
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                <div className="rounded-2xl border border-slate-200/70 bg-slate-50/70 p-3">
+                  <p className="text-[11px] text-slate-400">No. Telepon / WhatsApp</p>
+                  <p className="mt-0.5 flex items-center gap-1.5 font-semibold text-slate-800">
+                    <Phone className="h-3.5 w-3.5 text-slate-400" />
+                    {detailRelations.user.no_telp || "-"}
+                  </p>
+                </div>
+
+                {detailRelations.user.role === "siswa" && (
+                  <>
+                    <div className="rounded-2xl border border-slate-200/70 bg-slate-50/70 p-3">
+                      <p className="text-[11px] text-slate-400">NISN</p>
+                      <p className="mt-0.5 font-mono font-semibold text-slate-800">
+                        {detailRelations.user.nisn || "-"}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-slate-200/70 bg-slate-50/70 p-3">
+                      <p className="text-[11px] text-slate-400">Kelas & Jurusan</p>
+                      <p className="mt-0.5 font-semibold text-slate-800">
+                        {[detailRelations.user.kelas, detailRelations.user.jurusan]
+                          .filter(Boolean)
+                          .join(" • ") || "-"}
+                      </p>
+                    </div>
+                  </>
+                )}
+
+                {detailRelations.user.role === "guru" && (
+                  <>
+                    <div className="rounded-2xl border border-slate-200/70 bg-slate-50/70 p-3">
+                      <p className="text-[11px] text-slate-400">NIP / NUPTK</p>
+                      <p className="mt-0.5 font-mono font-semibold text-slate-800">
+                        {detailRelations.user.nip || detailRelations.user.nuptk || "-"}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-slate-200/70 bg-slate-50/70 p-3">
+                      <p className="text-[11px] text-slate-400">Bidang Keahlian</p>
+                      <p className="mt-0.5 font-semibold text-slate-800">
+                        {detailRelations.user.bidang_keahlian || "-"}
+                      </p>
+                    </div>
+                  </>
+                )}
+
+                {detailRelations.user.role === "mentor" && (
+                  <>
+                    <div className="rounded-2xl border border-slate-200/70 bg-slate-50/70 p-3">
+                      <p className="text-[11px] text-slate-400">Jabatan</p>
+                      <p className="mt-0.5 font-semibold text-slate-800">
+                        {detailRelations.user.jabatan || "Mentor Industri"}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-slate-200/70 bg-slate-50/70 p-3">
+                      <p className="text-[11px] text-slate-400">No. Surat Balasan</p>
+                      <p className="mt-0.5 font-mono font-semibold text-slate-800">
+                        {detailRelations.user.nomor_surat_balasan || "-"}
+                      </p>
+                    </div>
+                  </>
+                )}
+
+                {detailRelations.user.role === "admin" && (
+                  <div className="rounded-2xl border border-slate-200/70 bg-slate-50/70 p-3 sm:col-span-2">
+                    <p className="text-[11px] text-slate-400">Peran & Wewenang</p>
+                    <p className="mt-0.5 font-semibold text-slate-800">
+                      {detailRelations.user.jabatan || "Pokja PKL Sekolah"}
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {/* RELASI SISWA */}
+              {detailRelations.user.role === "siswa" && (
+                <div className="space-y-4">
+                  <h3 className="text-xs font-bold tracking-wide text-slate-500 uppercase">
+                    Relasi Penempatan & Pembimbingan PKL
+                  </h3>
+
+                  {!detailRelations.activePlacement ? (
+                    <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-800">
+                      Siswa ini belum memiliki data penempatan PKL. Atur penempatannya melalui menu{" "}
+                      <strong>Penempatan Siswa</strong>.
+                    </div>
+                  ) : (
+                    <div className="space-y-3 rounded-2xl border border-emerald-200/80 bg-emerald-50/40 p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <Building2 className="h-4 w-4 text-sky-600" />
+                          <span className="text-sm font-bold text-slate-900">
+                            {detailRelations.activePlacement.company?.nama || "Perusahaan Mitra"}
+                          </span>
+                        </div>
+                        <span className="rounded-full border border-emerald-200 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+                          Status: {detailRelations.activePlacement.status} •{" "}
+                          {detailRelations.activePlacement.tahun_ajaran}
+                        </span>
+                      </div>
+
+                      {detailRelations.activePlacement.company?.alamat && (
+                        <p className="flex items-start gap-1.5 text-[11px] text-slate-600">
+                          <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
+                          <span>{detailRelations.activePlacement.company.alamat}</span>
+                        </p>
+                      )}
+
+                      <div className="flex flex-wrap gap-3 text-[11px] text-slate-600">
+                        <span className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 border border-slate-200/70">
+                          <CalendarRange className="h-3.5 w-3.5 text-emerald-600" />
+                          Mulai: <strong>{detailRelations.activePlacement.tanggal_mulai || "-"}</strong>
+                          {detailRelations.activePlacement.tanggal_selesai
+                            ? ` s.d. ${detailRelations.activePlacement.tanggal_selesai}`
+                            : ""}
+                        </span>
+                        {detailRelations.activePlacement.company && (
+                          <span className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 border border-slate-200/70">
+                            <Clock className="h-3.5 w-3.5 text-sky-600" />
+                            {detailRelations.activePlacement.company.mode_kerja} (
+                            {detailRelations.activePlacement.company.jam_masuk}–
+                            {detailRelations.activePlacement.company.jam_pulang})
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Kartu Guru & Mentor (Bisa diklik untuk berpindah detail) */}
+                      <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2">
+                        <div className="rounded-2xl border border-slate-200/80 bg-white p-3">
+                          <p className="flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
+                            <GraduationCap className="h-3.5 w-3.5 text-indigo-600" />
+                            Guru Pembimbing (Sekolah)
+                          </p>
+                          {detailRelations.activePlacement.guru ? (
+                            <button
+                              type="button"
+                              onClick={() => setDetailUser(detailRelations.activePlacement.guru)}
+                              className="mt-1 flex w-full items-center justify-between text-left group"
+                            >
+                              <div>
+                                <p className="font-bold text-indigo-700 group-hover:underline">
+                                  {detailRelations.activePlacement.guru.name}
+                                </p>
+                                <p className="text-[11px] text-slate-500">
+                                  {detailRelations.activePlacement.guru.no_telp ||
+                                    detailRelations.activePlacement.guru.email}
+                                </p>
+                              </div>
+                              <ArrowUpRight className="h-4 w-4 text-indigo-400" />
+                            </button>
+                          ) : (
+                            <p className="mt-1 font-semibold text-slate-600">Belum ditentukan</p>
+                          )}
+                        </div>
+
+                        <div className="rounded-2xl border border-slate-200/80 bg-white p-3">
+                          <p className="flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
+                            <UserCheck className="h-3.5 w-3.5 text-sky-600" />
+                            Mentor Industri (Lapangan)
+                          </p>
+                          {detailRelations.activePlacement.specificMentor ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDetailUser(detailRelations.activePlacement.specificMentor)
+                              }
+                              className="mt-1 flex w-full items-center justify-between text-left group"
+                            >
+                              <div>
+                                <p className="font-bold text-sky-700 group-hover:underline">
+                                  {detailRelations.activePlacement.specificMentor.name}
+                                </p>
+                                <p className="text-[11px] text-slate-500">
+                                  {detailRelations.activePlacement.specificMentor.jabatan ||
+                                    "Mentor Industri"}
+                                </p>
+                              </div>
+                              <ArrowUpRight className="h-4 w-4 text-sky-400" />
+                            </button>
+                          ) : detailRelations.activePlacement.companyMentors.length > 0 ? (
+                            <div className="mt-1 space-y-1">
+                              {detailRelations.activePlacement.companyMentors.map((m) => (
+                                <button
+                                  key={m.id}
+                                  type="button"
+                                  onClick={() => setDetailUser(m)}
+                                  className="flex w-full items-center justify-between text-left text-sky-700 hover:underline"
+                                >
+                                  <span className="font-bold">{m.name}</span>
+                                  <ArrowUpRight className="h-3.5 w-3.5" />
+                                </button>
+                              ))}
+                            </div>
+                          ) : (
+                            <p className="mt-1 font-semibold text-amber-700">
+                              Belum ada mentor aktif di DUDI ini
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between rounded-xl border border-slate-200/70 bg-white px-3 py-2 text-[11px]">
+                        <span className="text-slate-500">Status Nilai Akhir PKL</span>
+                        <span className="font-bold text-slate-900">
+                          {detailRelations.activePlacement.assessment?.nilai_akhir !== null &&
+                          detailRelations.activePlacement.assessment?.nilai_akhir !== undefined
+                            ? `${detailRelations.activePlacement.assessment.nilai_akhir} (Sudah Final)`
+                            : "Belum Difinalisasi"}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  {detailRelations.historyPlacements.length > 0 && (
+                    <div className="space-y-2">
+                      <p className="text-[11px] font-bold text-slate-500 uppercase">
+                        Riwayat Penempatan Sebelumnya ({detailRelations.historyPlacements.length})
+                      </p>
+                      {detailRelations.historyPlacements.map((hp) => (
+                        <div
+                          key={hp.id}
+                          className="rounded-2xl border border-slate-200 bg-slate-50 p-3 text-[11px]"
+                        >
+                          <div className="flex items-center justify-between font-semibold text-slate-800">
+                            <span>{hp.company?.nama || "-"}</span>
+                            <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px]">
+                              {hp.status}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-slate-500">
+                            {hp.tanggal_mulai} s.d. {hp.tanggal_selesai || "-"}
+                            {hp.alasan_perubahan ? ` • ${hp.alasan_perubahan}` : ""}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* RELASI GURU PEMBIMBING */}
+              {detailRelations.user.role === "guru" && (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="rounded-2xl border border-indigo-200/80 bg-indigo-50/50 p-3.5">
+                      <p className="text-[11px] font-medium text-indigo-700">
+                        Siswa Bimbingan Aktif
+                      </p>
+                      <p className="mt-1 text-lg font-bold text-indigo-950">
+                        {detailRelations.activeGuided.length} Siswa
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-sky-200/80 bg-sky-50/50 p-3.5">
+                      <p className="text-[11px] font-medium text-sky-700">
+                        Perusahaan Mitra (DUDI)
+                      </p>
+                      <p className="mt-1 text-lg font-bold text-sky-950">
+                        {detailRelations.companyGroups.length} Instansi
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Relasi Perusahaan & Mentor Pendamping */}
+                  <div className="space-y-2">
+                    <h3 className="text-xs font-bold tracking-wide text-slate-500 uppercase">
+                      Relasi DUDI & Mentor Industri Pendamping
+                    </h3>
+                    {detailRelations.companyGroups.length === 0 ? (
+                      <p className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-slate-500">
+                        Belum ada perusahaan mitra yang terhubung ke guru pembimbing ini.
+                      </p>
+                    ) : (
+                      <div className="space-y-2.5">
+                        {detailRelations.companyGroups.map((grp, idx) => (
+                          <div
+                            key={grp.company?.id || idx}
+                            className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div>
+                                <p className="flex items-center gap-1.5 font-bold text-slate-900">
+                                  <Building2 className="h-4 w-4 text-sky-600" />
+                                  {grp.company?.nama || "Perusahaan Mitra"}
+                                </p>
+                                <p className="mt-0.5 text-[11px] text-slate-500">
+                                  {grp.company?.alamat || "-"}
+                                </p>
+                              </div>
+                              <span className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[10px] font-semibold text-slate-700">
+                                {grp.students.length} Siswa
+                              </span>
+                            </div>
+
+                            <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-slate-200/70 pt-2 text-[11px]">
+                              <span className="text-slate-500">Mentor Industri:</span>
+                              {grp.mentors.length > 0 ? (
+                                grp.mentors.map((m) => (
+                                  <button
+                                    key={m.id}
+                                    type="button"
+                                    onClick={() => setDetailUser(m)}
+                                    className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2 py-0.5 font-semibold text-sky-700 hover:bg-sky-100"
+                                  >
+                                    {m.name}
+                                    <ArrowUpRight className="h-3 w-3" />
+                                  </button>
+                                ))
+                              ) : (
+                                <span className="font-medium text-amber-700">
+                                  Belum ada mentor aktif
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Daftar Siswa Bimbingan */}
+                  <div className="space-y-2">
+                    <h3 className="text-xs font-bold tracking-wide text-slate-500 uppercase">
+                      Daftar Siswa Bimbingan ({detailRelations.activeGuided.length})
+                    </h3>
+                    {detailRelations.activeGuided.length === 0 ? (
+                      <p className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-slate-500">
+                        Belum ada siswa aktif yang dibimbing.
+                      </p>
+                    ) : (
+                      <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white">
+                        {detailRelations.activeGuided.map((p) => (
+                          <div
+                            key={p.id}
+                            className="flex flex-col justify-between gap-2 p-3 sm:flex-row sm:items-center"
+                          >
+                            <div>
+                              {p.siswa ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setDetailUser(p.siswa)}
+                                  className="inline-flex items-center gap-1 font-bold text-slate-900 hover:text-emerald-700 hover:underline"
+                                >
+                                  {p.siswa.name}
+                                  <ArrowUpRight className="h-3.5 w-3.5 text-slate-400" />
+                                </button>
+                              ) : (
+                                <p className="font-bold text-slate-900">Siswa #{p.siswa_id}</p>
+                              )}
+                              <p className="text-[11px] text-slate-500">
+                                NISN: {p.siswa?.nisn || "-"} • {p.siswa?.kelas || "-"}
+                              </p>
+                            </div>
+                            <div className="text-left sm:text-right">
+                              <p className="font-semibold text-sky-700">
+                                {p.company?.nama || "-"}
+                              </p>
+                              <p className="text-[11px] text-slate-500">
+                                Mentor: {p.specificMentor?.name || p.companyMentors[0]?.name || "-"}
+                              </p>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* RELASI MENTOR INDUSTRI */}
+              {detailRelations.user.role === "mentor" && (
+                <div className="space-y-4">
+                  {/* Detail Perusahaan Tempat Mentor Bekerja */}
+                  <div className="space-y-2">
+                    <h3 className="text-xs font-bold tracking-wide text-slate-500 uppercase">
+                      Detail Perusahaan Mitra (DUDI)
+                    </h3>
+                    {!detailRelations.company ? (
+                      <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-amber-800">
+                        Mentor ini belum ditautkan ke perusahaan mitra mana pun.
+                      </div>
+                    ) : (
+                      <div className="space-y-2.5 rounded-2xl border border-sky-200/80 bg-sky-50/40 p-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <Briefcase className="h-4 w-4 text-sky-600" />
+                            <span className="text-sm font-bold text-slate-900">
+                              {detailRelations.company.nama}
+                            </span>
+                          </div>
+                          <span className="rounded-full border border-sky-200 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-sky-700">
+                            {detailRelations.company.bidang_usaha || "Mitra Industri"}
+                          </span>
+                        </div>
+
+                        <p className="flex items-start gap-1.5 text-[11px] text-slate-600">
+                          <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
+                          <span>{detailRelations.company.alamat || "-"}</span>
+                        </p>
+
+                        <div className="flex flex-wrap gap-2 text-[11px] text-slate-600">
+                          <span className="rounded-lg border border-slate-200/70 bg-white px-2.5 py-1">
+                            Jadwal: <strong>{detailRelations.company.mode_kerja}</strong> (
+                            {detailRelations.company.jam_masuk}–
+                            {detailRelations.company.jam_pulang})
+                          </span>
+                          <span className="rounded-lg border border-slate-200/70 bg-white px-2.5 py-1">
+                            Telp: <strong>{detailRelations.company.no_telp || "-"}</strong>
+                          </span>
+                          <span className="rounded-lg border border-slate-200/70 bg-white px-2.5 py-1">
+                            Email: <strong>{detailRelations.company.email || "-"}</strong>
+                          </span>
+                        </div>
+
+                        {detailRelations.coMentors.length > 0 && (
+                          <div className="flex flex-wrap items-center gap-1.5 border-t border-sky-200/60 pt-2 text-[11px]">
+                            <span className="text-slate-500">Rekan Mentor di Kantor Ini:</span>
+                            {detailRelations.coMentors.map((cm) => (
+                              <button
+                                key={cm.id}
+                                type="button"
+                                onClick={() => setDetailUser(cm)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-white px-2 py-0.5 font-semibold text-sky-700 hover:bg-sky-50"
+                              >
+                                {cm.name}
+                                <ArrowUpRight className="h-3 w-3" />
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Daftar Siswa yang Dipegang Mentor */}
+                  <div className="space-y-2">
+                    <h3 className="text-xs font-bold tracking-wide text-slate-500 uppercase">
+                      Siswa PKL yang Dibimbing ({detailRelations.activeStudents.length})
+                    </h3>
+                    {detailRelations.activeStudents.length === 0 ? (
+                      <p className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-slate-500">
+                        Belum ada siswa aktif yang ditugaskan khusus ke mentor ini.
+                      </p>
+                    ) : (
+                      <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white">
+                        {detailRelations.activeStudents.map((p) => (
+                          <div
+                            key={p.id}
+                            className="flex flex-col justify-between gap-2 p-3 sm:flex-row sm:items-center"
+                          >
+                            <div>
+                              {p.siswa ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setDetailUser(p.siswa)}
+                                  className="inline-flex items-center gap-1 font-bold text-slate-900 hover:text-emerald-700 hover:underline"
+                                >
+                                  {p.siswa.name}
+                                  <ArrowUpRight className="h-3.5 w-3.5 text-slate-400" />
+                                </button>
+                              ) : (
+                                <p className="font-bold text-slate-900">Siswa #{p.siswa_id}</p>
+                              )}
+                              <p className="text-[11px] text-slate-500">
+                                NISN: {p.siswa?.nisn || "-"} • {p.siswa?.kelas || "-"} • Mulai{" "}
+                                {p.tanggal_mulai}
+                              </p>
+                            </div>
+                            <div className="text-left sm:text-right">
+                              <p className="text-[11px] text-slate-400">Guru Pembimbing</p>
+                              {p.guru ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setDetailUser(p.guru)}
+                                  className="inline-flex items-center gap-1 font-semibold text-indigo-700 hover:underline"
+                                >
+                                  {p.guru.name}
+                                  <ArrowUpRight className="h-3 w-3" />
+                                </button>
+                              ) : (
+                                <p className="font-semibold text-slate-600">-</p>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* RELASI ADMIN */}
+              {detailRelations.user.role === "admin" && (
+                <div className="grid grid-cols-3 gap-3">
+                  <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5">
+                    <p className="text-[11px] text-slate-500">Total Akun</p>
+                    <p className="mt-1 text-base font-bold text-slate-900">
+                      {detailRelations.summary.totalUsers} Pengguna
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5">
+                    <p className="text-[11px] text-slate-500">DUDI Aktif</p>
+                    <p className="mt-1 text-base font-bold text-sky-700">
+                      {detailRelations.summary.activeCompanies} Mitra
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5">
+                    <p className="text-[11px] text-slate-500">Penempatan Aktif</p>
+                    <p className="mt-1 text-base font-bold text-emerald-700">
+                      {detailRelations.summary.activePlacements} Siswa
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="mt-5 flex justify-end border-t border-slate-100 pt-4">
+              <button
+                type="button"
+                onClick={() => setDetailUser(null)}
+                className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+              >
+                Tutup
+              </button>
+            </div>
           </div>
         </div>
       )}

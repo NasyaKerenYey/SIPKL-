@@ -4,18 +4,35 @@ namespace App\Http\Requests;
 
 use Illuminate\Validation\Rule;
 
+use Illuminate\ValidationRule;
+
 class UpdateUserRequest extends BaseFormRequest
 {
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('email') && is_string($this->input('email'))) {
+            $this->merge([
+                'email' => strtolower(trim($this->input('email'))),
+            ]);
+        }
+    }
+
     public function rules(): array
     {
-        $user =$this->route('user');
-        $userId = is_object($user) ? $user->id :$user;
-        $siswaId = is_object($user) ?$user->siswa?->id : null;
-        $guruId = is_object($user) ?$user->guru?->id : null;
+        $user = $this->route('user');
+        $userId = is_object($user) ? $user->id : $user;
+        $role = is_object($user) ? $user->role : null;
+        $siswaId = is_object($user) ? $user->siswa?->id : null;
+        $guruId = is_object($user) ? $user->guru?->id : null;
+
+        $emailRules = ['sometimes', 'email', 'max:255', Rule::unique('users', 'email')->ignore($userId)];
+        if ($role === 'siswa') {
+            $emailRules[] = 'regex:/^[a-zA-Z0-9._%+-]+@smk\.belajar\.id$/i';
+        }
 
         return [
             'name' => ['sometimes', 'string', 'max:100'],
-            'email' => ['sometimes', 'email', 'max:255', Rule::unique('users', 'email')->ignore($userId)],
+            'email' => $emailRules,
             'role' => ['prohibited'],
             'password' => ['prohibited'],
             'is_active' => ['sometimes', 'boolean'],
@@ -35,6 +52,13 @@ class UpdateUserRequest extends BaseFormRequest
             'perusahaan_id' => ['sometimes', 'integer', 'exists:perusahaans,id'],
             'nomor_surat_balasan' => ['sometimes', 'string', 'max:100'],
             'jabatan' => ['nullable', 'string', 'max:100'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'email.regex' => 'Email siswa wajib menggunakan akun belajar.id (@smk.belajar.id).',
         ];
     }
 }

@@ -3,19 +3,36 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Api\BaseController;
+
+use App\Services\AuditLogger;
+
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use App\Http\Requests\StoreUserRequest;
 use App\Http\Requests\UpdateUserRequest;
-use App\Http\Resources\UserResource;
+use App\Models\User;
+use App\Models\Siswa;
 use App\Models\Guru;
 use App\Models\Mentor;
 use App\Models\Sekolah;
-use App\Models\Siswa;
-use App\Models\User;
-use App\Services\AuditLogger;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
+
+use App\Http\Controllers\ApiBaseController;
+use App\Http\RequestsStoreUserRequest;
+use App\Http\RequestsUpdateUserRequest;
+use App\Http\Resources\UserResource;
+use App\ModelsGuru;
+use App\ModelsMentor;
+use App\ModelsSekolah;
+use App\ModelsSiswa;
+use App\ModelsUser;
+use App\ServicesAuditLogger;
+use Illuminate\HttpRequest;
+use Illuminate\Support\FacadesDB;
+use Illuminate\Support\FacadesHash;
+use Illuminate\Support\FacadesValidator;
+use Illuminate\SupportStr;
 
 class UserController extends BaseController
 {
@@ -51,21 +68,26 @@ class UserController extends BaseController
     public function store(StoreUserRequest $request)
     {
         $data = $request->validated();
-        $temporaryPassword = $this->generateTemporaryPassword();
+        $isSiswa = $data['role'] === 'siswa';
+        $oneTimeSecret = $isSiswa ? $this->generateActivationCode() : $this->generateTemporaryPassword();
+        $expiresAt = $isSiswa ? now()->addDays(14) : null;
         $sekolahId = $this->userSchoolId($request) ?? Sekolah::query()->value('id');
 
         if (in_array($data['role'], ['siswa', 'guru'], true) && !$sekolahId) {
             return $this->errorResponse('Data sekolah belum dikonfigurasi pada sistem.', 422);
         }
 
-        $user = DB::transaction(function () use ($data, $temporaryPassword, $sekolahId, $request) {
+        $user = DB::transaction(function () use ($data, $isSiswa, $oneTimeSecret, $expiresAt, $sekolahId, $request) {
             $user = User::create([
                 'name' => $data['name'],
-                'email' => $data['email'],
-                'password' => Hash::make($temporaryPassword),
+                'email' => strtolower(trim($data['email'])),
+                'password' => $isSiswa ? Hash::make(Str::random(32)) : Hash::make($oneTimeSecret),
                 'role' => $data['role'],
                 'is_active' => $data['is_active'] ?? true,
                 'must_change_password' => true,
+                'activation_code_hash' => $isSiswa ? Hash::make($oneTimeSecret) : null,
+                'activation_expires_at' => $expiresAt,
+                'activated_at' => null,
             ]);
 
             if ($data['role'] === 'siswa') {
@@ -112,10 +134,161 @@ class UserController extends BaseController
             return $user;
         });
 
-        return $this->successResponse([
+        $payload = [
             'user' => new UserResource($user->load('siswa', 'guru', 'mentor', 'admin')),
-            'temporary_password' => $temporaryPassword,
-        ], 'Akun berhasil diterbitkan. Simpan kata sandi sementara karena hanya ditampilkan sekali.', 201);
+            'temporary_password' => $oneTimeSecret,
+        ];
+
+        if ($isSiswa) {
+            $payload['activation_code'] = $oneTimeSecret;
+            $payload['activation_expires_at'] = $expiresAt->toIso8601String();
+        }
+
+        $msg = $isSiswa
+            ? 'Akun siswa berhasil diterbitkan. Salin Kode Aktivasi (berlaku 14 hari) karena hanya ditampilkan satu kali.'
+            : 'Akun berhasil diterbitkan. Simpan kata sandi sementara karena hanya ditampilkan sekali.';
+
+        return $this->successResponse($payload, $msg, 201);
+    }
+
+    public function importSiswaCsv(Request $request)
+    {
+        $request->validate([
+            'file' => ['required', 'file', 'mimes:csv,txt', 'max:2048'],
+        ]);
+
+        $sekolahId = $this->userSchoolId($request) ?? Sekolah::query()->value('id');
+        if (!$sekolahId) {
+            return $this->errorResponse('Data sekolah belum dikonfigurasi pada sistem.', 422);
+        }
+
+        $path = $request->file('file')->getRealPath();
+        $rawLines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+
+        if (!$rawLines || count($rawLines) < 2) {
+            return $this->errorResponse('File CSV kosong atau tidak memiliki baris data siswa.', 422);
+        }
+
+        // Deteksi otomatis pemisah koma (,) atau titik koma (;)
+        $firstLine = preg_replace('/^ï»¿/', '', $rawLines[0]);
+        $delimiter = substr_count($firstLine, ';') > substr_count($firstLine, ',') ? ';' : ',';
+
+        $headers = array_map(
+            fn ($h) => strtolower(trim(preg_replace('/^ï»¿/', '', $h))),
+            str_getcsv($firstLine, $delimiter)
+        );
+
+        $created = [];
+        $errors = [];
+        $expiresAt = now()->addDays(14);
+
+        foreach (array_slice($rawLines, 1) as $idx => $line) {
+            $rowNumber = $idx + 2;
+            $cols = str_getcsv($line, $delimiter);
+            if (count(array_filter($cols, fn ($v) => trim((string) $v) !== '')) === 0) {
+                continue;
+            }
+
+            $rowAssoc = [];
+            foreach ($headers as $colIdx => $key) {
+                $rowAssoc[$key] = isset($cols[$colIdx]) ? trim($cols[$colIdx]) : '';
+            }
+
+            $candidate = [
+                'name' => $rowAssoc['nama'] ?? $rowAssoc['name'] ?? '',
+                'nisn' => $rowAssoc['nisn'] ?? '',
+                'email' => strtolower($rowAssoc['email'] ?? ''),
+                'kelas' => $rowAssoc['kelas'] ?? '',
+                'jurusan' => ($rowAssoc['jurusan'] ?? '') !== '' ? $rowAssoc['jurusan'] : 'Umum',
+                'no_telp' => ($rowAssoc['no_telp'] ?? $rowAssoc['whatsapp'] ?? '') !== ''
+                    ? ($rowAssoc['no_telp'] ?? $rowAssoc['whatsapp'])
+                    : null,
+            ];
+
+            $validator = Validator::make($candidate, [
+                'name' => ['required', 'string', 'max:100'],
+                'nisn' => ['required', 'digits:10', 'unique:siswas,nisn', 'unique:siswas,nis'],
+                'email' => [
+                    'required',
+                    'email',
+                    'max:255',
+                    'unique:users,email',
+                    'regex:/^[a-zA-Z0-9._%+-]+@smk\.belajar\.id$/i',
+                ],
+                'kelas' => ['required', 'string', 'max:50'],
+                'jurusan' => ['nullable', 'string', 'max:100'],
+                'no_telp' => ['nullable', 'string', 'max:20'],
+            ], [
+                'email.regex' => 'Email wajib berakhiran @smk.belajar.id.',
+            ]);
+
+            if ($validator->fails()) {
+                $errors[] = [
+                    'row' => $rowNumber,
+                    'name' => $candidate['name'],
+                    'email' => $candidate['email'],
+                    'nisn' => $candidate['nisn'],
+                    'messages' => $validator->errors()->all(),
+                ];
+                continue;
+            }
+
+            $activationCode = $this->generateActivationCode();
+
+            DB::transaction(function () use ($candidate, $sekolahId, $activationCode, $expiresAt) {
+                $user = User::create([
+                    'name' => $candidate['name'],
+                    'email' => $candidate['email'],
+                    'password' => Hash::make(Str::random(32)),
+                    'role' => 'siswa',
+                    'is_active' => true,
+                    'must_change_password' => true,
+                    'activation_code_hash' => Hash::make($activationCode),
+                    'activation_expires_at' => $expiresAt,
+                    'activated_at' => null,
+                ]);
+
+                Siswa::create([
+                    'user_id' => $user->id,
+                    'nis' => $candidate['nisn'],
+                    'nisn' => $candidate['nisn'],
+                    'sekolah_id' => $sekolahId,
+                    'jurusan' => $candidate['jurusan'],
+                    'kelas' => $candidate['kelas'],
+                    'no_telp' => $candidate['no_telp'],
+                ]);
+            });
+
+            $created[] = [
+                'row' => $rowNumber,
+                'name' => $candidate['name'],
+                'nisn' => $candidate['nisn'],
+                'email' => $candidate['email'],
+                'kelas' => $candidate['kelas'],
+                'jurusan' => $candidate['jurusan'],
+                'activation_code' => $activationCode,
+                'activation_expires_at' => $expiresAt->toIso8601String(),
+            ];
+        }
+
+        if (count($created) > 0) {
+            AuditLogger::record(
+                $request->user(),
+                'siswa.csv_imported',
+                'Mengimpor ' . count($created) . ' akun siswa baru via CSV dengan kode aktivasi 14 hari.',
+                null,
+                'Impor CSV Siswa',
+                ['created_count' => count($created), 'failed_count' => count($errors)],
+                $request
+            );
+        }
+
+        return $this->successResponse([
+            'created_count' => count($created),
+            'failed_count' => count($errors),
+            'created' => $created,
+            'errors' => $errors,
+        ], count($created) . ' akun siswa berhasil diimpor.');
     }
 
     public function show(User $user)
@@ -180,12 +353,17 @@ class UserController extends BaseController
             return $this->errorResponse('Kata sandi akun Admin tidak dapat direset melalui antarmuka ini.', 403);
         }
 
-        $temporaryPassword = $this->generateTemporaryPassword();
+        $isSiswa = $user->role === 'siswa';
+        $oneTimeSecret = $isSiswa ? $this->generateActivationCode() : $this->generateTemporaryPassword();
+        $expiresAt = $isSiswa ? now()->addDays(14) : null;
 
-        DB::transaction(function () use ($user, $temporaryPassword, $request) {
+        DB::transaction(function () use ($user, $isSiswa, $oneTimeSecret, $expiresAt, $request) {
             $user->update([
-                'password' => Hash::make($temporaryPassword),
+                'password' => $isSiswa ? Hash::make(Str::random(32)) : Hash::make($oneTimeSecret),
                 'must_change_password' => true,
+                'activation_code_hash' => $isSiswa ? Hash::make($oneTimeSecret) : null,
+                'activation_expires_at' => $expiresAt,
+                'activated_at' => $isSiswa ? null : $user->activated_at,
             ]);
 
             $user->tokens()->delete();
@@ -193,7 +371,9 @@ class UserController extends BaseController
             AuditLogger::record(
                 $request->user(),
                 'user.password_reset',
-                "Mereset kata sandi sementara untuk {$user->name} ({$user->role}).",
+                $isSiswa
+                    ? "Menerbitkan ulang kode aktivasi 14 hari untuk {$user->name} ({$user->email})."
+                    : "Mereset kata sandi sementara untuk {$user->name} ({$user->role}).",
                 $user,
                 "{$user->name} <{$user->email}>",
                 [],
@@ -201,10 +381,21 @@ class UserController extends BaseController
             );
         });
 
-        return $this->successResponse([
-            'user' => new UserResource($user->fresh()),
-            'temporary_password' => $temporaryPassword,
-        ], 'Kata sandi berhasil direset. Salin kata sandi sementara karena hanya ditampilkan satu kali.');
+        $payload = [
+            'user' => new UserResource($user->fresh()->load('siswa', 'guru', 'mentor.perusahaan', 'admin')),
+            'temporary_password' => $oneTimeSecret,
+        ];
+
+        if ($isSiswa) {
+            $payload['activation_code'] = $oneTimeSecret;
+            $payload['activation_expires_at'] = $expiresAt->toIso8601String();
+        }
+
+        $msg = $isSiswa
+            ? 'Kode aktivasi baru (berlaku 14 hari) berhasil diterbitkan. Salin kode karena hanya ditampilkan satu kali.'
+            : 'Kata sandi berhasil direset. Salin kata sandi sementara karena hanya ditampilkan satu kali.';
+
+        return $this->successResponse($payload, $msg);
     }
 
     public function toggleStatus(Request $request, User $user)
@@ -238,6 +429,16 @@ class UserController extends BaseController
             new UserResource($user->fresh()),
             $nextStatus ? 'Akun pengguna berhasil diaktifkan.' : 'Akun pengguna berhasil dinonaktifkan.'
         );
+    }
+
+    private function generateActivationCode(): string
+    {
+        $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        $suffix = '';
+        for ($i = 0; $i < 6; $i++) {
+            $suffix .= $alphabet[random_int(0, strlen($alphabet) - 1)];
+        }
+        return 'SMK2-' . $suffix;
     }
 
     private function generateTemporaryPassword(): string

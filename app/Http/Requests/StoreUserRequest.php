@@ -4,15 +4,31 @@ namespace App\Http\Requests;
 
 use Illuminate\Validation\Rule;
 
+use Illuminate\ValidationRule;
+
 class StoreUserRequest extends BaseFormRequest
 {
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('email') && is_string($this->input('email'))) {
+            $this->merge([
+                'email' => strtolower(trim($this->input('email'))),
+            ]);
+        }
+    }
+
     public function rules(): array
     {
-        $role =$this->input('role');
+        $role = $this->input('role');
+
+        $emailRules = ['required', 'email', 'max:255', 'unique:users,email'];
+        if ($role === 'siswa') {
+            $emailRules[] = 'regex:/^[a-zA-Z0-9._%+-]+@smk\.belajar\.id$/i';
+        }
 
         return [
             'name' => ['required', 'string', 'max:100'],
-            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'email' => $emailRules,
             'role' => ['required', Rule::in(['siswa', 'guru', 'mentor'])],
             'is_active' => ['sometimes', 'boolean'],
             'no_telp' => ['nullable', 'string', 'max:20', 'regex:/^(\+62|62|0)8[1-9][0-9]{6,11}$/'],
@@ -47,6 +63,13 @@ class StoreUserRequest extends BaseFormRequest
                 'max:100',
             ],
             'jabatan' => ['nullable', 'string', 'max:100'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'email.regex' => 'Email siswa wajib menggunakan akun belajar.id (@smk.belajar.id).',
         ];
     }
 }
