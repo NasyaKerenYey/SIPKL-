@@ -8,6 +8,7 @@ use App\Http\Requests\UpdateProjectRequest;
 use App\Http\Resources\ProjectResource;
 use App\Models\Placement;
 use App\Models\Project;
+use App\Services\AuditService;
 use Illuminate\Http\Request;
 
 class ProjectController extends Controller
@@ -63,6 +64,17 @@ class ProjectController extends Controller
             'started_at' => $request->started_at,
         ]);
 
+        AuditService::log(
+            $user->id,
+            'student.project.created',
+            Project::class,
+            $project->id,
+            null,
+            null,
+            $this->sanitizeForAudit($project->toArray()),
+            $request
+        );
+
         return response()->json([
             'message' => 'Project created successfully',
             'data' => new ProjectResource($project->load(['createdBy'])),
@@ -110,11 +122,40 @@ class ProjectController extends Controller
             return response()->json(['message' => 'Cannot modify archived project'], 409);
         }
 
+        $before = $this->sanitizeForAudit($project->toArray());
+
         $project->update($data);
+
+        AuditService::log(
+            $user->id,
+            'student.project.updated',
+            Project::class,
+            $project->id,
+            null,
+            $before,
+            $this->sanitizeForAudit($project->fresh()->toArray()),
+            $request
+        );
 
         return response()->json([
             'message' => 'Project updated successfully',
             'data' => new ProjectResource($project->fresh(['createdBy', 'updates.author'])),
         ]);
+    }
+
+    protected function sanitizeForAudit(array $data): array
+    {
+        $sensitiveKeys = [
+            'password', 'remember_token', 'activation_token', 'nisn', 'nip', 'nuptk', 'nik',
+            'check_in_lat', 'check_in_lng', 'check_out_lat', 'check_out_lng', 'latitude', 'longitude',
+        ];
+
+        foreach ($sensitiveKeys as $key) {
+            if (isset($data[$key])) {
+                $data[$key] = '[REDACTED]';
+            }
+        }
+
+        return $data;
     }
 }

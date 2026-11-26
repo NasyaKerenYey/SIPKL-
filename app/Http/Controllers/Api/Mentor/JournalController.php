@@ -2,17 +2,18 @@
 
 namespace App\Http\Controllers\Api\Mentor;
 
-use App\Http\Controllers\Controller;
+use App\Http\Controllers\Api\BaseController;
 use App\Http\Requests\BulkReviewJournalRequest;
 use App\Http\Requests\ReviewJournalRequest;
 use App\Http\Resources\DailyJournalResource;
 use App\Models\DailyJournal;
 use App\Models\JournalReview;
 use App\Models\Placement;
+use App\Services\AuditService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
-class JournalController extends Controller
+class JournalController extends BaseController
 {
     public function index(Request $request)
     {
@@ -66,6 +67,8 @@ class JournalController extends Controller
             return response()->json(['message' => 'Journal already approved'], 409);
         }
 
+        $before = $journal->toArray();
+
         DB::transaction(function () use ($journal, $request, $user) {
             JournalReview::create([
                 'journal_id' => $journal->id,
@@ -80,6 +83,19 @@ class JournalController extends Controller
                 'reviewed_by' => $user->id,
             ]);
         });
+
+        $after = $journal->fresh(['reviewer', 'reviews'])->toArray();
+
+        AuditService::log(
+            $request->user()->id,
+            'mentor.journal.reviewed',
+            DailyJournal::class,
+            $journal->id,
+            $request->comment,
+            $before,
+            $after,
+            $request
+        );
 
         return response()->json([
             'message' => 'Journal review submitted',
@@ -156,6 +172,17 @@ class JournalController extends Controller
                 }
             }
         });
+
+        AuditService::log(
+            $request->user()->id,
+            'mentor.journal.bulk_reviewed',
+            DailyJournal::class,
+            $request->journal_ids[0] ?? 0,
+            $request->comment ?? null,
+            null,
+            null,
+            $request
+        );
 
         return response()->json([
             'message' => "Bulk review completed: {$successCount} succeeded, {$failureCount} failed",

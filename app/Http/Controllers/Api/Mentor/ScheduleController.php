@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers\Api\Mentor;
 
-use App\Http\Controllers\Controller;
+use App\Http\Controllers\Api\BaseController;
 use App\Http\Requests\StoreCompanyHolidayRequest;
 use App\Http\Requests\StoreCompanyScheduleRequest;
 use App\Http\Requests\UpdateCompanyScheduleRequest;
@@ -10,11 +10,12 @@ use App\Http\Resources\CompanyHolidayResource;
 use App\Http\Resources\CompanyWorkScheduleResource;
 use App\Models\CompanyHoliday;
 use App\Models\CompanyWorkSchedule;
+use App\Services\AuditService;
 use App\Services\ScheduleService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
-class ScheduleController extends Controller
+class ScheduleController extends BaseController
 {
     public function __construct(private ScheduleService $scheduleService)
     {
@@ -57,6 +58,17 @@ class ScheduleController extends Controller
         $company = $mentor->perusahaan;
         $schedule = $this->scheduleService->createSchedule($company, $request->validated());
 
+        AuditService::log(
+            $request->user()->id,
+            'mentor.schedule.created',
+            CompanyWorkSchedule::class,
+            $schedule->id,
+            null,
+            null,
+            null,
+            $request
+        );
+
         return response()->json([
             'message' => 'Company work schedule created',
             'data' => new CompanyWorkScheduleResource($schedule),
@@ -88,7 +100,22 @@ class ScheduleController extends Controller
             return response()->json(['message' => 'Forbidden'], 403);
         }
 
+        $before = $schedule->toArray();
+
         $updated = $this->scheduleService->updateSchedule($schedule, $request->validated());
+
+        $after = $updated->fresh()->toArray();
+
+        AuditService::log(
+            $request->user()->id,
+            'mentor.schedule.updated',
+            CompanyWorkSchedule::class,
+            $schedule->id,
+            null,
+            $before,
+            $after,
+            $request
+        );
 
         return response()->json([
             'message' => 'Company work schedule updated',
@@ -130,6 +157,17 @@ class ScheduleController extends Controller
 
         $holiday = $this->scheduleService->createHoliday($mentor->perusahaan, $request->validated());
 
+        AuditService::log(
+            $request->user()->id,
+            'mentor.holiday.created',
+            CompanyHoliday::class,
+            $holiday->id,
+            null,
+            null,
+            null,
+            $request
+        );
+
         return response()->json([
             'message' => 'Company holiday created',
             'data' => new CompanyHolidayResource($holiday),
@@ -149,7 +187,20 @@ class ScheduleController extends Controller
             return response()->json(['message' => 'Forbidden'], 403);
         }
 
+        $before = $holiday->toArray();
+
         $this->scheduleService->deleteHoliday($holiday);
+
+        AuditService::log(
+            $request->user()->id,
+            'mentor.holiday.deleted',
+            CompanyHoliday::class,
+            $holiday->id,
+            null,
+            $before,
+            [],
+            $request
+        );
 
         return response()->json([
             'message' => 'Company holiday deleted',

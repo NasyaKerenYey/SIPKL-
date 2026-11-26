@@ -71,19 +71,36 @@ class ProcessDailyAbsence implements ShouldQueue
 
     protected function markAsAbsent(AttendanceDay $attendanceDay): void
     {
+        $before = $attendanceDay->toArray();
+
         $attendanceDay->update([
             'daily_status' => 'absent',
             'absent_reason' => 'no_checkout',
         ]);
 
         AuditService::log(
-            0,
-            'daily_absence_processed',
-            'AttendanceDay',
+            null,
+            'system.daily_absence.processed',
+            AttendanceDay::class,
             $attendanceDay->id,
-            'No checkout record found by daily job',
-            ['daily_status' => 'present'],
-            ['daily_status' => 'absent', 'absent_reason' => 'no_checkout']
+            'No checkout record found by daily absence processing job',
+            $this->sanitizeForAudit($before),
+            $this->sanitizeForAudit($attendanceDay->fresh()->toArray())
         );
+    }
+
+    protected function sanitizeForAudit(array $data): array
+    {
+        $sensitiveKeys = [
+            'check_in_lat', 'check_in_lng', 'check_out_lat', 'check_out_lng', 'latitude', 'longitude',
+        ];
+
+        foreach ($sensitiveKeys as $key) {
+            if (isset($data[$key])) {
+                $data[$key] = '[REDACTED]';
+            }
+        }
+
+        return $data;
     }
 }

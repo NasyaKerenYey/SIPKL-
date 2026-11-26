@@ -59,4 +59,31 @@ class BaseController extends Controller
 
         return null;
     }
+
+    protected function sanitizeForAudit(array $data): array
+    {
+        $sensitiveKeys = [
+            'password',
+            'remember_token',
+            'activation_token',
+            'nisn',
+            'nip',
+            'nuptk',
+            'nik',
+            'check_in_latitude',
+            'check_in_longitude',
+            'check_out_latitude',
+            'check_out_longitude',
+            'latitude',
+            'longitude',
+        ];
+
+        foreach ($sensitiveKeys as $key) {
+            if (isset($data[$key])) {
+                $data[$key] = '[REDACTED]';
+            }
+        }
+
+        return $data;
+    }
 }

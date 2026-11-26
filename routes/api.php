@@ -47,6 +47,7 @@ Route::get('/user', function (Request $request) {
 })->middleware('auth:sanctum')->middleware('throttle:10,1');
 
 Route::post('/v1/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
+Route::post('/auth/password/activate', [AuthController::class, 'activate']);
 
 Route::middleware(['auth:sanctum', 'active', 'correlation-id'])->group(function () {
     Route::post('/v1/logout', [AuthController::class, 'logout']);

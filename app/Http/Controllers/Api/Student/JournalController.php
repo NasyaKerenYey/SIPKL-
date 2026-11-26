@@ -8,6 +8,7 @@ use App\Http\Requests\UpdateJournalRequest;
 use App\Http\Resources\DailyJournalResource;
 use App\Models\DailyJournal;
 use App\Models\Placement;
+use App\Services\AuditService;
 use Illuminate\Http\Request;
 
 class JournalController extends Controller
@@ -70,6 +71,17 @@ class JournalController extends Controller
             'submitted_at' => now(),
         ]);
 
+        AuditService::log(
+            $user->id,
+            'student.journal.created',
+            DailyJournal::class,
+            $journal->id,
+            null,
+            null,
+            $this->sanitizeForAudit($journal->toArray()),
+            $request
+        );
+
         return response()->json([
             'message' => 'Journal created successfully',
             'data' => new DailyJournalResource($journal),
@@ -121,15 +133,44 @@ class JournalController extends Controller
             return response()->json(['message' => 'Cannot edit approved journal'], 409);
         }
 
+        $before = $this->sanitizeForAudit($journal->toArray());
+
         $journal->update([
             'description' => $request->description,
             'status' => 'pending',
             'submitted_at' => now(),
         ]);
 
+        AuditService::log(
+            $user->id,
+            'student.journal.updated',
+            DailyJournal::class,
+            $journal->id,
+            null,
+            $before,
+            $this->sanitizeForAudit($journal->fresh()->toArray()),
+            $request
+        );
+
         return response()->json([
             'message' => 'Journal updated successfully',
             'data' => new DailyJournalResource($journal->fresh()),
         ]);
+    }
+
+    protected function sanitizeForAudit(array $data): array
+    {
+        $sensitiveKeys = [
+            'password', 'remember_token', 'activation_token', 'nisn', 'nip', 'nuptk', 'nik',
+            'check_in_lat', 'check_in_lng', 'check_out_lat', 'check_out_lng', 'latitude', 'longitude',
+        ];
+
+        foreach ($sensitiveKeys as $key) {
+            if (isset($data[$key])) {
+                $data[$key] = '[REDACTED]';
+            }
+        }
+
+        return $data;
     }
 }

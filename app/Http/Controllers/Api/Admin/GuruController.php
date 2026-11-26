@@ -7,6 +7,7 @@ use App\Http\Requests\StoreGuruRequest;
 use App\Http\Requests\UpdateGuruRequest;
 use App\Http\Resources\GuruResource;
 use App\Models\Guru;
+use App\Services\AuditService;
 use Illuminate\Http\Request;
 
 class GuruController extends BaseController
@@ -38,6 +39,17 @@ class GuruController extends BaseController
     {
         $guru = Guru::create($request->validated());
 
+        AuditService::log(
+            $request->user()->id,
+            'admin.teacher.created',
+            Guru::class,
+            $guru->id,
+            $request->input('reason', null),
+            null,
+            null,
+            $request
+        );
+
         return $this->successResponse(
             new GuruResource($guru->load(['user', 'sekolah'])),
             'Profil guru berhasil dibuat',
@@ -52,7 +64,19 @@ class GuruController extends BaseController
 
     public function update(UpdateGuruRequest $request, Guru $guru)
     {
+        $before = $guru->toArray();
         $guru->update($request->validated());
+
+        AuditService::log(
+            $request->user()->id,
+            'admin.teacher.updated',
+            Guru::class,
+            $guru->id,
+            $request->input('reason', null),
+            $this->sanitizeForAudit($before),
+            $this->sanitizeForAudit($guru->fresh()->toArray()),
+            $request
+        );
 
         return $this->successResponse(
             new GuruResource($guru->fresh()->load(['user', 'sekolah'])),
@@ -60,9 +84,26 @@ class GuruController extends BaseController
         );
     }
 
-    public function destroy(Guru $guru)
+    public function destroy(Request $request, Guru $guru)
     {
+        $before = $guru->toArray();
+
+        if ($guru->siswa()->exists() || $guru->placements()->exists()) {
+            return $this->errorResponse('Tidak dapat menghapus guru yang memiliki siswa atau penempatan.', 422);
+        }
+
         $guru->delete();
+
+        AuditService::log(
+            $request->user()->id,
+            'admin.teacher.deleted',
+            Guru::class,
+            $guru->id,
+            $request->input('reason', null),
+            $this->sanitizeForAudit($before),
+            [],
+            $request
+        );
 
         return $this->successResponse(null, 'Profil guru berhasil dihapus');
     }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Admin;
 use App\Http\Controllers\Api\BaseController;
 use App\Http\Resources\PklPeriodResource;
 use App\Models\PklPeriod;
+use App\Services\AuditService;
 use Illuminate\Http\Request;
 
 class PklPeriodController extends BaseController
@@ -51,6 +52,17 @@ class PklPeriodController extends BaseController
             'status' => $validated['status'],
         ]);
 
+        AuditService::log(
+            $request->user()->id,
+            'admin.period.created',
+            PklPeriod::class,
+            $period->id,
+            $request->input('reason', null),
+            null,
+            null,
+            $request
+        );
+
         return $this->successResponse(new PklPeriodResource($period), 'Periode PKL berhasil dibuat', 201);
     }
 
@@ -68,14 +80,39 @@ class PklPeriodController extends BaseController
             'status' => ['sometimes', 'in:active,inactive,completed'],
         ]);
 
+        $before = $period->toArray();
         $period->update($request->only(['name', 'start_date', 'end_date', 'status']));
+
+        AuditService::log(
+            $request->user()->id,
+            'admin.period.updated',
+            PklPeriod::class,
+            $period->id,
+            $request->input('reason', null),
+            $this->sanitizeForAudit($before),
+            $this->sanitizeForAudit($period->fresh()->toArray()),
+            $request
+        );
 
         return $this->successResponse(new PklPeriodResource($period), 'Periode PKL berhasil diperbarui');
     }
 
-    public function destroy(PklPeriod $period)
+    public function destroy(Request $request, PklPeriod $period)
     {
+        $before = $period->toArray();
+
         $period->delete();
+
+        AuditService::log(
+            $request->user()->id,
+            'admin.period.deleted',
+            PklPeriod::class,
+            $period->id,
+            $request->input('reason', null),
+            $this->sanitizeForAudit($before),
+            [],
+            $request
+        );
 
         return $this->successResponse(null, 'Periode PKL berhasil dihapus');
     }

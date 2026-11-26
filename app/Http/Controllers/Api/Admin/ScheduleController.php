@@ -10,6 +10,7 @@ use App\Http\Resources\CompanyWorkScheduleResource;
 use App\Models\CompanyHoliday;
 use App\Models\CompanyWorkSchedule;
 use App\Models\Perusahaan;
+use App\Services\AuditService;
 use App\Services\ScheduleService;
 
 class ScheduleController extends BaseController
@@ -32,6 +33,17 @@ class ScheduleController extends BaseController
     {
         $schedule = $this->scheduleService->createSchedule($company, $request->validated());
 
+        AuditService::log(
+            $request->user()->id,
+            'admin.schedule.created',
+            CompanyWorkSchedule::class,
+            $schedule->id,
+            null,
+            null,
+            null,
+            $request
+        );
+
         return $this->successResponse(
             new CompanyWorkScheduleResource($schedule),
             'Jadwal kerja perusahaan berhasil dibuat',
@@ -50,6 +62,17 @@ class ScheduleController extends BaseController
 
         $holiday = $this->scheduleService->createHoliday($company, $request->validated());
 
+        AuditService::log(
+            $request->user()->id,
+            'admin.holiday.created',
+            CompanyHoliday::class,
+            $holiday->id,
+            null,
+            null,
+            null,
+            $request
+        );
+
         return $this->successResponse(
             new CompanyHolidayResource($holiday),
             'Hari libur perusahaan berhasil ditambahkan',
@@ -64,7 +87,20 @@ class ScheduleController extends BaseController
             return $this->errorResponse('Holiday not found for this company.', 404);
         }
 
+        $before = $holiday->toArray();
+
         $this->scheduleService->deleteHoliday($holiday);
+
+        AuditService::log(
+            $request->user()->id,
+            'admin.holiday.deleted',
+            CompanyHoliday::class,
+            $holiday->id,
+            null,
+            $before,
+            [],
+            $request
+        );
 
         return $this->successResponse(null, 'Hari libur perusahaan berhasil dihapus');
     }

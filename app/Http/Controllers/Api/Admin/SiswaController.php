@@ -7,6 +7,7 @@ use App\Http\Requests\StoreSiswaRequest;
 use App\Http\Requests\UpdateSiswaRequest;
 use App\Http\Resources\SiswaResource;
 use App\Models\Siswa;
+use App\Services\AuditService;
 use Illuminate\Http\Request;
 
 class SiswaController extends BaseController
@@ -38,6 +39,17 @@ class SiswaController extends BaseController
     {
         $siswa = Siswa::create($request->validated());
 
+        AuditService::log(
+            $request->user()->id,
+            'admin.student.created',
+            Siswa::class,
+            $siswa->id,
+            $request->input('reason', null),
+            null,
+            null,
+            $request
+        );
+
         return $this->successResponse(
             new SiswaResource($siswa->load(['user', 'sekolah'])),
             'Profil siswa berhasil dibuat',
@@ -52,7 +64,19 @@ class SiswaController extends BaseController
 
     public function update(UpdateSiswaRequest $request, Siswa $siswa)
     {
+        $before = $siswa->toArray();
         $siswa->update($request->validated());
+
+        AuditService::log(
+            $request->user()->id,
+            'admin.student.updated',
+            Siswa::class,
+            $siswa->id,
+            $request->input('reason', null),
+            $this->sanitizeForAudit($before),
+            $this->sanitizeForAudit($siswa->fresh()->toArray()),
+            $request
+        );
 
         return $this->successResponse(
             new SiswaResource($siswa->fresh()->load(['user', 'sekolah'])),
@@ -60,9 +84,26 @@ class SiswaController extends BaseController
         );
     }
 
-    public function destroy(Siswa $siswa)
+    public function destroy(Request $request, Siswa $siswa)
     {
+        $before = $siswa->toArray();
+
+        if ($siswa->placements()->exists()) {
+            return $this->errorResponse('Tidak dapat menghapus siswa yang memiliki penempatan aktif.', 422);
+        }
+
         $siswa->delete();
+
+        AuditService::log(
+            $request->user()->id,
+            'admin.student.deleted',
+            Siswa::class,
+            $siswa->id,
+            $request->input('reason', null),
+            $this->sanitizeForAudit($before),
+            [],
+            $request
+        );
 
         return $this->successResponse(null, 'Profil siswa berhasil dihapus');
     }

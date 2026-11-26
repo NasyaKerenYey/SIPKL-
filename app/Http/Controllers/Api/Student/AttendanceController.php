@@ -12,6 +12,7 @@ use App\Models\DailyJournal;
 use App\Models\EarlyLeaveRequest;
 use App\Models\LeaveRequest;
 use App\Models\Placement;
+use App\Services\AuditService;
 use App\Services\AttachmentService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -21,6 +22,22 @@ class AttendanceController extends Controller
 {
     public function __construct(private AttachmentService $attachmentService)
     {
+    }
+
+    protected function sanitizeForAudit(array $data): array
+    {
+        $sensitiveKeys = [
+            'password', 'remember_token', 'activation_token', 'nisn', 'nip', 'nuptk', 'nik',
+            'check_in_lat', 'check_in_lng', 'check_out_lat', 'check_out_lng', 'latitude', 'longitude',
+        ];
+
+        foreach ($sensitiveKeys as $key) {
+            if (isset($data[$key])) {
+                $data[$key] = '[REDACTED]';
+            }
+        }
+
+        return $data;
     }
 
     public function index(Request $request)
@@ -144,6 +161,17 @@ class AttendanceController extends Controller
             ->where('id', $attachment->id)
             ->update(['ownable_id' => $attendance->id]);
 
+        AuditService::log(
+            $user->id,
+            'student.attendance.check_in',
+            AttendanceDay::class,
+            $attendance->id,
+            null,
+            null,
+            $this->sanitizeForAudit($attendance->toArray()),
+            $request
+        );
+
         return response()->json([
             'message' => 'Check-in successful',
             'data' => new AttendanceDayResource($attendance),
@@ -242,6 +270,7 @@ class AttendanceController extends Controller
             }
         }
 
+        $before = $attendanceDay->toArray();
         $attendanceDay->update([
             'check_out_at' => now(),
             'check_out_lat' => $request->latitude,
@@ -249,6 +278,17 @@ class AttendanceController extends Controller
             'check_out_distance' => $distance,
             'checkout_status' => $checkoutStatus,
         ]);
+
+        AuditService::log(
+            $user->id,
+            'student.attendance.check_out',
+            AttendanceDay::class,
+            $attendanceDay->id,
+            null,
+            $this->sanitizeForAudit($before),
+            $this->sanitizeForAudit($attendanceDay->fresh()->toArray()),
+            $request
+        );
 
         return response()->json([
             'message' => 'Check-out successful',

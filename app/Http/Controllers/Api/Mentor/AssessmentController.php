@@ -2,15 +2,16 @@
 
 namespace App\Http\Controllers\Api\Mentor;
 
-use App\Http\Controllers\Controller;
+use App\Http\Controllers\Api\BaseController;
 use App\Http\Requests\SubmitIndustryScoresRequest;
 use App\Http\Resources\AssessmentResource;
 use App\Models\Assessment;
 use App\Models\Placement;
 use App\Services\AssessmentService;
+use App\Services\AuditService;
 use Illuminate\Http\Request;
 
-class AssessmentController extends Controller
+class AssessmentController extends BaseController
 {
     public function __construct(private AssessmentService $assessmentService)
     {
@@ -75,6 +76,29 @@ class AssessmentController extends Controller
             $scores
         );
 
+        $before = $assessment->toArray();
+
+        $scores = $request->only(['technical', 'attitude']);
+
+        $updated = $this->assessmentService->submitScores(
+            $assessment,
+            $request->user(),
+            $scores
+        );
+
+        $after = $updated->fresh()->toArray();
+
+        AuditService::log(
+            $request->user()->id,
+            'mentor.assessment.scores_submitted',
+            Assessment::class,
+            $assessment->id,
+            null,
+            $this->sanitizeForAudit($before),
+            $this->sanitizeForAudit($after),
+            $request
+        );
+
         return response()->json([
             'message' => 'Industry scores submitted successfully',
             'data' => new AssessmentResource($updated),
@@ -94,7 +118,22 @@ class AssessmentController extends Controller
             return response()->json(['message' => 'Unauthorized'], 403);
         }
 
+        $before = $assessment->toArray();
+
         $finalized = $this->assessmentService->finalizeNormal($assessment, $request->user());
+
+        $after = $finalized->fresh()->toArray();
+
+        AuditService::log(
+            $request->user()->id,
+            'mentor.assessment.finalized',
+            Assessment::class,
+            $assessment->id,
+            null,
+            $this->sanitizeForAudit($before),
+            $this->sanitizeForAudit($after),
+            $request
+        );
 
         return response()->json([
             'message' => 'Assessment finalized successfully',

@@ -8,6 +8,7 @@ use App\Http\Requests\TransferPlacementRequest;
 use App\Http\Resources\PlacementResource;
 use App\Models\Placement;
 use App\Models\PlacementAssignment;
+use App\Services\AuditService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -68,6 +69,17 @@ class PlacementController extends BaseController
 
             return $placement;
         });
+
+        AuditService::log(
+            $request->user()->id,
+            'admin.placement.created',
+            Placement::class,
+            $placement->id,
+            $request->input('reason', null),
+            null,
+            null,
+            $request
+        );
 
         return $this->successResponse(
             new PlacementResource($placement->load(['siswa.user', 'perusahaan', 'pklPeriod', 'teacher.user', 'mentor.user'])),
@@ -146,6 +158,17 @@ class PlacementController extends BaseController
             return $newPlacement;
         });
 
+        AuditService::log(
+            $request->user()->id,
+            'admin.placement.transferred',
+            Placement::class,
+            $placement->id,
+            $request->input('reason', null),
+            ['placement_id' => $placement->id, 'status' => $placement->status],
+            ['placement_id' => $placement->id, 'status' => $placement->fresh()->status, 'new_placement_id' => $newPlacement->id],
+            $request
+        );
+
         return $this->successResponse(
             new PlacementResource($newPlacement->load(['siswa.user', 'perusahaan', 'pklPeriod', 'teacher.user', 'mentor.user'])),
             'Siswa berhasil dipindahkan ke penempatan baru.'
@@ -163,6 +186,8 @@ class PlacementController extends BaseController
             return $this->errorResponse('Hanya penempatan aktif yang dapat dihentikan.', 422);
         }
 
+        $before = $placement->toArray();
+
         DB::transaction(function () use ($placement, $validated) {
             $placement->update([
                 'status' => 'terminated',
@@ -174,6 +199,17 @@ class PlacementController extends BaseController
                 ->whereNull('end_date')
                 ->update(['end_date' => $validated['end_date']]);
         });
+
+        AuditService::log(
+            $request->user()->id,
+            'admin.placement.terminated',
+            Placement::class,
+            $placement->id,
+            $validated['reason'],
+            $this->sanitizeForAudit($before),
+            $this->sanitizeForAudit($placement->fresh()->toArray()),
+            $request
+        );
 
         return $this->successResponse(null, 'Penempatan berhasil dihentikan.');
     }

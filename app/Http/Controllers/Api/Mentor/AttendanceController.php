@@ -2,14 +2,15 @@
 
 namespace App\Http\Controllers\Api\Mentor;
 
-use App\Http\Controllers\Controller;
+use App\Http\Controllers\Api\BaseController;
 use App\Http\Requests\CorrectAttendanceRequest;
 use App\Http\Resources\AttendanceDayResource;
 use App\Models\AttendanceDay;
 use App\Models\Placement;
+use App\Services\AuditService;
 use Illuminate\Http\Request;
 
-class AttendanceController extends Controller
+class AttendanceController extends BaseController
 {
     public function index(Request $request)
     {
@@ -63,11 +64,26 @@ class AttendanceController extends Controller
             'note' => ['nullable', 'string', 'max:500'],
         ]);
 
+        $before = $attendanceDay->toArray();
+
         $attendanceDay->update([
             'review_status' => $request->decision === 'validated' ? 'validated' : 'pending',
             'mentor_note' => $request->note,
             'reviewed_at' => now(),
         ]);
+
+        $after = $attendanceDay->fresh()->toArray();
+
+        AuditService::log(
+            $request->user()->id,
+            'mentor.attendance.validated',
+            AttendanceDay::class,
+            $attendanceDay->id,
+            $request->note,
+            $before,
+            $after,
+            $request
+        );
 
         return response()->json([
             'message' => 'Attendance review submitted',
@@ -110,7 +126,22 @@ class AttendanceController extends Controller
             $data['daily_status'] = $request->daily_status;
         }
 
+        $before = $attendanceDay->toArray();
+
         $attendanceDay->update($data);
+
+        $after = $attendanceDay->fresh()->toArray();
+
+        AuditService::log(
+            $request->user()->id,
+            'mentor.attendance.corrected',
+            AttendanceDay::class,
+            $attendanceDay->id,
+            $request->reason,
+            $before,
+            $after,
+            $request
+        );
 
         return response()->json([
             'message' => 'Attendance corrected',

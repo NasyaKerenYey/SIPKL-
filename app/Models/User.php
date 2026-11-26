@@ -12,8 +12,8 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
-#[Fillable(['name', 'email', 'password', 'role', 'is_active'])]
-#[Hidden(['password', 'remember_token'])]
+#[Fillable(['name', 'email', 'password', 'role', 'is_active', 'activation_token', 'activation_token_expires_at', 'activation_token_used_at'])]
+#[Hidden(['password', 'remember_token', 'activation_token'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
@@ -30,6 +30,8 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_active' => 'boolean',
+            'activation_token_expires_at' => 'datetime',
+            'activation_token_used_at' => 'datetime',
         ];
     }
 
@@ -51,5 +53,10 @@ class User extends Authenticatable
     public function admin(): HasOne
     {
         return $this->hasOne(Admin::class);
+    }
+
+    public function isActivated(): bool
+    {
+        return !is_null($this->activation_token_used_at);
     }
 }

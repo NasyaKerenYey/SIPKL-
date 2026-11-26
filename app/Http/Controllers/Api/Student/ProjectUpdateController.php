@@ -9,6 +9,7 @@ use App\Models\Attachment;
 use App\Models\Placement;
 use App\Models\Project;
 use App\Services\AttachmentService;
+use App\Services\AuditService;
 use Illuminate\Http\Request;
 
 class ProjectUpdateController extends Controller
@@ -58,9 +59,36 @@ class ProjectUpdateController extends Controller
             'status' => 'submitted',
         ]);
 
+        AuditService::log(
+            $user->id,
+            'student.project_update.created',
+            \App\Models\ProjectUpdate::class,
+            $update->id,
+            null,
+            null,
+            $this->sanitizeForAudit($update->toArray()),
+            $request
+        );
+
         return response()->json([
             'message' => 'Project update created successfully',
             'data' => new ProjectUpdateResource($update->load(['author', 'evidence'])),
         ], 201);
+    }
+
+    protected function sanitizeForAudit(array $data): array
+    {
+        $sensitiveKeys = [
+            'password', 'remember_token', 'activation_token', 'nisn', 'nip', 'nuptk', 'nik',
+            'check_in_lat', 'check_in_lng', 'check_out_lat', 'check_out_lng', 'latitude', 'longitude',
+        ];
+
+        foreach ($sensitiveKeys as $key) {
+            if (isset($data[$key])) {
+                $data[$key] = '[REDACTED]';
+            }
+        }
+
+        return $data;
     }
 }

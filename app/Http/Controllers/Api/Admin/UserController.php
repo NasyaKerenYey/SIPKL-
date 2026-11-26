@@ -10,9 +10,11 @@ use App\Models\Guru;
 use App\Models\Mentor;
 use App\Models\Siswa;
 use App\Models\User;
+use App\Services\AuditService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 class UserController extends BaseController
 {
@@ -39,12 +41,17 @@ class UserController extends BaseController
         $data = $request->validated();
 
         $user = DB::transaction(function () use ($data, $request) {
+            $token = Str::random(64);
+            $tokenExpiresAt = now()->addHours(24);
+
             $user = User::create([
                 'name' => $data['name'],
                 'email' => $data['email'],
                 'password' => Hash::make($data['password']),
                 'role' => $data['role'],
                 'is_active' => $request->boolean('is_active', true),
+                'activation_token' => $token,
+                'activation_token_expires_at' => $tokenExpiresAt,
             ]);
 
             match ($user->role) {
@@ -78,6 +85,17 @@ class UserController extends BaseController
             return $user;
         });
 
+        AuditService::log(
+            $request->user()->id,
+            'admin.user.created',
+            User::class,
+            $user->id,
+            $request->input('reason', null),
+            null,
+            null,
+            $request
+        );
+
         return $this->successResponse(
             new UserResource($user->load('siswa', 'guru', 'mentor')),
             'User berhasil dibuat',
@@ -92,24 +110,54 @@ class UserController extends BaseController
 
     public function update(UpdateUserRequest $request, User $user)
     {
+        $before = $user->toArray();
+
         $data = $request->validated();
-        
+
         if (isset($data['password'])) {
             $data['password'] = Hash::make($data['password']);
             $user->tokens()->delete();
         }
-        
+
         $user->update($data);
+
+        $after = $user->fresh()->toArray();
+
+        AuditService::log(
+            $request->user()->id,
+            'admin.user.updated',
+            User::class,
+            $user->id,
+            $request->input('reason', null),
+            $this->sanitizeForAudit($before),
+            $this->sanitizeForAudit($after),
+            $request
+        );
 
         return $this->successResponse(new UserResource($user->load('siswa', 'guru', 'mentor', 'admin')), 'User berhasil diperbarui');
     }
 
     public function destroy(User $user)
     {
+        $before = $user->toArray();
+
         DB::transaction(function () use ($user) {
             $user->update(['is_active' => false]);
             $user->tokens()->delete();
         });
+
+        $after = $user->fresh()->toArray();
+
+        AuditService::log(
+            $request->user()->id,
+            'admin.user.deleted',
+            User::class,
+            $user->id,
+            $request->input('reason', null),
+            $this->sanitizeForAudit($before),
+            $this->sanitizeForAudit($after),
+            $request
+        );
 
         return $this->successResponse(null, 'User berhasil dinonaktifkan dan token dibatalkan');
     }

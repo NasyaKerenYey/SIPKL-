@@ -2,17 +2,18 @@
 
 namespace App\Http\Controllers\Api\Mentor;
 
-use App\Http\Controllers\Controller;
+use App\Http\Controllers\Api\BaseController;
 use App\Http\Requests\DecideEarlyLeaveRequest;
 use App\Http\Requests\DecideLeaveRequest;
 use App\Http\Resources\EarlyLeaveRequestResource;
 use App\Http\Resources\LeaveRequestResource;
 use App\Models\EarlyLeaveRequest;
 use App\Models\LeaveRequest;
+use App\Services\AuditService;
 use App\Services\LeaveService;
 use Illuminate\Http\Request;
 
-class LeaveController extends Controller
+class LeaveController extends BaseController
 {
     public function __construct(private LeaveService $leaveService)
     {
@@ -91,11 +92,26 @@ class LeaveController extends Controller
             return response()->json(['message' => 'Unauthorized'], 403);
         }
 
+        $before = $leaveRequest->toArray();
+
         $decided = $this->leaveService->decideLeaveRequest(
             $leaveRequest,
             $request->user(),
             $request->input('decision'),
             $request->input('decision_reason')
+        );
+
+        $after = $decided->fresh()->toArray();
+
+        AuditService::log(
+            $request->user()->id,
+            'mentor.leave_request.decided',
+            LeaveRequest::class,
+            $leaveRequest->id,
+            $request->input('decision_reason'),
+            $before,
+            $after,
+            $request
         );
 
         return response()->json([
@@ -151,11 +167,26 @@ class LeaveController extends Controller
             return response()->json(['message' => 'Unauthorized'], 403);
         }
 
+        $before = $earlyLeaveRequest->toArray();
+
         $decided = $this->leaveService->decideEarlyLeaveRequest(
             $earlyLeaveRequest,
             $request->user(),
             $request->input('decision'),
             $request->input('decision_reason')
+        );
+
+        $after = $decided->fresh()->toArray();
+
+        AuditService::log(
+            $request->user()->id,
+            'mentor.early_leave_request.decided',
+            EarlyLeaveRequest::class,
+            $earlyLeaveRequest->id,
+            $request->input('decision_reason'),
+            $before,
+            $after,
+            $request
         );
 
         return response()->json([

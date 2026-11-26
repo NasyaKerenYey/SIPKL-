@@ -11,6 +11,7 @@ use App\Models\AttendanceDay;
 use App\Models\EarlyLeaveRequest;
 use App\Models\LeaveRequest;
 use App\Models\Placement;
+use App\Services\AuditService;
 use App\Services\LeaveService;
 use Illuminate\Http\Request;
 
@@ -82,6 +83,19 @@ class LeaveController extends Controller
             $request->file('evidence')
         );
 
+        foreach ($created as $leaveRequest) {
+            AuditService::log(
+                $user->id,
+                'student.leave_request.created',
+                LeaveRequest::class,
+                $leaveRequest->id,
+                null,
+                null,
+                $this->sanitizeForAudit($leaveRequest->toArray()),
+                $request
+            );
+        }
+
         if ($request->filled('local_date')) {
             return response()->json([
                 'message' => 'Leave request submitted successfully',
@@ -116,7 +130,8 @@ class LeaveController extends Controller
 
     public function destroy(Request $request, LeaveRequest $leaveRequest)
     {
-        $siswa = $request->user()->siswa;
+        $user = $request->user();
+        $siswa = $user->siswa;
 
         if (!$siswa) {
             return response()->json(['message' => 'Student profile not found'], 404);
@@ -128,7 +143,20 @@ class LeaveController extends Controller
             return response()->json(['message' => 'Unauthorized'], 403);
         }
 
+        $before = $this->sanitizeForAudit($leaveRequest->toArray());
+
         $this->leaveService->cancelLeaveRequest($leaveRequest);
+
+        AuditService::log(
+            $user->id,
+            'student.leave_request.cancelled',
+            LeaveRequest::class,
+            $leaveRequest->id,
+            null,
+            $before,
+            [],
+            $request
+        );
 
         return response()->json([
             'message' => 'Leave request cancelled successfully',
@@ -158,7 +186,8 @@ class LeaveController extends Controller
 
     public function storeEarlyLeave(StoreEarlyLeaveRequest $request, AttendanceDay $attendanceDay)
     {
-        $siswa = $request->user()->siswa;
+        $user = $request->user();
+        $siswa = $user->siswa;
 
         if (!$siswa) {
             return response()->json(['message' => 'Student profile not found'], 404);
@@ -181,6 +210,17 @@ class LeaveController extends Controller
             $request->validated()
         );
 
+        AuditService::log(
+            $user->id,
+            'student.early_leave_request.created',
+            EarlyLeaveRequest::class,
+            $earlyLeave->id,
+            null,
+            null,
+            $this->sanitizeForAudit($earlyLeave->toArray()),
+            $request
+        );
+
         return response()->json([
             'message' => 'Early leave request submitted successfully',
             'data' => new EarlyLeaveRequestResource($earlyLeave),
@@ -189,7 +229,8 @@ class LeaveController extends Controller
 
     public function destroyEarlyLeave(Request $request, EarlyLeaveRequest $earlyLeaveRequest)
     {
-        $siswa = $request->user()->siswa;
+        $user = $request->user();
+        $siswa = $user->siswa;
 
         if (!$siswa) {
             return response()->json(['message' => 'Student profile not found'], 404);
@@ -201,10 +242,39 @@ class LeaveController extends Controller
             return response()->json(['message' => 'Unauthorized'], 403);
         }
 
+        $before = $this->sanitizeForAudit($earlyLeaveRequest->toArray());
+
         $this->leaveService->cancelEarlyLeaveRequest($earlyLeaveRequest);
+
+        AuditService::log(
+            $user->id,
+            'student.early_leave_request.cancelled',
+            EarlyLeaveRequest::class,
+            $earlyLeaveRequest->id,
+            null,
+            $before,
+            [],
+            $request
+        );
 
         return response()->json([
             'message' => 'Early leave request cancelled successfully',
         ]);
+    }
+
+    protected function sanitizeForAudit(array $data): array
+    {
+        $sensitiveKeys = [
+            'password', 'remember_token', 'activation_token', 'nisn', 'nip', 'nuptk', 'nik',
+            'check_in_lat', 'check_in_lng', 'check_out_lat', 'check_out_lng', 'latitude', 'longitude',
+        ];
+
+        foreach ($sensitiveKeys as $key) {
+            if (isset($data[$key])) {
+                $data[$key] = '[REDACTED]';
+            }
+        }
+
+        return $data;
     }
 }

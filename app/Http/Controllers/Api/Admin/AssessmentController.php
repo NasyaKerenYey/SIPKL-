@@ -8,6 +8,7 @@ use App\Http\Resources\AssessmentResource;
 use App\Models\Assessment;
 use App\Models\Placement;
 use App\Services\AssessmentService;
+use App\Services\AuditService;
 use Illuminate\Http\Request;
 
 class AssessmentController extends BaseController
@@ -70,6 +71,17 @@ class AssessmentController extends BaseController
             $validated['scheme_id'] ?? null
         );
 
+        AuditService::log(
+            $request->user()->id,
+            'admin.assessment.created',
+            Assessment::class,
+            $assessment->id,
+            null,
+            null,
+            null,
+            $request
+        );
+
         return $this->successResponse(
             new AssessmentResource($assessment->load(['scheme', 'scores', 'placement'])),
             'Assessment initialized successfully',
@@ -98,12 +110,27 @@ class AssessmentController extends BaseController
             return $this->errorResponse('Placement not found.', 404);
         }
 
+        $before = $placement->toArray();
+
         $assessment = $this->assessmentService->emergencyFinalize(
             $placement,
             $request->user(),
             $request->input('scores', []),
             $request->input('reason'),
             $request->file('evidence')
+        );
+
+        $after = $assessment->fresh()->toArray();
+
+        AuditService::log(
+            $request->user()->id,
+            'admin.assessment.emergency_finalized',
+            Assessment::class,
+            $assessment->id,
+            $request->input('reason'),
+            $before,
+            $after,
+            $request
         );
 
         return $this->successResponse(
@@ -121,7 +148,22 @@ class AssessmentController extends BaseController
             return $this->errorResponse('Assessment not found.', 404);
         }
 
+        $before = $assessment->toArray();
+
         $released = $this->assessmentService->release($assessment);
+
+        $after = $released->fresh()->toArray();
+
+        AuditService::log(
+            $request->user()->id,
+            'admin.assessment.released',
+            Assessment::class,
+            $assessment->id,
+            null,
+            $before,
+            $after,
+            $request
+        );
 
         return $this->successResponse(
             new AssessmentResource($released),

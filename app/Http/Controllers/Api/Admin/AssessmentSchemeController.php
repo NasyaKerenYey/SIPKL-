@@ -8,6 +8,7 @@ use App\Http\Requests\UpdateAssessmentSchemeRequest;
 use App\Http\Resources\AssessmentSchemeResource;
 use App\Models\AssessmentScheme;
 use App\Models\PklPeriod;
+use App\Services\AuditService;
 use Illuminate\Http\Request;
 
 class AssessmentSchemeController extends BaseController
@@ -56,6 +57,17 @@ class AssessmentSchemeController extends BaseController
             'weight_report' => $request->weight_report,
             'max_score' => $request->input('max_score', 100),
         ]);
+
+        AuditService::log(
+            $request->user()->id,
+            'admin.assessment_scheme.created',
+            AssessmentScheme::class,
+            $scheme->id,
+            null,
+            null,
+            $this->sanitizeForAudit($scheme->fresh('period')->toArray()),
+            $request
+        );
 
         return $this->successResponse(
             new AssessmentSchemeResource($scheme->load('period')),
@@ -107,6 +119,8 @@ class AssessmentSchemeController extends BaseController
             );
         }
 
+        $before = $assessmentScheme->toArray();
+
         $assessmentScheme->update($request->only([
             'name',
             'weight_technical',
@@ -115,6 +129,19 @@ class AssessmentSchemeController extends BaseController
             'weight_report',
             'max_score',
         ]));
+
+        $after = $assessmentScheme->fresh('period')->toArray();
+
+        AuditService::log(
+            $request->user()->id,
+            'admin.assessment_scheme.updated',
+            AssessmentScheme::class,
+            $assessmentScheme->id,
+            null,
+            $this->sanitizeForAudit($before),
+            $this->sanitizeForAudit($after),
+            $request
+        );
 
         return $this->successResponse(
             new AssessmentSchemeResource($assessmentScheme->fresh('period')),
