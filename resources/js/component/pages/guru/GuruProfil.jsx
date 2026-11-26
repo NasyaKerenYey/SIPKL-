@@ -1,14 +1,17 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  AlertTriangle, BookOpen, Building2, Camera, ExternalLink, FileText, IdCard, Mail,
-  MapPin, MessageCircle, Palette, Pencil, Phone, ShieldCheck, Trash2, User, Users, X,
+  ArrowRight, BookOpen, Building2, Camera, ExternalLink, IdCard, Lock, Mail,
+  MapPin, MessageCircle, Palette, Phone, ShieldCheck, SquarePen, Trash2, User,
 } from "lucide-react";
 import { Link } from "../../../utils/router";
 import { getGuruSession } from "../../../utils/guruAuth";
-import { fmtTanggal, getSiswaGuru, ringkasanGuru } from "../../../utils/guruData";
+import { fmtTanggal, getSiswaGuru } from "../../../utils/guruData";
 import GantiPasswordForm from "../../guru/GantiPasswordForm";
-import { EmptyState, useGuruToast } from "../../guru/ui";
+import { btnCls, Button, Card, EmptyState, Field, inputCls, Modal, useGuruToast } from "../../guru/ui";
 import GuruLayout from "../../layout/GuruLayout";
+
+// Sesuaikan jumlah "../" jika folder assets kamu berada di lokasi lain (misal "../../assets/footersmk.png")
+const SAMPUL_SMK = new URL("../../../assets/footersmk.png", import.meta.url).href;
 
 const TABS = [
   ["biodata", "Biodata", User],
@@ -17,29 +20,30 @@ const TABS = [
 ];
 
 const TEMA = [
-  { nama: "Emerald", a: "#059669", b: "#10b981" },
-  { nama: "Sage", a: "#0d9488", b: "#34d399" },
-  { nama: "Mint", a: "#047857", b: "#14b8a6" },
-  { nama: "Forest", a: "#15803d", b: "#22c55e" },
-  { nama: "Slate", a: "#334155", b: "#64748b" },
-  { nama: "Olive", a: "#3f6212", b: "#65a30d" },
+  { nama: "Hijau", a: "#047857", b: "#064e3b" },
+  { nama: "Biru", a: "#0369a1", b: "#0c4a6e" },
+  { nama: "Ungu", a: "#6d28d9", b: "#4c1d95" },
+  { nama: "Slate", a: "#475569", b: "#1e293b" },
+  { nama: "Terakota", a: "#c2410c", b: "#7c2d12" },
+  { nama: "Mawar", a: "#be123c", b: "#881337" },
 ];
 
 const IKON = {
-  emerald: "bg-emerald-50 text-emerald-600",
-  soft: "bg-slate-100 text-slate-600",
-  amber: "bg-amber-50 text-amber-600",
+  emerald: "bg-emerald-50 text-emerald-700",
+  sky: "bg-sky-50 text-sky-700",
+  amber: "bg-amber-50 text-amber-700",
+  rose: "bg-rose-50 text-rose-600",
+  slate: "bg-slate-100 text-slate-500",
 };
 
-const inisial = (nama) => {
-  const bersih = String(nama || "")
-    .replace(/,.*$/, "")
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
-  if (bersih.length >= 2) return (bersih[0][0] + bersih[1][0]).toUpperCase();
-  return (bersih[0] || "G").slice(0, 2).toUpperCase();
-};
+const inisial = (nama) =>
+  String(nama || "")
+    .split(" ")
+    .filter((k) => k && !/\.$|^(Ibu|Bpk)$/.test(k))
+    .slice(0, 2)
+    .map((k) => k[0])
+    .join("")
+    .toUpperCase();
 
 const persen = (periode) => {
   const a = new Date(periode?.mulai).getTime();
@@ -54,16 +58,17 @@ const baca = (id) => {
   try { return JSON.parse(localStorage.getItem(kunci(id))) || {}; } catch { return {}; }
 };
 
-function Tile({ icon: Icon, label, warna = "emerald", children }) {
+function Kotak({ icon: Icon, label, warna = "emerald", aksi, children }) {
   return (
-    <div className="flex min-w-0 items-center gap-3.5 rounded-2xl border border-slate-100 bg-slate-50/70 p-4 transition hover:border-emerald-200 hover:bg-white">
+    <div className="flex min-w-0 items-center gap-3 rounded-2xl bg-slate-50 p-3.5">
       <span className={"flex h-10 w-10 shrink-0 items-center justify-center rounded-xl " + IKON[warna]}>
-        <Icon className="h-[18px] w-[18px]" />
+        <Icon className="h-5 w-5" />
       </span>
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1">
         <p className="text-[11px] font-medium text-slate-400">{label}</p>
-        <p className="mt-0.5 break-words text-xs font-bold text-slate-800">{children || "-"}</p>
+        <p className="mt-0.5 break-words text-xs font-semibold text-slate-800">{children || "-"}</p>
       </div>
+      {aksi}
     </div>
   );
 }
@@ -87,8 +92,8 @@ function TabSiswa({ daftar }) {
             key={nama}
             type="button"
             onClick={() => setPilih(nama)}
-            className={"rounded-full px-4 py-1.5 text-xs font-bold transition cursor-pointer " + (pilih === nama
-              ? "bg-emerald-600 text-white shadow-xs"
+            className={"cursor-pointer rounded-full px-4 py-1.5 text-xs font-semibold transition " + (pilih === nama
+              ? "bg-emerald-700 text-white"
               : "bg-slate-100 text-slate-600 hover:bg-slate-200")}
           >
             {nama}
@@ -97,25 +102,20 @@ function TabSiswa({ daftar }) {
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <Tile icon={User} label="Pembimbing Lapangan" warna="emerald">{mentor.map((m) => m.nama).join(", ")}</Tile>
-        <Tile icon={MapPin} label="Alamat Perusahaan" warna="soft">{info.alamat}</Tile>
+        <Kotak icon={User} label="Pembimbing Lapangan (Mentor)" warna="sky">{mentor.map((m) => m.nama).join(", ")}</Kotak>
+        <Kotak icon={MapPin} label="Alamat Perusahaan" warna="amber">{info.alamat}</Kotak>
       </div>
 
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
         <a
           href={"https://www.google.com/maps/search/?api=1&query=" + cariPeta}
           target="_blank" rel="noreferrer"
-          className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-50"
+          className={btnCls("secondary")}
         >
-          <ExternalLink className="h-4 w-4 text-slate-500" /> Buka di Google Maps
+          <ExternalLink className="h-4 w-4" /> Buka di Google Maps
         </a>
         {mentor.filter((m) => m.telp).map((m) => (
-          <a
-            key={m.nama}
-            href={linkWa(m.telp)}
-            target="_blank" rel="noreferrer"
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-emerald-700"
-          >
+          <a key={m.nama} href={linkWa(m.telp)} target="_blank" rel="noreferrer" className={btnCls("primary")}>
             <MessageCircle className="h-4 w-4" /> Chat {m.nama}
           </a>
         ))}
@@ -126,32 +126,28 @@ function TabSiswa({ daftar }) {
           title={"Peta " + info.nama}
           src={"https://maps.google.com/maps?output=embed&q=" + cariPeta}
           loading="lazy"
-          className="h-56 w-full rounded-2xl border border-slate-200"
+          className="h-56 w-full rounded-2xl border border-slate-100"
         />
       )}
 
-      <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4">
-        <p className="mb-3 text-xs font-bold text-slate-600">Progres PKL siswa</p>
-        <div className="space-y-2.5">
+      <div className="rounded-2xl bg-emerald-50 p-4">
+        <p className="mb-3 text-xs font-bold text-emerald-800">Progres PKL siswa</p>
+        <div className="space-y-2">
           {siswa.map((s) => {
             const p = persen(s.periode);
             return (
-              <Link key={s.id} to={"/guru/siswa/" + s.id} className="block rounded-xl border border-slate-200/80 bg-white p-3.5 transition hover:border-emerald-300">
+              <Link key={s.id} to={"/guru/siswa/" + s.id} className="block rounded-xl bg-white p-3 transition hover:bg-slate-50">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="break-words text-sm font-bold text-slate-800">{s.nama}</p>
-                    <p className="mt-0.5 text-[11px] font-medium text-slate-400">
+                    <p className="break-words text-xs font-bold text-slate-800">{s.nama}</p>
+                    <p className="text-[11px] font-medium text-slate-400">
                       {s.kelas} &bull; {fmtTanggal(s.periode.mulai)} - {fmtTanggal(s.periode.selesai)}
                     </p>
                   </div>
-                  {p !== null && (
-                    <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
-                      {p}%
-                    </span>
-                  )}
+                  {p !== null && <span className="text-xs font-bold text-emerald-700">{p}%</span>}
                 </div>
                 {p !== null && (
-                  <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
                     <div className="h-full rounded-full bg-emerald-500" style={{ width: p + "%" }} />
                   </div>
                 )}
@@ -167,17 +163,30 @@ function TabSiswa({ daftar }) {
 export default function GuruProfil() {
   const akun0 = getGuruSession();
   const [ubah, setUbah] = useState(() => baca(akun0.id));
-  const akun = { ...akun0, ...ubah };
-  const tema = akun.tema || TEMA[0];
+  // Hanya foto, WhatsApp, dan warna sampul yang boleh diubah guru. Email dikelola admin.
+  const akun = { ...akun0, foto: ubah.foto ?? akun0.foto, telp: ubah.telp ?? akun0.telp };
+  const tema = ubah.tema || TEMA[0];
   const aktif = useMemo(() => getSiswaGuru(akun0.id).filter((s) => s.status === "Aktif"), [akun0.id]);
-  const data = useMemo(() => ringkasanGuru(akun0.id), [akun0.id]);
+  const daftarPerusahaan = useMemo(() => [...new Set(aktif.map((s) => s.perusahaan.nama))], [aktif]);
   const [tab, setTab] = useState("biodata");
   const [edit, setEdit] = useState(false);
   const [palet, setPalet] = useState(false);
-  const [draft, setDraft] = useState({ email: "", telp: "" });
+  const [telp, setTelp] = useState("");
   const [galat, setGalat] = useState("");
+  const [tinggiKiri, setTinggiKiri] = useState(0);
   const fileRef = useRef(null);
+  const kiriRef = useRef(null);
   const { show, node } = useGuruToast();
+
+  useEffect(() => {
+    const el = kiriRef.current;
+    if (!el) return;
+    const ukur = () => setTinggiKiri(el.offsetHeight);
+    ukur();
+    const ro = new ResizeObserver(ukur);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   const simpan = (patch) => {
     const n = { ...ubah, ...patch };
@@ -212,245 +221,299 @@ export default function GuruProfil() {
   };
 
   const hapusFoto = () => {
-    const n = { ...ubah };
-    delete n.foto;
+    const n = { ...ubah, foto: "" };
     try { localStorage.setItem(kunci(akun0.id), JSON.stringify(n)); } catch { /* abaikan */ }
     setUbah(n);
     show("Foto profil dihapus.");
   };
 
   const bukaEdit = () => {
-    setDraft({ email: akun.email || "", telp: akun.telp || "" });
+    setTelp(akun.telp || "");
     setGalat("");
     setEdit(true);
   };
 
-  const simpanEdit = () => {
-    const digit = draft.telp.replace(/\D/g, "");
-    if (draft.telp && (digit.length < 9 || digit.length > 15)) return setGalat("Nomor WhatsApp harus 9-15 angka.");
-    if (draft.email && !/^\S+@\S+\.\S+$/.test(draft.email)) return setGalat("Format email belum benar.");
-    if (simpan({ email: draft.email.trim(), telp: draft.telp.trim() })) {
+  const simpanEdit = (e) => {
+    e.preventDefault();
+    const digit = telp.replace(/\D/g, "");
+    if (!telp.trim() || digit.length < 9 || digit.length > 15) return setGalat("Nomor WhatsApp harus 9-15 angka.");
+    if (simpan({ telp: telp.trim() })) {
       setEdit(false);
-      show("Profil berhasil diperbarui.");
+      show("Nomor WhatsApp diperbarui.");
     }
   };
 
-  const ringkas = [
-    ["Siswa aktif", data.siswaAktif, "/guru/siswa", Users, "emerald"],
-    ["Perusahaan", new Set(aktif.map((s) => s.perusahaan.nama)).size, "/guru/siswa", Building2, "emerald"],
-    ["Perlu perhatian", data.perhatian.length, "/guru/dashboard", AlertTriangle, "amber"],
-    ["Laporan baru", data.laporanBaru, "/guru/laporan", FileText, "emerald"],
-  ];
-
-  const tombolBanner = "inline-flex items-center gap-2 rounded-xl bg-white/95 px-3.5 py-2 text-xs font-bold text-slate-700 shadow-xs backdrop-blur-xs transition hover:bg-white cursor-pointer";
+  const rataBiodata = tab === "biodata";
 
   return (
-    <GuruLayout
-      title="Profil Saya"
-      subtitle="Kelola informasi kontak, siswa bimbingan, dan keamanan akun guru."
-      hideProfile
-    >
-      <div className="mx-auto max-w-5xl space-y-5">
-        {/* Kartu Banner + Avatar + Nama (posisinya sudah diperbaiki agar tidak kepotong) */}
-        <div className="relative rounded-3xl border border-slate-100 bg-white shadow-xs">
-          <div
-            className="relative h-32 overflow-hidden rounded-t-3xl sm:h-40"
-            style={{ background: "linear-gradient(135deg, " + tema.a + " 0%, " + tema.b + " 100%)" }}
-          >
-            <div
-              className="absolute inset-0 opacity-40"
-              style={{ backgroundImage: "radial-gradient(rgba(255,255,255,0.28) 1px, transparent 1px)", backgroundSize: "16px 16px" }}
-            />
-          </div>
+    <GuruLayout title="" subtitle="" hideProfile>
+      <div className="space-y-4 sm:space-y-6">
+        <div className="relative min-h-[120px] overflow-hidden rounded-2xl border border-slate-200/80 bg-gradient-to-r from-white via-emerald-50/50 to-emerald-100/60 shadow-2xs sm:min-h-[126px] sm:rounded-3xl">
+          <img
+            src={SAMPUL_SMK}
+            alt="Ilustrasi SMK Negeri 2 Pekanbaru dan siswa"
+            style={{
+              maskImage: "linear-gradient(to left, rgba(0,0,0,1) 66%, rgba(0,0,0,0) 100%)",
+              WebkitMaskImage: "linear-gradient(to left, rgba(0,0,0,1) 66%, rgba(0,0,0,0) 100%)",
+            }}
+            className="pointer-events-none absolute bottom-0 right-0 h-24 w-auto max-w-[44%] object-contain object-right-bottom opacity-90 sm:h-36 sm:max-w-[52%] sm:opacity-100"
+          />
+          <div className="pointer-events-none absolute inset-y-0 left-0 w-[64%] bg-gradient-to-r from-white via-white/95 to-transparent sm:w-3/5 sm:from-white sm:via-emerald-50/40" />
 
-          <div className="absolute right-4 top-4 z-10 flex gap-2">
-            <button type="button" onClick={() => setPalet((v) => !v)} className={tombolBanner}>
-              <Palette className="h-4 w-4 text-emerald-600" /> Warna
-            </button>
-            <button type="button" onClick={bukaEdit} className={tombolBanner}>
-              <Pencil className="h-4 w-4 text-emerald-600" /> Ubah Profil
-            </button>
-          </div>
-
-          {palet && (
-            <div className="absolute right-4 top-16 z-20 w-64 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-lg">
-              <p className="mb-2.5 text-[11px] font-bold text-slate-500">Pilih warna sampul</p>
-              <div className="flex flex-wrap gap-2">
-                {TEMA.map((t) => {
-                  const dipakai = t.a === tema.a && t.b === tema.b;
-                  return (
-                    <button
-                      key={t.nama}
-                      type="button"
-                      title={t.nama}
-                      aria-label={"Warna " + t.nama}
-                      onClick={() => simpan({ tema: { a: t.a, b: t.b } })}
-                      className={"h-8 w-8 rounded-full transition cursor-pointer " + (dipakai ? "ring-2 ring-emerald-600 ring-offset-2" : "hover:scale-110")}
-                      style={{ background: "linear-gradient(135deg, " + t.a + ", " + t.b + ")" }}
-                    />
-                  );
-                })}
-                <label title="Warna sendiri" className="relative h-8 w-8 cursor-pointer overflow-hidden rounded-full border border-dashed border-slate-300 bg-slate-50 text-center text-xs font-bold leading-8 text-slate-500">
-                  +
-                  <input
-                    type="color"
-                    value={tema.a}
-                    onChange={(e) => simpan({ tema: { a: e.target.value, b: e.target.value } })}
-                    className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                  />
-                </label>
+          <div className="relative px-4 py-4 sm:px-7 sm:py-6">
+            <div className="min-w-0 max-w-[58%] sm:max-w-xl">
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100/90 px-2.5 py-1 text-[10px] font-semibold text-emerald-800 sm:gap-2 sm:px-3 sm:text-[11px]">
+                <User className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" />
+                <span className="truncate">Guru Pembimbing PKL</span>
               </div>
-              <button type="button" onClick={() => setPalet(false)} className="mt-3 w-full rounded-xl bg-slate-100 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-200 cursor-pointer">
-                Selesai
-              </button>
+              <h1 className="mt-2 text-lg font-extrabold tracking-tight text-slate-900 sm:mt-2.5 sm:text-2xl">
+                Akun &amp; Profil Guru
+              </h1>
+              <p className="mt-1 text-[11px] font-medium leading-snug text-slate-600 sm:text-sm">
+                Kelola identitas, kontak, bimbingan siswa, dan keamananmu.
+              </p>
             </div>
-          )}
+          </div>
+        </div>
 
-          <div className="px-5 pb-6 sm:px-8">
-            <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-end sm:gap-5">
-              {/* Hanya foto avatar yang ditarik naik ke atas banner */}
-              <div className="relative -mt-12 shrink-0 sm:-mt-14">
-                <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-full bg-emerald-50 text-2xl font-bold text-emerald-700 ring-4 ring-white shadow-sm sm:h-28 sm:w-28">
-                  {akun.foto ? <img src={akun.foto} alt={akun.nama} className="h-full w-full object-cover" /> : inisial(akun.nama)}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => fileRef.current && fileRef.current.click()}
-                  aria-label="Ubah foto profil"
-                  className="absolute bottom-0.5 right-0.5 flex h-8 w-8 items-center justify-center rounded-full bg-emerald-600 text-white ring-2 ring-white shadow-xs transition hover:bg-emerald-700 cursor-pointer"
-                >
-                  <Camera className="h-4 w-4" />
-                </button>
-                <input
-                  ref={fileRef}
-                  type="file"
-                  accept="image/png,image/jpeg"
-                  className="hidden"
-                  onChange={(e) => { pilihFoto(e.target.files[0]); e.target.value = ""; }}
+        <div
+          style={tinggiKiri ? { "--tinggi-kiri": tinggiKiri + "px" } : undefined}
+          className="grid gap-4 sm:gap-6 lg:grid-cols-[320px_minmax(0,1fr)] lg:items-start"
+        >
+          <div ref={kiriRef}>
+            <Card className="relative flex flex-col">
+              <div
+                className="relative h-28 overflow-hidden rounded-t-2xl sm:rounded-t-3xl"
+                style={{ background: "linear-gradient(120deg, " + tema.a + ", " + tema.b + ")" }}
+              >
+                <div
+                  className="absolute inset-0"
+                  style={{ backgroundImage: "radial-gradient(rgba(255,255,255,.18) 1px, transparent 1px)", backgroundSize: "16px 16px" }}
                 />
               </div>
 
-              {/* Nama dan badge berdiri rapi di area putih di bawah banner */}
-              <div className="min-w-0 flex-1 pt-1 text-center sm:pt-3 sm:text-left">
-                <h2 className="break-words text-lg font-bold text-slate-900 sm:text-xl">{akun.nama}</h2>
-                <div className="mt-1.5 flex flex-wrap items-center justify-center gap-2.5 sm:justify-start">
-                  <span className="rounded-full bg-emerald-50 px-3 py-0.5 text-[11px] font-bold text-emerald-700">
-                    Guru Pembimbing
-                  </span>
-                  <span className="text-xs font-medium text-slate-400">
-                    NIP {akun.nip || "-"}
-                  </span>
-                  {akun.foto && (
-                    <button type="button" onClick={hapusFoto} className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-500 hover:text-rose-600 cursor-pointer">
-                      <Trash2 className="h-3.5 w-3.5" /> Hapus foto
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* 4 Kartu Ringkasan */}
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {ringkas.map(([label, angka, tujuan, Icon, warna]) => (
-            <Link key={label} to={tujuan} className="flex items-center gap-3.5 rounded-2xl border border-slate-100 bg-white p-4 shadow-xs transition hover:border-emerald-200">
-              <span className={"flex h-11 w-11 shrink-0 items-center justify-center rounded-xl " + IKON[warna]}>
-                <Icon className="h-5 w-5" />
-              </span>
-              <span className="min-w-0">
-                <span className="block text-2xl font-bold leading-none text-slate-800">{angka}</span>
-                <span className="mt-1.5 block truncate text-xs font-semibold text-slate-500">{label}</span>
-              </span>
-            </Link>
-          ))}
-        </div>
-
-        {/* Kartu Tab Konten */}
-        <div className="rounded-3xl border border-slate-100 bg-white p-5 shadow-xs sm:p-6">
-          <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-slate-100/80 p-1.5" role="tablist">
-            {TABS.map(([key, label, Icon]) => (
               <button
-                key={key}
                 type="button"
-                role="tab"
-                aria-selected={tab === key}
-                onClick={() => setTab(key)}
-                className={"flex items-center justify-center gap-2 rounded-xl px-2 py-2.5 text-xs font-bold leading-tight transition cursor-pointer " + (tab === key
-                  ? "bg-white text-emerald-700 shadow-xs"
-                  : "text-slate-500 hover:text-slate-700")}
+                onClick={() => setPalet((v) => !v)}
+                aria-label="Ganti warna sampul"
+                title="Ganti warna sampul"
+                className="absolute right-3 top-3 z-20 flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg bg-white/90 text-slate-700 transition hover:bg-white"
               >
-                <Icon className="hidden h-4 w-4 sm:block" /> {label}
+                <Palette className="h-4 w-4" />
               </button>
-            ))}
-          </div>
 
-          <div className="pt-5">
-            {tab === "biodata" && (
-              <>
-                <div className="grid gap-3.5 sm:grid-cols-2">
-                  <Tile icon={User} label="Nama Lengkap" warna="emerald">{akun.nama}</Tile>
-                  <Tile icon={IdCard} label="NIP" warna="soft">{akun.nip}</Tile>
-                  <Tile icon={BookOpen} label="Bidang / Mapel" warna="emerald">{akun.mapel}</Tile>
-                  <Tile icon={Mail} label="Email" warna="soft">{akun.email}</Tile>
-                  <Tile icon={Phone} label="No. WhatsApp" warna="emerald">{akun.telp}</Tile>
-                </div>
-                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-slate-50 p-4">
-                  <p className="text-xs font-medium text-slate-500">Nama, NIP, dan mapel dikelola admin sekolah. Email dan WhatsApp bisa kamu ubah sendiri.</p>
-                  <button type="button" onClick={bukaEdit} className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-700 cursor-pointer">
-                    <Pencil className="h-4 w-4" /> Ubah Kontak
+              {palet && (
+                <div className="absolute right-3 top-14 z-30 w-60 rounded-2xl border border-slate-200 bg-white p-3">
+                  <p className="mb-2 text-[11px] font-semibold text-slate-500">Warna sampul</p>
+                  <div className="flex flex-wrap gap-2">
+                    {TEMA.map((t) => {
+                      const dipakai = t.a === tema.a && t.b === tema.b;
+                      return (
+                        <button
+                          key={t.nama}
+                          type="button"
+                          title={t.nama}
+                          aria-label={"Warna " + t.nama}
+                          onClick={() => simpan({ tema: { a: t.a, b: t.b } })}
+                          className={"h-8 w-8 cursor-pointer rounded-full transition " + (dipakai ? "ring-2 ring-slate-800 ring-offset-2" : "hover:scale-110")}
+                          style={{ background: "linear-gradient(120deg, " + t.a + ", " + t.b + ")" }}
+                        />
+                      );
+                    })}
+                    <label title="Warna sendiri" className="relative h-8 w-8 cursor-pointer overflow-hidden rounded-full border border-dashed border-slate-300 bg-slate-50 text-center text-xs leading-8 text-slate-500">
+                      +
+                      <input
+                        type="color"
+                        value={/^#[0-9a-f]{6}$/i.test(tema.a) ? tema.a : "#047857"}
+                        onChange={(e) => simpan({ tema: { a: e.target.value, b: e.target.value } })}
+                        className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                      />
+                    </label>
+                  </div>
+                  <button type="button" onClick={() => setPalet(false)} className="mt-3 w-full cursor-pointer rounded-lg bg-slate-100 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-200">
+                    Selesai
                   </button>
                 </div>
-              </>
-            )}
-            {tab === "siswa" && <TabSiswa daftar={aktif} />}
-            {tab === "keamanan" && (
-              <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_260px]">
-                <div className="max-w-sm"><GantiPasswordForm onDone={() => show("Password berhasil diganti.")} /></div>
-                <div className="rounded-2xl bg-slate-50 p-4">
-                  <p className="flex items-center gap-2 text-xs font-bold text-slate-700"><ShieldCheck className="h-4 w-4 text-emerald-600" /> Tips password aman</p>
-                  <ul className="mt-2.5 list-disc space-y-1.5 pl-4 text-xs font-medium text-slate-500">
-                    <li>Minimal 8 karakter</li>
-                    <li>Gabungkan huruf dan angka</li>
-                    <li>Jangan pakai tanggal lahir</li>
-                    <li>Jangan dibagikan ke siapa pun</li>
-                  </ul>
+              )}
+
+              <div className="flex flex-col px-4 pb-5 text-center sm:px-6">
+                <div className="relative z-10 -mt-14 flex justify-center">
+                  <div className="relative">
+                    <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-full bg-emerald-50 text-3xl font-bold text-emerald-700 ring-4 ring-white">
+                      {akun.foto ? <img src={akun.foto} alt={akun.nama} className="h-full w-full object-cover" /> : inisial(akun.nama)}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => fileRef.current && fileRef.current.click()}
+                      aria-label="Ubah foto profil"
+                      className="absolute bottom-1 right-1 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-emerald-700 text-white ring-2 ring-white transition hover:bg-emerald-800"
+                    >
+                      <Camera className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+
+                <h2 className="mt-3 break-words text-base font-bold text-slate-900">{akun.nama}</h2>
+                <p className="mt-2 inline-block self-center rounded-full bg-emerald-50 px-3.5 py-1 text-xs font-semibold text-emerald-700">
+                  Guru Pembimbing
+                </p>
+                <p className="mt-2 text-xs font-medium text-slate-500">NIP: {akun.nip || "-"}</p>
+
+                <ul className="mt-4 space-y-2 border-t border-slate-100 pt-4 text-left">
+                  {[
+                    [BookOpen, akun.mapel],
+                    [Phone, akun.telp],
+                    [Mail, akun.email],
+                  ].map(([Icon, nilai], i) => (
+                    <li key={i} className="flex items-start gap-2.5 text-xs font-medium text-slate-600">
+                      <Icon className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+                      <span className="min-w-0 break-words">{nilai || "-"}</span>
+                    </li>
+                  ))}
+                </ul>
+
+                <div className="space-y-2 pt-4">
+                  <Button variant="secondary" className="w-full" onClick={() => fileRef.current && fileRef.current.click()}>
+                    <Camera className="h-4 w-4" /> Ubah Foto Profil
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    disabled={!akun.foto}
+                    onClick={hapusFoto}
+                    className={"w-full " + (akun.foto
+                      ? "!border-rose-200 !text-rose-600 hover:!bg-rose-50 hover:!border-rose-300"
+                      : "cursor-not-allowed opacity-50")}
+                  >
+                    <Trash2 className="h-4 w-4" /> Hapus Foto
+                  </Button>
+                  <input
+                    ref={fileRef}
+                    type="file"
+                    accept="image/png,image/jpeg"
+                    className="hidden"
+                    onChange={(e) => { pilihFoto(e.target.files[0]); e.target.value = ""; }}
+                  />
+                  <p className="text-[11px] font-medium text-slate-400">JPG/PNG, maksimal 5 MB (dikompres otomatis)</p>
                 </div>
               </div>
-            )}
+            </Card>
+          </div>
+
+          <div className="min-w-0">
+            <Card className={"flex min-w-0 flex-col p-4 sm:p-6 " + (rataBiodata && tinggiKiri ? "lg:min-h-[var(--tinggi-kiri)]" : "")}>
+              <div className="grid grid-cols-3 gap-1 rounded-2xl bg-slate-100 p-1.5" role="tablist">
+                {TABS.map(([key, label, Icon]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === key}
+                    onClick={() => setTab(key)}
+                    className={"flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-1 py-2.5 text-xs font-semibold leading-tight transition " + (tab === key
+                      ? "bg-white text-emerald-700"
+                      : "text-slate-500 hover:text-slate-700")}
+                  >
+                    <Icon className="hidden h-4 w-4 sm:block" /> {label}
+                  </button>
+                ))}
+              </div>
+
+              <div className={rataBiodata ? "flex flex-1 flex-col justify-between gap-3 pt-4" : "pt-5"}>
+                {tab === "biodata" && (
+                  <>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <Kotak icon={User} label="Nama Lengkap" warna="emerald">{akun.nama}</Kotak>
+                      <Kotak icon={IdCard} label="NIP" warna="sky">{akun.nip}</Kotak>
+                      <Kotak icon={BookOpen} label="Bidang / Mapel" warna="emerald">{akun.mapel}</Kotak>
+                      <Kotak
+                        icon={Mail}
+                        label="Email (dikelola admin)"
+                        warna="slate"
+                        aksi={
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center">
+                            <Lock className="h-4 w-4 text-slate-300" />
+                          </span>
+                        }
+                      >
+                        {akun.email}
+                      </Kotak>
+                      <Kotak
+                        icon={Phone}
+                        label="No. WhatsApp"
+                        warna="sky"
+                        aksi={
+                          <button type="button" onClick={bukaEdit} aria-label="Ubah nomor WhatsApp" className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-emerald-700 transition hover:bg-emerald-50">
+                            <SquarePen className="h-4 w-4" />
+                          </button>
+                        }
+                      >
+                        {akun.telp}
+                      </Kotak>
+                    </div>
+
+                    <p className="rounded-2xl border border-slate-100 p-4 text-xs font-medium leading-relaxed text-slate-500">
+                      Hanya nomor WhatsApp yang bisa kamu ubah sendiri. Nama, NIP, mapel, dan email dikelola admin sekolah, hubungi admin jika ada yang perlu dikoreksi.
+                    </p>
+
+                    <div className="rounded-2xl bg-gradient-to-br from-emerald-50/90 via-slate-50 to-teal-50/70 p-4 ring-1 ring-emerald-100/80">
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                          <p className="text-xs font-bold text-slate-800">Ringkasan Bimbingan Aktif</p>
+                          <p className="mt-0.5 text-[11px] font-medium text-slate-500">
+                            {daftarPerusahaan.length > 0
+                              ? "Penempatan di: " + daftarPerusahaan.join(", ")
+                              : "Belum ada penempatan perusahaan aktif."}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setTab("siswa")}
+                          className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 self-start rounded-xl bg-white px-3.5 py-2 text-xs font-semibold text-emerald-700 shadow-2xs ring-1 ring-emerald-200/70 transition hover:bg-emerald-50 sm:self-center"
+                        >
+                          Lihat Siswa Bimbingan <ArrowRight className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  </>
+                )}
+                {tab === "siswa" && <TabSiswa daftar={aktif} />}
+                {tab === "keamanan" && (
+                  <div className="grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_260px]">
+                    <div className="max-w-sm"><GantiPasswordForm onDone={() => show("Password berhasil diganti.")} /></div>
+                    <div className="rounded-2xl bg-slate-50 p-4">
+                      <p className="flex items-center gap-2 text-xs font-bold text-slate-700"><ShieldCheck className="h-4 w-4 text-emerald-700" /> Tips password aman</p>
+                      <ul className="mt-2 list-disc space-y-1 pl-4 text-xs font-medium text-slate-500">
+                        <li>Minimal 8 karakter</li>
+                        <li>Gabungkan huruf dan angka</li>
+                        <li>Jangan pakai tanggal lahir</li>
+                        <li>Jangan dibagikan ke siapa pun</li>
+                      </ul>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </Card>
           </div>
         </div>
       </div>
 
-      {edit && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-xs" onClick={() => setEdit(false)}>
-          <div className="w-full max-w-md rounded-3xl border border-slate-100 bg-white p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-slate-900">Ubah Profil</h3>
-              <button type="button" onClick={() => setEdit(false)} aria-label="Tutup" className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 cursor-pointer"><X className="h-5 w-5" /></button>
-            </div>
-            <div className="mt-4 space-y-3.5">
-              <button type="button" onClick={() => fileRef.current && fileRef.current.click()} className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-100 px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-200 cursor-pointer">
-                <Camera className="h-4 w-4 text-emerald-600" /> Ganti foto profil
-              </button>
-              <p className="-mt-1.5 text-[11px] font-medium text-slate-400">JPG/PNG, maksimal 5 MB (dikompres otomatis)</p>
-              <label className="block">
-                <span className="text-xs font-bold text-slate-600">Email</span>
-                <input value={draft.email} onChange={(e) => setDraft({ ...draft, email: e.target.value })} type="email" className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs font-medium text-slate-800 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
-              </label>
-              <label className="block">
-                <span className="text-xs font-bold text-slate-600">No. WhatsApp</span>
-                <input value={draft.telp} onChange={(e) => setDraft({ ...draft, telp: e.target.value })} inputMode="tel" className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs font-medium text-slate-800 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
-              </label>
-              {galat && <p className="text-xs font-medium text-rose-600">{galat}</p>}
-            </div>
-            <div className="mt-5 flex gap-2.5">
-              <button type="button" onClick={() => setEdit(false)} className="flex-1 rounded-xl bg-slate-100 px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-200 cursor-pointer">Batal</button>
-              <button type="button" onClick={simpanEdit} className="flex-1 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-700 cursor-pointer">Simpan</button>
-            </div>
-          </div>
-        </div>
-      )}
+      <Modal
+        open={edit}
+        title="Ubah No. WhatsApp"
+        onClose={() => setEdit(false)}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setEdit(false)}>Batal</Button>
+            <Button type="submit" form="form-profil-guru">Simpan</Button>
+          </>
+        }
+      >
+        <form id="form-profil-guru" onSubmit={simpanEdit} className="space-y-4">
+          <Field label="No. WhatsApp" error={galat} hint="Contoh: 0812-3456-7890">
+            <input inputMode="tel" className={inputCls} value={telp} onChange={(e) => setTelp(e.target.value)} />
+          </Field>
+        </form>
+      </Modal>
 
       {node}
     </GuruLayout>
