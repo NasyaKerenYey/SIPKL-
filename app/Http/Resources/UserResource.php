@@ -16,13 +16,26 @@ class UserResource extends JsonResource
             'role' => $this->role,
             'is_active' => $this->is_active,
             'created_at' => $this->created_at?->toIso8601String(),
-            'profile' => match ($this->role) {
-                'siswa' => $this->whenLoaded('siswa', fn () => $this->siswa ? new SiswaResource($this->siswa) : null),
-                'guru' => $this->whenLoaded('guru', fn () => $this->guru ? new GuruResource($this->guru) : null),
-                'mentor' => $this->whenLoaded('mentor', fn () => $this->mentor ? new MentorResource($this->mentor) : null),
-                'admin' => $this->whenLoaded('admin', fn () => $this->admin ? new AdminResource($this->admin) : null),
-                default => null,
-            },
+            'profile' => $this->profileResource(),
         ];
+    }
+
+    private function profileResource(): SiswaResource|GuruResource|MentorResource|AdminResource|null
+    {
+        return match ($this->role) {
+            'siswa' => $this->relationLoaded('siswa') && $this->siswa
+                ? new SiswaResource($this->siswa)
+                : null,
+            'guru' => $this->relationLoaded('guru') && $this->guru
+                ? new GuruResource($this->guru)
+                : null,
+            'mentor' => $this->relationLoaded('mentor') && $this->mentor
+                ? new MentorResource($this->mentor)
+                : null,
+            'admin' => $this->relationLoaded('admin') && $this->admin
+                ? new AdminResource($this->admin)
+                : null,
+            default => null,
+        };
     }
 }
