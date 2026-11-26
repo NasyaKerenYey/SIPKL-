@@ -386,7 +386,18 @@ function ProfileSiswa() {
                     </div>
 
                     {mapsUrls && (
-                      <a
+                    <div className="space-y-3">
+                        <div className="space-y-3">
+                        <div className="rounded-2xl overflow-hidden border border-slate-200">
+                          <iframe
+                            title={`Lokasi ${penempatan.perusahaan}`}
+                            src={mapsUrls.embed}
+                            loading="lazy"
+                            referrerPolicy="no-referrer-when-downgrade"
+                            className="w-full h-40"
+                          />
+                        </div>
+                        <a
                         href={mapsUrls.link}
                         target="_blank"
                         rel="noopener noreferrer"
@@ -394,6 +405,8 @@ function ProfileSiswa() {
                       >
                         <ExternalLink className="w-4 h-4" /> Buka di Google Maps
                       </a>
+                      </div>
+                      </div>
                     )}
                   </>
                 ) : (
@@ -513,18 +526,6 @@ function ProfileSiswa() {
                           value={`${penempatan.mode} • ${penempatan.jamMasuk} – ${penempatan.jamPulang} (${penempatan.hariKerja})`}
                         />
                       </div>
-
-                      {mapsUrls && (
-                        <div className="rounded-2xl overflow-hidden border border-slate-200">
-                          <iframe
-                            title={`Lokasi ${penempatan.perusahaan}`}
-                            src={mapsUrls.embed}
-                            loading="lazy"
-                            referrerPolicy="no-referrer-when-downgrade"
-                            className="w-full h-56 sm:h-64"
-                          />
-                        </div>
-                      )}
 
                       <div className="p-4 bg-emerald-50 border border-emerald-100 rounded-2xl space-y-3">
                         <div className="flex justify-between items-center">

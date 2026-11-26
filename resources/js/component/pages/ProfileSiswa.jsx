@@ -376,8 +376,18 @@ function ProfileSiswa() {
                       <MapPin className="w-4 h-4 shrink-0 mt-0.5 text-slate-400" />
                       <span>{instansi.alamat || "Alamat perusahaan belum dilengkapi"}</span>
                     </div>
-
-                    <a
+                    <div className="space-y-3">
+                        <div className="space-y-3">
+                        <div className="rounded-2xl overflow-hidden border border-slate-200">
+                          <iframe
+                            title={`Lokasi ${instansi.perusahaan}`}
+                            src={mapsInfo.embed}
+                            loading="lazy"
+                            referrerPolicy="no-referrer-when-downgrade"
+                            className="w-full h-40"
+                          />
+                        </div>
+                        <a
                       href={mapsInfo.link}
                       target="_blank"
                       rel="noopener noreferrer"
@@ -385,6 +395,8 @@ function ProfileSiswa() {
                     >
                       <ExternalLink className="w-4 h-4" /> Buka di Google Maps
                     </a>
+                      </div>
+                      </div>
                   </>
                 ) : (
                   <div className="rounded-2xl border border-amber-200 bg-amber-50/80 p-3.5 text-xs text-amber-800">
@@ -510,18 +522,6 @@ function ProfileSiswa() {
                           instansi.selesai ? formatDate(instansi.selesai) : "Akhir Periode PKL"
                         }`}
                       />
-
-                      {mapsInfo.embed && (
-                        <div className="rounded-2xl overflow-hidden border border-slate-200">
-                          <iframe
-                            title={`Lokasi ${instansi.perusahaan}`}
-                            src={mapsInfo.embed}
-                            loading="lazy"
-                            referrerPolicy="no-referrer-when-downgrade"
-                            className="w-full h-56 sm:h-64"
-                          />
-                        </div>
-                      )}
 
                       <div className="p-4 bg-emerald-50 border border-emerald-100 rounded-2xl space-y-3">
                         <div className="flex justify-between items-center">
