@@ -127,7 +127,7 @@ export default function MentorLayout({
       />
 
       <div className="lg:pl-24">
-        <main className="w-full max-w-5xl mx-auto p-4 sm:p-6 lg:p-8 space-y-5 sm:space-y-6 pb-16">
+        <main className="w-full max-w-6xl mx-auto p-4 sm:p-6 lg:p-8 space-y-5 sm:space-y-6 pb-16">
           <header className="space-y-3 sm:space-y-0 sm:flex sm:items-center sm:justify-between sm:gap-4">
             <div className="flex items-center justify-between sm:justify-start gap-3 min-w-0 flex-1">
               <div className="flex items-center gap-3 min-w-0">

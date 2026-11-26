@@ -3,14 +3,20 @@ import { useEffect, useState } from "react";
 import { Link } from "../../../utils/router";
 import { getGuruSession } from "../../../utils/guruAuth";
 import { fmtTanggal, ringkasanGuru } from "../../../utils/guruData";
-import {
-    Badge,
-    Card,
-    EmptyState,
-    PageHeader,
-    StatusBadge,
-    Tile,
-} from "../../guru/ui";
+import { Badge, EmptyState, StatusBadge } from "../../guru/ui";
+import { AlertTriangle, ClipboardList, FileText, Users } from "lucide-react";
+
+function StatCard({ icon: Icon, value, label }) {
+    return (
+        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-100 shadow-xs">
+            <div className="w-9 h-9 rounded-xl bg-emerald-50 flex items-center justify-center">
+                <Icon className="w-4 h-4 text-emerald-700" />
+            </div>
+            <p className="mt-3 text-2xl font-bold text-slate-800">{value}</p>
+            <p className="text-xs font-semibold text-slate-500">{label}</p>
+        </div>
+    );
+}
 
 export default function GuruDashboard() {
     const akun = getGuruSession();
@@ -22,41 +28,41 @@ export default function GuruDashboard() {
         return () => window.removeEventListener("guru-data-changed", muat);
     }, [akun.id]);
 
+    const namaBersih = String(akun.nama || "").replace(/\.+$/, "");
+
     return (
         <GuruLayout
             title="Dashboard"
-            subtitle={`Halo, ${akun.nama}. Ringkasan siswa bimbingan dan laporan dari mentor.`}
+            subtitle={`Halo, ${namaBersih}. Ringkasan siswa bimbingan dan laporan dari mentor.`}
         >
-            <Card className="p-6">
-                <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                    <Tile
-                        value={data.siswaAktif}
-                        label={`Siswa aktif (${data.siswaTotal} total)`}
-                        tone="green"
-                    />
-                    <Tile
-                        value={data.laporanBaru}
-                        label="Laporan baru"
-                        tone="green"
-                    />
-                    <Tile
-                        value={data.perluData}
-                        label="Menunggu data mentor"
-                        tone="amber"
-                    />
-                    <Tile
-                        value={data.menungguAdmin}
-                        label="Menunggu admin"
-                        tone="emerald"
-                    />
-                </div>
-            </Card>
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <StatCard
+                    icon={Users}
+                    value={data.siswaAktif}
+                    label={`Siswa aktif (${data.siswaTotal} total)`}
+                />
+                <StatCard
+                    icon={FileText}
+                    value={data.laporanBaru}
+                    label="Laporan baru"
+                />
+                <StatCard
+                    icon={ClipboardList}
+                    value={data.perluData}
+                    label="Menunggu data mentor"
+                />
+                <StatCard
+                    icon={AlertTriangle}
+                    value={data.menungguAdmin}
+                    label="Menunggu admin"
+                />
+            </div>
 
-            <div className="grid gap-6 lg:grid-cols-2">
-                <Card className="p-6">
-                    <div className="mb-3 flex items-center justify-between">
-                        <h2 className="text-sm font-bold text-slate-900">
-                            Laporan baru dari mentor
+            <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
+                <section className="bg-white p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-100 shadow-xs">
+                    <div className="mb-3 flex items-center justify-between gap-2">
+                        <h2 className="text-sm sm:text-base font-bold text-slate-900">
+                            Perlu tindakan
                         </h2>
                         <Link
                             to="/guru/laporan"
@@ -73,34 +79,40 @@ export default function GuruDashboard() {
                     ) : (
                         <ul className="space-y-2">
                             {data.laporanTerbaru.map((l) => (
-                                <li key={l.id}>
-                                    <Link
-                                        to={`/guru/laporan?id=${l.id}`}
-                                        className="block rounded-2xl bg-slate-50 p-4 transition hover:bg-slate-100"
-                                    >
-                                        <div className="flex items-center justify-between gap-2">
-                                            <p className="text-sm font-bold text-slate-800">
-                                                {l.siswa.nama}
-                                            </p>
-                                            <StatusBadge status={l.jenis} />
-                                        </div>
-                                        <p className="mt-1 line-clamp-2 text-xs font-semibold text-slate-500">
-                                            {l.uraian}
+                                <li
+                                    key={l.id}
+                                    className="rounded-2xl bg-slate-50 p-4"
+                                >
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <p className="text-sm font-bold text-slate-800 break-words min-w-0">
+                                            {l.siswa.nama}
                                         </p>
-                                        <p className="mt-1.5 text-[11px] font-semibold text-slate-400">
-                                            {fmtTanggal(l.tanggal)} · Mentor:{" "}
+                                        <StatusBadge status={l.jenis} />
+                                    </div>
+                                    <p className="mt-1 line-clamp-2 text-xs font-medium text-slate-500 leading-relaxed">
+                                        {l.uraian}
+                                    </p>
+                                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                                        <p className="text-[11px] font-medium text-slate-400 min-w-0 break-words">
+                                            {fmtTanggal(l.tanggal)} &bull; Mentor:{" "}
                                             {l.mentorNama}
                                         </p>
-                                    </Link>
+                                        <Link
+                                            to={`/guru/laporan?id=${l.id}`}
+                                            className="px-3.5 py-1.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold"
+                                        >
+                                            Tinjau
+                                        </Link>
+                                    </div>
                                 </li>
                             ))}
                         </ul>
                     )}
-                </Card>
+                </section>
 
-                <Card className="p-6">
-                    <div className="mb-3 flex items-center justify-between">
-                        <h2 className="text-sm font-bold text-slate-900">
+                <section className="bg-white p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-100 shadow-xs">
+                    <div className="mb-3 flex items-center justify-between gap-2">
+                        <h2 className="text-sm sm:text-base font-bold text-slate-900">
                             Siswa perlu perhatian
                         </h2>
                         <Link
@@ -127,7 +139,7 @@ export default function GuruDashboard() {
                                             <p className="truncate text-sm font-bold text-slate-800">
                                                 {s.nama}
                                             </p>
-                                            <p className="truncate text-xs font-semibold text-slate-500">
+                                            <p className="truncate text-xs font-medium text-slate-500">
                                                 {s.perusahaan.nama}
                                             </p>
                                         </div>
@@ -143,7 +155,7 @@ export default function GuruDashboard() {
                             ))}
                         </ul>
                     )}
-                </Card>
+                </section>
             </div>
         </GuruLayout>
     );
