@@ -38,22 +38,23 @@ use App\Http\Controllers\Api\Teacher\AttendanceController as TeacherAttendanceCo
 use App\Http\Controllers\Api\Teacher\DashboardController as TeacherDashboardController;
 use App\Http\Controllers\Api\Teacher\JournalController as TeacherJournalController;
 use App\Http\Controllers\Api\Teacher\ProjectController as TeacherProjectController;
+use App\Http\Middleware\CorrelationIdMiddleware;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/user', function (Request $request) {
     return $request->user();
-})->middleware('auth:sanctum');
+})->middleware('auth:sanctum')->middleware('throttle:10,1');
 
 Route::post('/v1/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
 
-Route::middleware(['auth:sanctum', 'active'])->group(function () {
+Route::middleware(['auth:sanctum', 'active', 'correlation-id'])->group(function () {
     Route::post('/v1/logout', [AuthController::class, 'logout']);
     Route::get('/v1/me', [AuthController::class, 'me']);
-    Route::get('/files/{attachment}', [FileController::class, 'show']);
+    Route::get('/files/{attachment}', [FileController::class, 'show'])->middleware('throttle:60,1');
 });
 
-Route::middleware(['auth:sanctum', 'active', 'role:admin'])->prefix('admin')->group(function () {
+Route::middleware(['auth:sanctum', 'active', 'role:admin', 'correlation-id'])->prefix('admin')->group(function () {
     Route::apiResource('users', UserController::class);
     Route::apiResource('sekolahs', SekolahController::class);
     Route::apiResource('perusahaans', PerusahaanController::class);
@@ -92,20 +93,20 @@ Route::middleware(['auth:sanctum', 'active', 'role:admin'])->prefix('admin')->gr
     Route::get('projects/{project}', [AdminProjectController::class, 'show']);
 
     // Dashboard
-    Route::get('dashboard', [AdminDashboardController::class, 'index']);
+    Route::get('dashboard', [AdminDashboardController::class, 'index'])->middleware('throttle:20,1');
     
     // Audit Logs
-    Route::get('audit-logs', [AuditLogController::class, 'index']);
+    Route::get('audit-logs', [AuditLogController::class, 'index'])->middleware('throttle:20,1');
 });
 
-Route::middleware(['auth:sanctum', 'active', 'role:siswa'])->prefix('student')->group(function () {
-    Route::get('attendance', [StudentAttendanceController::class, 'index']);
-    Route::post('attendance/check-in', [StudentAttendanceController::class, 'checkIn']);
-    Route::post('attendance/{attendanceDay}/check-out', [StudentAttendanceController::class, 'checkOut']);
-    Route::post('attendance/{attendanceDay}/early-leave', [StudentLeaveController::class, 'storeEarlyLeave']);
+Route::middleware(['auth:sanctum', 'active', 'role:siswa', 'correlation-id'])->prefix('student')->group(function () {
+    Route::get('attendance', [StudentAttendanceController::class, 'index'])->middleware('throttle:30,1');
+    Route::post('attendance/check-in', [StudentAttendanceController::class, 'checkIn'])->middleware('throttle:10,1');
+    Route::post('attendance/{attendanceDay}/check-out', [StudentAttendanceController::class, 'checkOut'])->middleware('throttle:10,1');
+    Route::post('attendance/{attendanceDay}/early-leave', [StudentLeaveController::class, 'storeEarlyLeave'])->middleware('throttle:10,1');
 
-    Route::get('leave-requests', [StudentLeaveController::class, 'index']);
-    Route::post('leave-requests', [StudentLeaveController::class, 'store']);
+    Route::get('leave-requests', [StudentLeaveController::class, 'index'])->middleware('throttle:30,1');
+    Route::post('leave-requests', [StudentLeaveController::class, 'store'])->middleware('throttle:10,1');
     Route::get('leave-requests/{leaveRequest}', [StudentLeaveController::class, 'show']);
     Route::delete('leave-requests/{leaveRequest}', [StudentLeaveController::class, 'destroy']);
 
@@ -126,19 +127,19 @@ Route::middleware(['auth:sanctum', 'active', 'role:siswa'])->prefix('student')->
     Route::post('projects/{project}/updates', [StudentProjectUpdateController::class, 'store']);
 
     // Dashboard
-    Route::get('dashboard', [StudentDashboardController::class, 'index']);
+    Route::get('dashboard', [StudentDashboardController::class, 'index'])->middleware('throttle:20,1');
 });
 
-Route::middleware(['auth:sanctum', 'active', 'role:mentor'])->prefix('mentor')->group(function () {
-    Route::get('attendance', [MentorAttendanceController::class, 'index']);
-    Route::patch('attendance/{attendanceDay}/validate', [MentorAttendanceController::class, 'validate']);
-    Route::patch('attendance/{attendanceDay}/correct', [MentorAttendanceController::class, 'correct']);
+Route::middleware(['auth:sanctum', 'active', 'role:mentor', 'correlation-id'])->prefix('mentor')->group(function () {
+    Route::get('attendance', [MentorAttendanceController::class, 'index'])->middleware('throttle:30,1');
+    Route::patch('attendance/{attendanceDay}/validate', [MentorAttendanceController::class, 'validate'])->middleware('throttle:10,1');
+    Route::patch('attendance/{attendanceDay}/correct', [MentorAttendanceController::class, 'correct'])->middleware('throttle:10,1');
 
-    Route::get('leave-requests', [MentorLeaveController::class, 'index']);
+    Route::get('leave-requests', [MentorLeaveController::class, 'index'])->middleware('throttle:30,1');
     Route::get('leave-requests/{leaveRequest}', [MentorLeaveController::class, 'show']);
-    Route::patch('leave-requests/{leaveRequest}/decision', [MentorLeaveController::class, 'decide']);
+    Route::patch('leave-requests/{leaveRequest}/decision', [MentorLeaveController::class, 'decide'])->middleware('throttle:10,1');
     Route::get('early-leave-requests', [MentorLeaveController::class, 'indexEarlyLeave']);
-    Route::patch('early-leave-requests/{earlyLeaveRequest}/decision', [MentorLeaveController::class, 'decideEarlyLeave']);
+    Route::patch('early-leave-requests/{earlyLeaveRequest}/decision', [MentorLeaveController::class, 'decideEarlyLeave'])->middleware('throttle:10,1');
     
     Route::get('journals', [MentorJournalController::class, 'index']);
     Route::post('journals/{journal}/review', [MentorJournalController::class, 'review']);
@@ -160,16 +161,16 @@ Route::middleware(['auth:sanctum', 'active', 'role:mentor'])->prefix('mentor')->
     Route::get('projects/{project}', [MentorProjectController::class, 'show']);
 
     // Dashboard
-    Route::get('dashboard', [MentorDashboardController::class, 'index']);
+    Route::get('dashboard', [MentorDashboardController::class, 'index'])->middleware('throttle:20,1');
 });
 
-Route::middleware(['auth:sanctum', 'active', 'role:guru'])->prefix('teacher')->group(function () {
-    Route::get('assessments', [TeacherAssessmentController::class, 'index']);
+Route::middleware(['auth:sanctum', 'active', 'role:guru', 'correlation-id'])->prefix('teacher')->group(function () {
+    Route::get('assessments', [TeacherAssessmentController::class, 'index'])->middleware('throttle:30,1');
     Route::get('placements/{placement}/assessment', [TeacherAssessmentController::class, 'showByPlacement']);
-    Route::put('assessments/{assessment}/scores/academic', [TeacherAssessmentController::class, 'submitAcademicScores']);
-    Route::post('assessments/{assessment}/finalize', [TeacherAssessmentController::class, 'finalize']);
+    Route::put('assessments/{assessment}/scores/academic', [TeacherAssessmentController::class, 'submitAcademicScores'])->middleware('throttle:10,1');
+    Route::post('assessments/{assessment}/finalize', [TeacherAssessmentController::class, 'finalize'])->middleware('throttle:10,1');
 
-    Route::get('attendance', [TeacherAttendanceController::class, 'index']);
+    Route::get('attendance', [TeacherAttendanceController::class, 'index'])->middleware('throttle:30,1');
 
     Route::get('journals', [TeacherJournalController::class, 'index']);
 
@@ -177,5 +178,5 @@ Route::middleware(['auth:sanctum', 'active', 'role:guru'])->prefix('teacher')->g
     Route::get('projects/{project}', [TeacherProjectController::class, 'show']);
 
     // Dashboard
-    Route::get('dashboard', [TeacherDashboardController::class, 'index']);
+    Route::get('dashboard', [TeacherDashboardController::class, 'index'])->middleware('throttle:20,1');
 });

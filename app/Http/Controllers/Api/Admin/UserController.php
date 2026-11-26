@@ -96,6 +96,7 @@ class UserController extends BaseController
         
         if (isset($data['password'])) {
             $data['password'] = Hash::make($data['password']);
+            $user->tokens()->delete();
         }
         
         $user->update($data);
@@ -105,8 +106,11 @@ class UserController extends BaseController
 
     public function destroy(User $user)
     {
-        $user->update(['is_active' => false]);
+        DB::transaction(function () use ($user) {
+            $user->update(['is_active' => false]);
+            $user->tokens()->delete();
+        });
 
-        return $this->successResponse(null, 'User berhasil dinonaktifkan');
+        return $this->successResponse(null, 'User berhasil dinonaktifkan dan token dibatalkan');
     }
 }
