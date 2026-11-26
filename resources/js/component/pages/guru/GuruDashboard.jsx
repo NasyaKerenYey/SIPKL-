@@ -4,16 +4,21 @@ import { Link } from "../../../utils/router";
 import { getGuruSession } from "../../../utils/guruAuth";
 import { fmtTanggal, ringkasanGuru } from "../../../utils/guruData";
 import { Badge, EmptyState, StatusBadge } from "../../guru/ui";
-import { AlertTriangle, ClipboardList, FileText, Users } from "lucide-react";
 
-function StatCard({ icon: Icon, value, label }) {
+const TONE_STAT = {
+    green: "bg-emerald-100 text-emerald-800",
+    blue: "bg-sky-100 text-sky-800",
+    amber: "bg-amber-100 text-amber-800",
+    violet: "bg-violet-100 text-violet-800",
+};
+
+function KotakStat({ value, label, tone }) {
     return (
-        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-100 shadow-xs">
-            <div className="w-9 h-9 rounded-xl bg-emerald-50 flex items-center justify-center">
-                <Icon className="w-4 h-4 text-emerald-700" />
-            </div>
-            <p className="mt-3 text-2xl font-bold text-slate-800">{value}</p>
-            <p className="text-xs font-semibold text-slate-500">{label}</p>
+        <div className={"rounded-xl px-2 py-4 text-center " + TONE_STAT[tone]}>
+            <p className="text-2xl font-bold">{value}</p>
+            <p className="mt-0.5 text-[11px] font-bold uppercase tracking-wide">
+                {label}
+            </p>
         </div>
     );
 }
@@ -35,30 +40,32 @@ export default function GuruDashboard() {
             title="Dashboard"
             subtitle={`Halo, ${namaBersih}. Ringkasan siswa bimbingan dan laporan dari mentor.`}
         >
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                <StatCard
-                    icon={Users}
-                    value={data.siswaAktif}
-                    label={`Siswa aktif (${data.siswaTotal} total)`}
-                />
-                <StatCard
-                    icon={FileText}
-                    value={data.laporanBaru}
-                    label="Laporan baru"
-                />
-                <StatCard
-                    icon={ClipboardList}
-                    value={data.perluData}
-                    label="Menunggu data mentor"
-                />
-                <StatCard
-                    icon={AlertTriangle}
-                    value={data.menungguAdmin}
-                    label="Menunggu admin"
-                />
-            </div>
+            <section className="bg-white p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-100 shadow-xs">
+                <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                    <KotakStat
+                        value={data.siswaAktif}
+                        label={`Siswa aktif (${data.siswaTotal} total)`}
+                        tone="green"
+                    />
+                    <KotakStat
+                        value={data.laporanBaru}
+                        label="Laporan baru"
+                        tone="blue"
+                    />
+                    <KotakStat
+                        value={data.perluData}
+                        label="Menunggu data mentor"
+                        tone="amber"
+                    />
+                    <KotakStat
+                        value={data.menungguAdmin}
+                        label="Menunggu admin"
+                        tone="violet"
+                    />
+                </div>
+            </section>
 
-            <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
+                        <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
                 <section className="bg-white p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-100 shadow-xs">
                     <div className="mb-3 flex items-center justify-between gap-2">
                         <h2 className="text-sm sm:text-base font-bold text-slate-900">
