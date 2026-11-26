@@ -12,10 +12,10 @@ import {
   Card,
   EmptyState,
   inputCls,
-  PageHeader,
   StatusBadge,
   Tile,
 } from "../../guru/ui";
+import GuruLayout from "../../layout/GuruLayout";
 
 function KartuSiswa({ s, jumlahLaporan }) {
   const r = s.absensi.ringkasan;
@@ -95,12 +95,10 @@ export default function GuruSiswa() {
   const jumlahLaporan = (id) => laporan.filter((l) => l.siswaId === id).length;
 
   return (
-    <div>
-      <PageHeader
-        title="Siswa Bimbingan"
-        subtitle="Hanya siswa yang ditetapkan admin sebagai bimbinganmu yang tampil di sini."
-      />
-
+    <GuruLayout
+      title="Siswa Bimbingan"
+      subtitle="Hanya siswa yang ditetapkan admin sebagai bimbinganmu yang tampil di sini."
+    >
       <input
         className={`${inputCls} mb-6 sm:max-w-sm`}
         placeholder="Cari nama, NISN, kelas, perusahaan…"
@@ -110,14 +108,14 @@ export default function GuruSiswa() {
       />
 
       {semua.length === 0 ? (
-        <Card>
+        <Card className="p-4">
           <EmptyState
             title="Belum ada siswa bimbingan"
             desc="Admin belum menetapkan siswa untuk Anda."
           />
         </Card>
       ) : tampil.length === 0 ? (
-        <Card>
+        <Card className="p-4">
           <EmptyState
             title="Siswa tidak ditemukan"
             desc="Ubah kata kunci pencarian."
@@ -125,11 +123,11 @@ export default function GuruSiswa() {
         </Card>
       ) : (
         <>
-          <h2 className="mb-3 text-xl font-bold text-slate-900">
+          <h2 className="mb-3 text-sm sm:text-base font-bold text-slate-900">
             Siswa aktif ({aktif.length})
           </h2>
           {aktif.length === 0 ? (
-            <p className="mb-6 text-sm font-medium text-slate-500">
+            <p className="mb-6 text-xs font-semibold text-slate-500">
               Tidak ada siswa aktif.
             </p>
           ) : (
@@ -144,11 +142,11 @@ export default function GuruSiswa() {
             </div>
           )}
 
-          <h2 className="mb-3 text-xl font-bold text-slate-900">
+          <h2 className="mb-3 text-sm sm:text-base font-bold text-slate-900">
             Riwayat ({riwayat.length})
           </h2>
           {riwayat.length === 0 ? (
-            <p className="text-sm font-medium text-slate-500">
+            <p className="text-xs font-semibold text-slate-500">
               Belum ada riwayat.
             </p>
           ) : (
@@ -164,6 +162,6 @@ export default function GuruSiswa() {
           )}
         </>
       )}
-    </div>
+    </GuruLayout>
   );
 }
