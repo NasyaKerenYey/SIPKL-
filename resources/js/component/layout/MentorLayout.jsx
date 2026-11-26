@@ -126,8 +126,8 @@ export default function MentorLayout({
         bottom={bottom}
       />
 
-      <div className="lg:pl-24">
-        <main className="w-full max-w-6xl mx-auto p-4 sm:p-6 lg:p-8 space-y-5 sm:space-y-6 pb-16">
+      <div className="lg:pl-32 lg:pr-8">
+        <main className="w-full max-w-6xl mx-auto p-4 sm:p-6 lg:px-0 lg:py-8 space-y-5 sm:space-y-6 pb-16">
           <header className="space-y-3 sm:space-y-0 sm:flex sm:items-center sm:justify-between sm:gap-4">
             <div className="flex items-center justify-between sm:justify-start gap-3 min-w-0 flex-1">
               <div className="flex items-center gap-3 min-w-0">
@@ -137,9 +137,9 @@ export default function MentorLayout({
                   className="p-2 text-slate-700 hover:text-emerald-700 lg:hidden rounded-xl bg-white shadow-sm border border-slate-200 cursor-pointer transition-all active:scale-95 shrink-0"
                 >
                   {isSidebarOpen ? (
-                    <X className="w-5 h-5" />
+                    <X className="w-6 h-6" />
                   ) : (
-                    <Menu className="w-5 h-5" />
+                    <Menu className="w-6 h-6" />
                   )}
                 </button>
                 <div className="hidden sm:block min-w-0">
