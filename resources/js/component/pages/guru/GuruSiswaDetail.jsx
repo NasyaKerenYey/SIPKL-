@@ -30,6 +30,16 @@ const inisial = (nama) =>
         .join("")
         .toUpperCase();
 
+const fmtDurasiMenit = (menit) => {
+  const total = Math.max(0, Math.round(Number(menit) || 0));
+  if (!total) return "";
+  const jam = Math.floor(total / 60);
+  const sisa = total % 60;
+  if (jam > 0 && sisa > 0) return `${jam} jam ${sisa} menit`;
+  if (jam > 0) return `${jam} jam`;
+  return `${sisa} menit`;
+};
+
 export default function GuruSiswaDetail() {
     const { id } = useParams();
     const akun = getGuruSession();
@@ -207,44 +217,46 @@ export default function GuruSiswaDetail() {
                                                     )}
                                                 </div>
                                                 <div className="flex flex-wrap items-center gap-2 shrink-0">
-                                                    {a.photo && (
-                                                        <button
-                                                            type="button"
-                                                            onClick={() =>
-                                                                setBuktiModal({
-                                                                    title: `Bukti Masuk - ${fmtTanggal(a.tanggal)}`,
-                                                                    jam: a.masuk,
-                                                                    src: a.photo,
-                                                                    gps: a.checkInGps,
-                                                                })
-                                                            }
-                                                            className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:border-emerald-400 hover:text-emerald-700 cursor-pointer"
-                                                        >
-                                                            <Eye className="h-3 w-3 text-emerald-600" />
-                                                            Bukti Masuk
-                                                        </button>
-                                                    )}
-                                                    {a.checkOutPhoto && (
-                                                        <button
-                                                            type="button"
-                                                            onClick={() =>
-                                                                setBuktiModal({
-                                                                    title: `Bukti Pulang - ${fmtTanggal(a.tanggal)}`,
-                                                                    jam: a.pulang,
-                                                                    src: a.checkOutPhoto,
-                                                                    gps: a.checkOutGps,
-                                                                })
-                                                            }
-                                                            className="inline-flex items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 hover:bg-emerald-100 cursor-pointer"
-                                                        >
-                                                            <Eye className="h-3 w-3 text-emerald-700" />
-                                                            Bukti Pulang
-                                                        </button>
-                                                    )}
+                                                {(a.photo || a.checkOutPhoto) && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            setBuktiModal({
+                                                                tanggal: fmtTanggal(a.tanggal),
+                                                                status: a.status === "Terlambat" && a.lateMinutes > 0 ? `Terlambat ${fmtDurasiMenit(a.lateMinutes)}` : a.status,
+                                                                isCheckoutLate: a.isCheckoutLate,
+                                                                checkoutLateMinutes: a.checkoutLateMinutes,
+                                                                masuk: a.masuk,
+                                                                pulang: a.pulang,
+                                                                photo: a.photo,
+                                                                checkOutPhoto: a.checkOutPhoto,
+                                                                checkInGps: a.checkInGps,
+                                                                checkOutGps: a.checkOutGps,
+                                                            })
+                                                        }
+                                                        className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-700 hover:bg-emerald-100 cursor-pointer"
+                                                    >
+                                                        <Eye className="h-3.5 w-3.5 text-emerald-700" />
+                                                        Lihat Bukti
+                                                    </button>
+                                                )}
+                                                <StatusBadge
+                                                    status={
+                                                        a.status === "Terlambat" && a.lateMinutes > 0
+                                                            ? `Terlambat ${fmtDurasiMenit(a.lateMinutes)}`
+                                                            : a.status
+                                                    }
+                                                />
+                                                {a.isCheckoutLate && (
                                                     <StatusBadge
-                                                        status={a.status}
+                                                        status={
+                                                            a.checkoutLateMinutes > 0
+                                                                ? `Pulang Telat ${fmtDurasiMenit(a.checkoutLateMinutes)}`
+                                                                : "Pulang Telat"
+                                                        }
                                                     />
-                                                </div>
+                                                )}
+                                            </div>
                                             </li>
                                         ))}
                                     </ul>
@@ -406,54 +418,112 @@ export default function GuruSiswaDetail() {
                 </Card>
             </div>
             {buktiModal && (
+            <div
+                className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4"
+                onClick={() => setBuktiModal(null)}
+            >
                 <div
-                    className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4"
-                    onClick={() => setBuktiModal(null)}
+                    className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl border border-slate-100 space-y-4"
+                    onClick={(e) => e.stopPropagation()}
                 >
-                    <div
-                        className="w-full max-w-md rounded-3xl bg-white p-5 shadow-2xl border border-slate-100 space-y-4"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                            <div>
-                                <h3 className="text-sm font-bold text-slate-900">{buktiModal.title}</h3>
-                                <p className="text-xs text-slate-500">Waktu tercatat: {buktiModal.jam} WIB</p>
+                    <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-3">
+                        <div>
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+                                Bukti Kehadiran PKL
+                            </p>
+                            <h3 className="text-base font-bold text-slate-900 mt-0.5">
+                                {buktiModal.tanggal}
+                            </h3>
+                            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                                <StatusBadge status={buktiModal.status} />
+                                {buktiModal.isCheckoutLate && (
+                                    <StatusBadge
+                                        status={
+                                            buktiModal.checkoutLateMinutes > 0
+                                                ? `Pulang Telat ${fmtDurasiMenit(buktiModal.checkoutLateMinutes)}`
+                                                : "Pulang Telat"
+                                        }
+                                    />
+                                )}
                             </div>
-                            <button
-                                type="button"
-                                onClick={() => setBuktiModal(null)}
-                                className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
-                            >
-                                <X className="h-4 w-4" />
-                            </button>
                         </div>
-                        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-950 aspect-[4/3]">
-                            <AuthImage
-                                src={buktiModal.src}
-                                alt={buktiModal.title}
-                                className="h-full w-full object-cover"
-                            />
-                        </div>
-                        {buktiModal.gps && Number.isFinite(Number(buktiModal.gps.lat)) && (
-                            <div className="flex items-center justify-between rounded-2xl bg-slate-50 px-3.5 py-2.5 text-xs border border-slate-100">
-                                <span className="inline-flex items-center gap-1.5 font-medium text-slate-600">
-                                    <MapPin className="h-3.5 w-3.5 text-emerald-600" />
-                                    {Number(buktiModal.gps.lat).toFixed(5)}, {Number(buktiModal.gps.lng).toFixed(5)}
-                                    {buktiModal.gps.distanceMeters != null ? ` (${buktiModal.gps.distanceMeters} m)` : ""}
-                                </span>
-                                <a
-                                    href={`https://www.google.com/maps?q=${Number(buktiModal.gps.lat)},${Number(buktiModal.gps.lng)}`}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="inline-flex items-center gap-1 font-bold text-emerald-700 hover:underline"
-                                >
-                                    Peta <ExternalLink className="h-3 w-3" />
-                                </a>
+                        <button
+                            type="button"
+                            onClick={() => setBuktiModal(null)}
+                            className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                        >
+                            <X className="h-4 w-4" />
+                        </button>
+                    </div>
+
+                    <div className={buktiModal.checkOutPhoto ? "grid grid-cols-1 sm:grid-cols-2 gap-3" : ""}>
+                        {buktiModal.photo && (
+                            <div className="space-y-2">
+                                <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-950 aspect-[4/3] relative">
+                                    <AuthImage
+                                        src={buktiModal.photo}
+                                        alt="Selfie Masuk"
+                                        className="h-full w-full object-cover"
+                                    />
+                                    <span className="absolute bottom-2 left-2 rounded-lg bg-slate-900/80 px-2.5 py-1 text-[10px] font-semibold text-white">
+                                        Masuk &bull; {buktiModal.masuk} WIB
+                                    </span>
+                                </div>
+                                {buktiModal.checkInGps && Number.isFinite(Number(buktiModal.checkInGps.lat)) && (
+                                    <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2 text-[11px] border border-slate-100">
+                                        <span className="inline-flex items-center gap-1 font-medium text-slate-600 truncate">
+                                            <MapPin className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                                            {Number(buktiModal.checkInGps.lat).toFixed(5)}, {Number(buktiModal.checkInGps.lng).toFixed(5)}
+                                            {buktiModal.checkInGps.distanceMeters != null ? ` (${buktiModal.checkInGps.distanceMeters} m)` : ""}
+                                        </span>
+                                        <a
+                                            href={`https://www.google.com/maps?q=${Number(buktiModal.checkInGps.lat)},${Number(buktiModal.checkInGps.lng)}`}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="inline-flex items-center gap-1 font-bold text-emerald-700 hover:underline shrink-0 ml-2"
+                                        >
+                                            Peta <ExternalLink className="h-3 w-3" />
+                                        </a>
+                                    </div>
+                                )}
+                            </div>
+                        )}
+
+                        {buktiModal.checkOutPhoto && (
+                            <div className="space-y-2">
+                                <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-950 aspect-[4/3] relative">
+                                    <AuthImage
+                                        src={buktiModal.checkOutPhoto}
+                                        alt="Selfie Pulang"
+                                        className="h-full w-full object-cover"
+                                    />
+                                    <span className="absolute bottom-2 left-2 rounded-lg bg-emerald-950/85 px-2.5 py-1 text-[10px] font-semibold text-emerald-100">
+                                        Pulang &bull; {buktiModal.pulang} WIB
+                                    </span>
+                                </div>
+                                {buktiModal.checkOutGps && Number.isFinite(Number(buktiModal.checkOutGps.lat)) && (
+                                    <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2 text-[11px] border border-slate-100">
+                                        <span className="inline-flex items-center gap-1 font-medium text-slate-600 truncate">
+                                            <MapPin className="h-3.5 w-3.5 text-sky-600 shrink-0" />
+                                            {Number(buktiModal.checkOutGps.lat).toFixed(5)}, {Number(buktiModal.checkOutGps.lng).toFixed(5)}
+                                            {buktiModal.checkOutGps.distanceMeters != null ? ` (${buktiModal.checkOutGps.distanceMeters} m)` : ""}
+                                        </span>
+                                        <a
+                                            href={`https://www.google.com/maps?q=${Number(buktiModal.checkOutGps.lat)},${Number(buktiModal.checkOutGps.lng)}`}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="inline-flex items-center gap-1 font-bold text-emerald-700 hover:underline shrink-0 ml-2"
+                                        >
+                                            Peta <ExternalLink className="h-3 w-3" />
+                                        </a>
+                                    </div>
+                                )}
                             </div>
                         )}
                     </div>
                 </div>
-            )}
+            </div>
+        )}
         </GuruLayout>
     );
 }

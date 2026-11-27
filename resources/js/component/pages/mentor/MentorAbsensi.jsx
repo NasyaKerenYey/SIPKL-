@@ -55,6 +55,16 @@ const FILTER_OPTIONS = [
   { key: "rejected", label: "Ditolak" },
 ];
 
+const fmtDurasiMenit = (menit) => {
+  const total = Math.max(0, Math.round(Number(menit) || 0));
+  if (!total) return "";
+  const jam = Math.floor(total / 60);
+  const sisa = total % 60;
+  if (jam > 0 && sisa > 0) return `${jam} jam ${sisa} menit`;
+  if (jam > 0) return `${jam} jam`;
+  return `${sisa} menit`;
+};
+
 export default function MentorAbsensi() {
   const mentor = getCurrentMentor();
   useMentorLiveSync(mentor?.id);
@@ -401,13 +411,20 @@ export default function MentorAbsensi() {
                       <p className="text-xs text-slate-600 flex items-center gap-1.5">
                         <Clock className="w-3.5 h-3.5 text-slate-400" />
                         <span>
-                          Masuk: <strong>{a.time} WIB</strong>
+                          Masuk: <strong>{a.hasCheckIn === false || a.time === "-" ? "Tidak absen masuk" : `${a.time} WIB`}</strong>
                           {a.checkInStatus === "late" && (
-                            <span className="ml-1.5 text-amber-700 font-bold">(Terlambat)</span>
+                            <span className="ml-1.5 text-amber-700 font-bold">
+                              ({a.lateMinutes > 0 ? `Terlambat ${fmtDurasiMenit(a.lateMinutes)}` : "Terlambat"})
+                            </span>
                           )}
                           {a.checkOutTime && (
                             <>
                               {" "}• Pulang: <strong>{a.checkOutTime} WIB</strong>
+                          {a.checkoutStatus === "late_attend" && (
+                            <span className="ml-1.5 text-amber-700 font-bold">
+                              ({a.checkoutLateMinutes > 0 ? `Pulang Telat ${fmtDurasiMenit(a.checkoutLateMinutes)}` : "Pulang Telat"})
+                            </span>
+                          )}
                             </>
                           )}
                         </span>
@@ -515,48 +532,31 @@ export default function MentorAbsensi() {
                     </div>
 
                     {/* Tombol Ringkas Lihat Bukti */}
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
-                      {a.photo ? (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setFotoModal({
-                              src: a.photo,
-                              title:
-                                a.status === "HADIR"
-                                  ? `Foto Selfie Masuk - ${a.penempatan?.siswa?.nama || ""}`
-                                  : `Lampiran Bukti - ${a.penempatan?.siswa?.nama || ""}`,
-                            })
-                          }
-                          className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-emerald-400 hover:text-emerald-800 text-xs font-bold text-slate-700 inline-flex items-center gap-1.5 shadow-2xs transition cursor-pointer"
-                        >
-                          <Eye className="w-3.5 h-3.5 text-emerald-700" />
-                          <span>
-                            {a.status === "HADIR" ? "Lihat Bukti Masuk" : "Lihat Bukti"}
-                          </span>
-                        </button>
-                      ) : (
-                        <span className="text-[11px] text-slate-400 italic">
-                          Tidak ada foto bukti
-                        </span>
-                      )}
-
-                      {a.checkOutPhoto && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setFotoModal({
-                              src: a.checkOutPhoto,
-                              title: `Foto Selfie Pulang - ${a.penempatan?.siswa?.nama || ""}`,
-                            })
-                          }
-                          className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-emerald-400 hover:text-emerald-800 text-xs font-bold text-slate-700 inline-flex items-center gap-1.5 shadow-2xs transition cursor-pointer"
-                        >
-                          <Eye className="w-3.5 h-3.5 text-emerald-700" />
-                          <span>Lihat Bukti Pulang</span>
-                        </button>
-                      )}
-                    </div>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {a.photo || a.checkOutPhoto ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setFotoModal({
+                          title: `Bukti Kehadiran - ${a.penempatan?.siswa?.nama || ""}`,
+                          src: a.photo,
+                          inTime: a.time,
+                          checkOutSrc: a.checkOutPhoto,
+                          outTime: a.checkOutTime,
+                          isHadir: a.status === "HADIR",
+                        })
+                      }
+                      className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-emerald-400 hover:text-emerald-800 text-xs font-bold text-slate-700 inline-flex items-center gap-1.5 shadow-2xs transition cursor-pointer"
+                    >
+                      <Eye className="w-3.5 h-3.5 text-emerald-700" />
+                      <span>Lihat Bukti</span>
+                    </button>
+                  ) : (
+                    <span className="text-[11px] text-slate-400 italic">
+                      Tidak ada foto bukti
+                    </span>
+                  )}
+                </div>
                   </div>
                 )}
 
@@ -678,14 +678,35 @@ export default function MentorAbsensi() {
       )}
 
       {fotoModal && (
-        <Modal title={fotoModal.title} onClose={() => setFotoModal(null)}>
-          <AuthImage
-            src={fotoModal.src}
-            alt={fotoModal.title}
-            className="w-full rounded-2xl object-contain max-h-[75vh] bg-slate-900"
-          />
-        </Modal>
-      )}
+    <Modal title={fotoModal.title} onClose={() => setFotoModal(null)}>
+      <div className={fotoModal.checkOutSrc ? "grid grid-cols-1 sm:grid-cols-2 gap-3" : ""}>
+        {fotoModal.src && (
+          <div className="rounded-2xl overflow-hidden border border-slate-200 bg-slate-950 aspect-[4/3] relative">
+            <AuthImage
+              src={fotoModal.src}
+              alt="Selfie Masuk"
+              className="w-full h-full object-cover"
+            />
+            <span className="absolute bottom-2 left-2 rounded-lg bg-slate-900/80 px-2.5 py-1 text-[10px] font-semibold text-white">
+              {fotoModal.isHadir ? `Masuk • ${fotoModal.inTime || "-"} WIB` : "Lampiran Bukti"}
+            </span>
+          </div>
+        )}
+        {fotoModal.checkOutSrc && (
+          <div className="rounded-2xl overflow-hidden border border-slate-200 bg-slate-950 aspect-[4/3] relative">
+            <AuthImage
+              src={fotoModal.checkOutSrc}
+              alt="Selfie Pulang"
+              className="w-full h-full object-cover"
+            />
+            <span className="absolute bottom-2 left-2 rounded-lg bg-emerald-950/85 px-2.5 py-1 text-[10px] font-semibold text-emerald-100">
+              Pulang • {fotoModal.outTime || "-"} WIB
+            </span>
+          </div>
+        )}
+      </div>
+    </Modal>
+  )}
     </MentorLayout>
   );
 }

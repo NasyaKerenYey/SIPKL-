@@ -75,7 +75,8 @@ function ClockOutModal({ open, onClose, onSave, todayRecord }) {
 
   if (!open) return null;
 
-  const isEarly = mode === "early";
+  const hasCheckIn = Boolean(todayRecord?.id && todayRecord?.time);
+  const isEarly = hasCheckIn && mode === "early";
   const noteLength = note.trim().length;
   const canSubmit = !saving && (isEarly ? noteLength >= MIN_NOTE_LENGTH : Boolean(photo));
 
@@ -133,37 +134,43 @@ function ClockOutModal({ open, onClose, onSave, todayRecord }) {
 
         <div className="flex items-center justify-between gap-3 bg-slate-50 rounded-xl px-3 py-2.5 text-xs">
           <span className="text-slate-600 font-medium">
-            Masuk: <strong>{todayRecord?.time || "-"} WIB</strong>
+            Masuk: <strong>{todayRecord?.time ? `${todayRecord.time} WIB` : "Lupa absen masuk"}</strong>
           </span>
           <span className="flex items-center gap-1.5 font-bold text-emerald-700 tabular-nums">
             <Clock className="w-4 h-4" /> {formatClockWib(clock)} WIB
           </span>
         </div>
 
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            onClick={() => setMode("normal")}
-            className={`py-2 px-2 rounded-xl text-xs font-bold cursor-pointer transition ${
-              !isEarly
-                ? "bg-emerald-800 text-white shadow-sm"
-                : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-            }`}
-          >
-            Absen Pulang
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode("early")}
-            className={`py-2 px-2 rounded-xl text-xs font-bold cursor-pointer transition ${
-              isEarly
-                ? "bg-amber-600 text-white shadow-sm"
-                : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-            }`}
-          >
-            Pulang Cepat
-          </button>
-        </div>
+        {hasCheckIn ? (
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => setMode("normal")}
+              className={`py-2 px-2 rounded-xl text-xs font-bold cursor-pointer transition ${
+                !isEarly
+                  ? "bg-emerald-800 text-white shadow-sm"
+                  : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+              }`}
+            >
+              Absen Pulang
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode("early")}
+              className={`py-2 px-2 rounded-xl text-xs font-bold cursor-pointer transition ${
+                isEarly
+                  ? "bg-amber-600 text-white shadow-sm"
+                  : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+              }`}
+            >
+              Pulang Cepat
+            </button>
+          </div>
+        ) : (
+          <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2.5 leading-relaxed">
+            Kamu belum melakukan absen masuk hari ini. Absen pulang tetap dicatat dan otomatis berstatus <strong>Menunggu Verifikasi</strong> mentor.
+          </p>
+        )}
 
         {!isEarly ? (
           <>

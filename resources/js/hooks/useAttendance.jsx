@@ -159,6 +159,8 @@ const normalizeAttendancePayload = (payload) => {
         ? {
             time: checkOutTime,
             cepat: Boolean(row.early_leave_requested || row.pulang?.cepat),
+            telat: row.checkout_status === "late_attend" || Boolean(row.is_checkout_late),
+            menitTelat: Number(row.checkout_late_minutes ?? row.check_out?.late_minutes ?? 0),
             alasan: row.early_leave_reason || row.pulang?.alasan || "",
             photo: checkOutPhoto,
             location: checkOutLocation,
@@ -343,18 +345,22 @@ export default function useAttendance({ schedule: scheduleProp, penempatan: pene
             hitungTerlambatDariJam(rec.time, activeSchedule)
           : 0;
       const autoNote =
-        rec.status === "HADIR" && !rec.note
-          ? [
-              computedLate > 0
-                ? `Hadir terlambat ${formatLateDuration(computedLate)}`
-                : "Hadir tepat waktu",
-              rec.location?.jarakM != null && rec.location.jarakM > 100
-                ? `di luar radius kantor (${rec.location.jarakM} m)`
-                : "",
-            ]
-              .filter(Boolean)
-              .join(" • ")
-          : rec.note;
+          rec.status === "HADIR" && !rec.note
+            ? [
+                !rec.time && rec.pulang?.time
+                  ? "Lupa absen masuk (hanya absen pulang)"
+                  : computedLate > 0
+                    ? `Hadir terlambat ${formatLateDuration(computedLate)}`
+                    : "Hadir tepat waktu",
+                rec.location?.jarakM != null && rec.location.jarakM > 100
+                  ? `di luar radius kantor (${rec.location.jarakM} m)`
+                  : !rec.time && rec.pulang?.location?.jarakM != null && rec.pulang.location.jarakM > 100
+                    ? `pulang di luar radius kantor (${rec.pulang.location.jarakM} m)`
+                    : "",
+              ]
+                .filter(Boolean)
+                .join(" • ")
+            : rec.note;
 
       merged[key] = {
         ...rec,
@@ -398,7 +404,10 @@ export default function useAttendance({ schedule: scheduleProp, penempatan: pene
   const todayRecord = records[todayKey];
   const isSunday = now.getDay() === 0;
   const canFillToday = !todayRecord && !isSunday && inPeriod(todayKey);
-  const canClockOut = todayRecord?.status === "HADIR" && !todayRecord.pulang;
+  const canClockOut =
+    !isSunday &&
+    inPeriod(todayKey) &&
+    (!todayRecord || (todayRecord.status === "HADIR" && !todayRecord.pulang));
 
   const stats = useMemo(() => {
     const s = { HADIR: 0, SAKIT: 0, IZIN: 0, ALPA: 0 };
@@ -538,8 +547,10 @@ export default function useAttendance({ schedule: scheduleProp, penempatan: pene
     async ({ early = false, note = "", photo = null, location = null } = {}) => {
       const cleanNote = note.trim();
 
-      if (!todayRecord || todayRecord.status !== "HADIR") return { ok: false, reason: "noclockin" };
-      if (todayRecord.pulang) return { ok: false, reason: "clockedout" };
+      if (todayRecord && todayRecord.status !== "HADIR") {
+        return { ok: false, reason: "noclockin", message: "Tidak dapat absen pulang pada status absensi hari ini." };
+      }
+      if (todayRecord?.pulang) return { ok: false, reason: "clockedout" };
       if (early && cleanNote.length < MIN_NOTE_LENGTH) return { ok: false, reason: "note" };
       if (!early && !photo) return { ok: false, reason: "photo" };
       if (busy.current) {
@@ -548,10 +559,10 @@ export default function useAttendance({ schedule: scheduleProp, penempatan: pene
 
       busy.current = true;
       try {
-        const attendanceId = todayRecord.id;
-        if (!attendanceId) {
-          return { ok: false, message: "ID absensi hari ini belum ditemukan." };
-        }
+        const attendanceId = todayRecord?.id ?? null;
+      if (early && !attendanceId) {
+        return { ok: false, reason: "noclockin", message: "Pengajuan pulang cepat memerlukan absen masuk terlebih dahulu." };
+      }
 
         if (early) {
           const requestedTime = serverNow()
@@ -598,7 +609,10 @@ export default function useAttendance({ schedule: scheduleProp, penempatan: pene
           fd.append("photo", new Blob([arr], { type: mime }), `checkout.${ext}`);
         }
 
-        const res = await api(`/api/student/attendance/${attendanceId}/check-out`, {
+        const endpoint = attendanceId
+        ? `/api/student/attendance/${attendanceId}/check-out`
+        : "/api/student/attendance/check-out";
+      const res = await api(endpoint, {
           method: "POST",
           body: fd,
         });

@@ -30,6 +30,8 @@ const STATUS_TONE = {
   Dihentikan: "red",
   "Tepat Waktu": "green",
   Terlambat: "amber",
+  "Lupa Masuk": "amber",
+  "Pulang Telat": "amber",
   "Izin (Sah)": "slate",
   "Sakit (Sah)": "amber",
   Alpa: "red",
@@ -50,11 +52,19 @@ export function Badge({ tone = "slate", upper = false, children }) {
     </span>
   );
 }
-export const StatusBadge = ({ status }) => (
-  <Badge tone={STATUS_TONE[status] || "slate"} upper>
-    {status}
-  </Badge>
-);
+export const StatusBadge = ({ status }) => {
+  const text = String(status || "");
+  const tone =
+    STATUS_TONE[text] ||
+    (text.startsWith("Pulang Telat") || text.startsWith("Terlambat")
+      ? "amber"
+      : "slate");
+  return (
+    <Badge tone={tone} upper>
+      {text}
+    </Badge>
+  );
+};
 
 export function Card({ children, className = "" }) {
   return (

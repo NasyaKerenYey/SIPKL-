@@ -741,10 +741,13 @@ export async function syncMentorFromApi(mentorId, force = false) {
           penempatanId: pid,
           tanggal,
           status,
-          time: a.check_in?.timestamp ? formatJam(a.check_in.timestamp) : "00:00",
+          time: a.check_in?.timestamp ? formatJam(a.check_in.timestamp) : "-",
+          hasCheckIn: Boolean(a.check_in?.timestamp),
           checkOutTime: a.check_out?.timestamp ? formatJam(a.check_out.timestamp) : null,
           checkInStatus: a.check_in?.status || null,
           checkoutStatus: a.checkout_status || null,
+          lateMinutes: Number(a.late_minutes || 0),
+          checkoutLateMinutes: Number(a.checkout_late_minutes || 0),
           checkInGps: a.check_in
             ? {
                 lat: a.check_in.latitude,

@@ -30,10 +30,10 @@ function AttendanceHistory({ history, limit }) {
                 }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  {rec.photo ? (
-                    <div className="w-12 h-12 rounded-xl overflow-hidden shrink-0 border border-slate-200">
-                      <AuthImage src={rec.photo} alt="Foto absensi" className="w-full h-full object-cover" />
-                    </div>
+                  {rec.photo || rec.pulang?.photo ? (
+                  <div className="w-12 h-12 rounded-xl overflow-hidden shrink-0 border border-slate-200">
+                    <AuthImage src={rec.photo || rec.pulang?.photo} alt="Foto absensi" className="w-full h-full object-cover" />
+                  </div>
                   ) : (
                     <div className={`p-2.5 rounded-xl shrink-0 ${STATUS[rec.status]?.badge || "bg-slate-100 text-slate-600"}`}>
                       <Clock className="w-5 h-5" />
@@ -42,7 +42,7 @@ function AttendanceHistory({ history, limit }) {
 
                   <div className="min-w-0">
                     <h4 className="text-xs sm:text-sm font-bold text-slate-800">
-                      {rec.status === "ALPA" ? "Tidak Hadir - ALPA" : `Absen Masuk - ${rec.status}`}
+                      {rec.status === "ALPA" ? "Tidak Hadir - ALPA" : !rec.time && rec.pulang?.time ? "Absen Pulang (Lupa Masuk)" : `Absen Masuk - ${rec.status}`}
                     </h4>
                     <p className="text-[10px] sm:text-xs text-slate-400 truncate">
                       {formatLongDate(key)} • {rec.time ? `Masuk ${rec.time} WIB` : "Tidak absen"}
@@ -94,24 +94,38 @@ function AttendanceHistory({ history, limit }) {
                       {formatLongDate(key)}
                     </td>
                     <td className="py-3 px-4 text-slate-500 whitespace-nowrap font-medium">
-                      {rec.time ? (
-                        <div className="space-y-0.5">
-                          <p>Masuk: {rec.time} WIB</p>
-                          {rec.pulang?.time && (
-                            <p className="text-[11px] text-emerald-700 font-semibold">
-                              Pulang: {rec.pulang.time} WIB
-                            </p>
-                          )}
-                        </div>
-                      ) : (
-                        "Tidak absen"
-                      )}
+                      {rec.time || rec.pulang?.time ? (
+                      <div className="space-y-0.5">
+                        <p>{rec.time ? `Masuk: ${rec.time} WIB` : "Masuk: Tidak absen"}</p>
+                        {rec.pulang?.time && (
+                          <p className="text-[11px] text-emerald-700 font-semibold">
+                            Pulang: {rec.pulang.time} WIB
+                          </p>
+                        )}
+                      </div>
+                    ) : (
+                      "Tidak absen"
+                    )}
                     </td>
                     <td className="py-3 px-4 whitespace-nowrap">
-                      <span className={`px-2.5 py-1 font-bold text-[11px] rounded-lg inline-block ${STATUS[rec.status]?.badge || "bg-slate-100 text-slate-600"}`}>
-                        {rec.status}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className={`px-2.5 py-1 font-bold text-[11px] rounded-lg inline-block ${STATUS[rec.status]?.badge || "bg-slate-100 text-slate-600"}`}>
+                      {rec.status}
+                    </span>
+                    {rec.status === "HADIR" && !rec.time && (
+                      <span className="px-2 py-0.5 font-bold text-[10px] rounded-lg bg-amber-100 text-amber-800">
+                        Lupa Masuk
                       </span>
-                    </td>
+                    )}
+                    {rec.pulang?.telat && (
+                        <span className="px-2 py-0.5 font-bold text-[10px] rounded-lg bg-amber-100 text-amber-800">
+                          {rec.pulang.menitTelat > 0
+                            ? `Pulang Telat ${formatLateDuration(rec.pulang.menitTelat)}`
+                            : "Pulang Telat"}
+                        </span>
+                      )}
+                  </div>
+                </td>
                     <td className="py-3 px-4 text-slate-600 max-w-xs">
                       {rec.menitTerlambat > 0 || rec.note ? (
                         <div className="space-y-1">

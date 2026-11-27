@@ -81,7 +81,8 @@ function AttendanceProofModal({ open, onClose, dateKey, record }) {
         </div>
 
         {/* Foto Bukti Masuk & Pulang */}
-        <div className={outPhoto ? "grid grid-cols-1 sm:grid-cols-2 gap-2.5" : ""}>
+        <div className={record.photo && outPhoto ? "grid grid-cols-1 sm:grid-cols-2 gap-2.5" : ""}>
+          {(record.photo || !outPhoto) && (
           <div className="rounded-2xl overflow-hidden border border-slate-200 bg-slate-950 aspect-[4/3] flex items-center justify-center relative">
             {record.photo ? (
               <>
@@ -107,6 +108,9 @@ function AttendanceProofModal({ open, onClose, dateKey, record }) {
               </div>
             )}
           </div>
+
+          )}
+
 
           {outPhoto && (
             <div className="rounded-2xl overflow-hidden border border-slate-200 bg-slate-950 aspect-[4/3] flex items-center justify-center relative">
@@ -137,12 +141,23 @@ function AttendanceProofModal({ open, onClose, dateKey, record }) {
               {isHadir && (
                 <span
                   className={`px-2.5 py-1 rounded-lg font-bold text-[11px] ${
-                    late > 0
+                    !record.time || late > 0
                       ? "bg-amber-100 text-amber-800"
                       : "bg-emerald-100 text-emerald-800"
                   }`}
                 >
-                  {late > 0 ? `Terlambat ${formatLateDuration(late)}` : "Tepat Waktu"}
+                  {!record.time
+                    ? "Lupa Absen Masuk"
+                    : late > 0
+                      ? `Terlambat ${formatLateDuration(late)}`
+                      : "Tepat Waktu"}
+                </span>
+              )}
+          {isHadir && record.pulang?.telat && (
+                <span className="px-2.5 py-1 rounded-lg font-bold text-[11px] bg-amber-100 text-amber-800">
+                  {record.pulang.menitTelat > 0
+                    ? `Pulang Telat ${formatLateDuration(record.pulang.menitTelat)}`
+                    : "Pulang Telat"}
                 </span>
               )}
             </div>
@@ -164,7 +179,7 @@ function AttendanceProofModal({ open, onClose, dateKey, record }) {
               </span>
               <span className="font-bold text-slate-800 tabular-nums">
                 {record.pulang.time} WIB
-                {record.pulang.cepat ? " (Pulang Cepat)" : ""}
+                {record.pulang.cepat ? " (Pulang Cepat)" : record.pulang.telat ? (record.pulang.menitTelat > 0 ? ` (Pulang Telat ${formatLateDuration(record.pulang.menitTelat)})` : " (Pulang Telat)") : ""}
               </span>
             </div>
           )}
@@ -252,15 +267,36 @@ function AttendanceProofModal({ open, onClose, dateKey, record }) {
 
           <div className="flex items-center justify-between gap-2 border-t border-slate-200/70 pt-2.5">
             <span className="text-slate-500 font-medium">Status Verifikasi</span>
-            {isAlpa ? (
-              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-700">
-                <XCircle className="w-3.5 h-3.5" /> Alpa Otomatis Sistem
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700">
-                <CheckCircle2 className="w-3.5 h-3.5" /> {record.verifikasi || "Tercatat"}
-              </span>
-            )}
+            {(() => {
+              if (isAlpa) {
+                return (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-700">
+                    <XCircle className="w-3.5 h-3.5" /> Alpa Otomatis Sistem
+                  </span>
+                );
+              }
+              const verifText = record.verifikasi || "Tercatat";
+              const verifLower = verifText.toLowerCase();
+              if (verifLower.includes("menunggu") || verifLower.includes("pending")) {
+                return (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-600">
+                    <Clock className="w-3.5 h-3.5" /> {verifText}
+                  </span>
+                );
+              }
+              if (verifLower.includes("ditolak") || verifLower.includes("reject")) {
+                return (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-600">
+                    <XCircle className="w-3.5 h-3.5" /> {verifText}
+                  </span>
+                );
+              }
+              return (
+                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700">
+                  <CheckCircle2 className="w-3.5 h-3.5" /> {verifText}
+                </span>
+              );
+            })()}
           </div>
         </div>
 

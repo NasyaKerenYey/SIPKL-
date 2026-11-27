@@ -112,6 +112,7 @@ Route::middleware(['auth:sanctum', 'active', 'role:admin'])->prefix('admin')->gr
 Route::middleware(['auth:sanctum', 'active', 'role:siswa'])->prefix('student')->group(function () {
     Route::get('attendance', [StudentAttendanceController::class, 'index']);
     Route::post('attendance/check-in', [StudentAttendanceController::class, 'checkIn']);
+    Route::post('attendance/check-out', [StudentAttendanceController::class, 'checkOut']);
     Route::post('attendance/{attendanceDay}/check-out', [StudentAttendanceController::class, 'checkOut']);
     Route::post('attendance/{attendanceDay}/early-leave', [StudentLeaveController::class, 'storeEarlyLeave']);
 

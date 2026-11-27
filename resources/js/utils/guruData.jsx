@@ -404,16 +404,22 @@ function mapGuruPlacements(guruId, rawPlacements, rawJournals = [], rawAttendanc
       .filter((a) => String(a.placement_id) === String(p.id))
       .map((a) => {
         const ds = String(a.daily_status || "").toLowerCase();
-        const label =
-          ds === "present"
-            ? a.is_late
-              ? "Terlambat"
-              : "Tepat Waktu"
-            : ds === "sick"
-            ? "Sakit (Sah)"
-            : ds === "leave"
-            ? "Izin (Sah)"
-            : "Alpa";
+    const isLate = a.check_in?.status === "late" || Boolean(a.is_late);
+    const isCheckoutLate =
+      a.checkout_status === "late_attend" || Boolean(a.is_checkout_late);
+    const hasCheckIn = Boolean(a.check_in?.timestamp);
+    const label =
+      ds === "present"
+        ? !hasCheckIn
+          ? "Lupa Masuk"
+          : isLate
+          ? "Terlambat"
+          : "Tepat Waktu"
+        : ds === "sick"
+        ? "Sakit (Sah)"
+        : ds === "leave"
+        ? "Izin (Sah)"
+        : "Alpa";
         const fmtJamWib = (ts) => {
           if (!ts) return "-";
           try {
@@ -437,6 +443,11 @@ function mapGuruPlacements(guruId, rawPlacements, rawJournals = [], rawAttendanc
           masuk: fmtJamWib(a.check_in?.timestamp),
           pulang: fmtJamWib(a.check_out?.timestamp),
           status: label,
+          isLate,
+          isCheckoutLate,
+          checkoutStatus: a.checkout_status || null,
+          lateMinutes: Number(a.late_minutes || 0),
+          checkoutLateMinutes: Number(a.checkout_late_minutes || 0),
           photo: a.photo_url || a.evidence_url || (a.evidence_id ? `/api/files/${a.evidence_id}` : null),
           checkOutPhoto:
             a.checkout_photo_url ||

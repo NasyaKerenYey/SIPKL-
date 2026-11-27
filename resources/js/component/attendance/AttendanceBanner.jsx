@@ -10,7 +10,9 @@ function AttendanceBanner({ todayRecord, isSunday, onFill, onClockOut }) {
   if (todayRecord) {
     const canClockOut = todayRecord.status === "HADIR" && !todayRecord.pulang && Boolean(onClockOut);
     const timeLabel = todayRecord.pulang?.time
-      ? `Masuk ${todayRecord.time} • Pulang ${todayRecord.pulang.time} WIB`
+      ? todayRecord.time
+        ? `Masuk ${todayRecord.time} • Pulang ${todayRecord.pulang.time} WIB`
+        : `Lupa absen masuk • Pulang ${todayRecord.pulang.time} WIB`
       : todayRecord.time
         ? `${todayRecord.time} WIB`
         : todayRecord.verifikasi || "Tercatat";
@@ -69,18 +71,35 @@ function AttendanceBanner({ todayRecord, isSunday, onFill, onClockOut }) {
   }
 
   return (
-    <button
-      onClick={onFill}
-      className="w-full bg-amber-500 hover:bg-amber-600 text-white px-4 sm:px-6 py-3.5 sm:py-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 font-semibold text-xs sm:text-sm shadow-md cursor-pointer transition-all hover:scale-[1.01] active:scale-[0.99] text-left min-h-[48px]"
-    >
-      <div className="flex items-center gap-2">
+    <div className="w-full bg-amber-500 text-white px-4 sm:px-6 py-3.5 sm:py-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 font-semibold text-xs sm:text-sm shadow-md min-h-[48px]">
+      <button
+        type="button"
+        onClick={onFill}
+        className="flex items-center gap-2 text-left cursor-pointer hover:opacity-95 transition flex-1"
+      >
         <CalendarCheck className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
         <span className="leading-snug">Kamu belum mengisi absensi hari ini (klik untuk mengisi)</span>
+      </button>
+      <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
+        {onClockOut && (
+          <button
+            type="button"
+            onClick={onClockOut}
+            className="inline-flex items-center gap-1.5 bg-white text-slate-900 hover:bg-amber-50 px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-extrabold shadow-xs transition cursor-pointer"
+          >
+            <LogOut className="w-3.5 h-3.5 text-amber-600" />
+            <span>Absen Pulang</span>
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={onFill}
+          className="bg-amber-700/50 hover:bg-amber-700/70 px-3 py-1.5 rounded-xl text-[10px] sm:text-xs font-bold tracking-wider cursor-pointer transition"
+        >
+          BELUM
+        </button>
       </div>
-      <span className="bg-amber-700/50 px-3 py-1 rounded-lg text-[10px] sm:text-xs font-bold tracking-wider self-start sm:self-auto shrink-0">
-        BELUM
-      </span>
-    </button>
+    </div>
   );
 }
 
