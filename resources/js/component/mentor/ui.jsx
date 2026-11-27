@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, X } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 
 /* Potongan tampilan kecil yang dipakai bersama oleh halaman-halaman mentor.
    Gayanya mengikuti Journal.jsx (Modal) supaya terlihat seragam. */
@@ -103,18 +103,18 @@ export function Modal({ title, onClose, children, wide = false }) {
           shown ? "opacity-100 scale-100" : "opacity-0 scale-95"
         }`}
       >
-        <div className="sticky top-0 z-10 bg-white flex items-center justify-between gap-3 px-5 py-4 sm:px-6 border-b border-slate-100">
-          <h3 className="text-sm font-bold text-slate-900 min-w-0 break-words">{title}</h3>
+        <div className="sticky top-0 z-10 bg-white flex items-center justify-between gap-3 px-5 pt-5 sm:px-6">
+          <h3 className="text-base font-bold text-slate-900 min-w-0 break-words">{title}</h3>
           <button
             type="button"
             onClick={onClose}
             aria-label="Tutup"
-            className="p-1.5 rounded-full text-slate-500 hover:bg-slate-100 focus:outline-emerald-500 cursor-pointer shrink-0"
+            className="rounded-lg px-2 py-1 text-base leading-none text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus:outline-emerald-500 cursor-pointer shrink-0"
           >
-            <X className="w-4 h-4" />
+            &times;
           </button>
         </div>
-        <div className="p-5 sm:p-6">{children}</div>
+        <div className="px-5 pb-5 pt-4 sm:px-6 sm:pb-6">{children}</div>
       </div>
     </div>
   );
