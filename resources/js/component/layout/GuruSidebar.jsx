@@ -1,44 +1,25 @@
-import { NavLink } from "../../utils/router";
+import { Link, NavLink } from "../../utils/router";
 import Logo from "../../assets/logo smkn2 hd.png";
 
+const inisial = (nama) =>
+  String(nama || "")
+    .split(" ")
+    .filter((k) => k && !/\.$|^(Ibu|Bpk|Bapak)$/i.test(k))
+    .slice(0, 2)
+    .map((k) => k[0])
+    .join("")
+    .toUpperCase() || "GB";
+
 const linkBase =
-  "relative group flex items-center justify-start gap-3 px-5 py-2.5 lg:justify-center lg:gap-0 lg:px-0 lg:py-2 w-full transition-colors outline-none";
+  "group flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-sm transition-colors outline-none";
 
 const linkTone = (aktif) =>
   aktif
-    ? "text-emerald-700 bg-emerald-50 lg:bg-transparent lg:text-emerald-600"
-    : "text-slate-600 hover:text-emerald-600 hover:bg-slate-50 lg:hover:bg-transparent focus-visible:text-emerald-600";
-
-function Isi({ icon: Icon, label, badge = 0, isActive = false }) {
-  return (
-    <>
-      {isActive && (
-        <span className="absolute left-0 w-1.5 h-8 bg-emerald-600 rounded-r-full" />
-      )}
-
-      <span className="relative shrink-0">
-        <Icon className="w-6 h-6 lg:w-7 lg:h-7" />
-        {badge > 0 && (
-          <span className="absolute -right-2 -top-2 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">
-            {badge}
-          </span>
-        )}
-      </span>
-
-      <span className="font-semibold text-sm lg:hidden truncate">{label}</span>
-
-      <span
-        role="tooltip"
-        className="absolute left-full ml-3 top-1/2 -translate-y-1/2 hidden lg:group-hover:flex lg:group-focus-visible:flex items-center px-3 py-1.5 bg-emerald-900 text-white font-poppins text-sm font-bold rounded-lg whitespace-nowrap shadow-md pointer-events-none"
-      >
-        {label}
-      </span>
-    </>
-  );
-}
+    ? "border-emerald-200/80 bg-emerald-50/90 font-semibold text-emerald-800"
+    : "border-transparent font-medium text-slate-600 hover:bg-slate-50 hover:text-emerald-800 focus-visible:border-emerald-200 focus-visible:text-emerald-800";
 
 function Item({ item, onClose, isLogout = false }) {
-  const { icon, label, path, badge, onClick, end } = item;
+  const { icon: Icon, label, path, badge = 0, onClick, end } = item;
 
   if (!path) {
     return (
@@ -49,13 +30,16 @@ function Item({ item, onClose, isLogout = false }) {
           onClose();
           onClick?.();
         }}
-        className={`${linkBase} ${
+        className={`${linkBase} w-full cursor-pointer ${
           isLogout
-            ? "text-slate-600 hover:text-rose-600 hover:bg-rose-50 lg:hover:bg-transparent focus-visible:text-rose-600"
+            ? "border-transparent font-medium text-slate-600 hover:bg-rose-50 hover:text-rose-700 focus-visible:text-rose-700"
             : linkTone(false)
-        } cursor-pointer`}
+        }`}
       >
-        <Isi icon={icon} label={label} badge={badge} />
+        <span className="flex min-w-0 items-center gap-3">
+          <Icon className="h-[18px] w-[18px] shrink-0" />
+          <span className="truncate">{label}</span>
+        </span>
       </button>
     );
   }
@@ -69,7 +53,23 @@ function Item({ item, onClose, isLogout = false }) {
       className={({ isActive }) => `${linkBase} ${linkTone(isActive)}`}
     >
       {({ isActive }) => (
-        <Isi icon={icon} label={label} badge={badge} isActive={isActive} />
+        <>
+          <span className="flex min-w-0 items-center gap-3">
+            <Icon
+              className={`h-[18px] w-[18px] shrink-0 ${
+                isActive
+                  ? "text-emerald-800"
+                  : "text-slate-500 group-hover:text-emerald-700"
+              }`}
+            />
+            <span className="truncate">{label}</span>
+          </span>
+          {badge > 0 && (
+            <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-rose-600 px-1.5 text-[11px] font-bold text-white">
+              {badge}
+            </span>
+          )}
+        </>
       )}
     </NavLink>
   );
@@ -80,48 +80,86 @@ export default function GuruSidebar({
   onClose = () => {},
   menu = [],
   bottom = [],
+  akun = null,
 }) {
   return (
     <aside
-      className={`fixed inset-y-0 left-0 z-40 w-64 lg:w-24 bg-white py-6 flex flex-col justify-between font-poppins
-        rounded-r-2xl shadow-[4px_0_20px_rgba(0,0,0,0.08)] transition-transform duration-300 overflow-y-auto lg:overflow-visible
+      className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col justify-between border-r border-slate-200/80 bg-white px-4 py-5 font-poppins transition-transform duration-300 overflow-y-auto
         ${isOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}`}
     >
-      <div className="flex flex-col w-full space-y-8">
-        <div className="px-5 lg:px-0 w-full flex items-center gap-3 lg:justify-center">
-          <div className="w-10 h-14 flex items-center justify-center shrink-0">
+      <div className="space-y-6">
+        {/* Brand Header */}
+        <div className="flex items-center gap-3 px-1.5">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-emerald-200/80 bg-emerald-50 p-1.5">
             <img
               src={Logo}
               alt="Logo SMKN 2 Pekanbaru"
-              className="w-full h-full object-contain"
+              className="h-full w-full object-contain"
             />
           </div>
-          <div className="lg:hidden min-w-0">
-            <p className="text-base font-bold text-slate-900 leading-tight">
+          <div className="min-w-0">
+            <p className="text-sm font-bold leading-tight text-slate-900">
               SIPKL
             </p>
-            <p className="text-[11px] font-semibold text-slate-400">
-              Portal Guru
+            <p className="mt-0.5 truncate text-[11px] font-medium text-slate-500">
+              Pokja PKL Sekolah
             </p>
           </div>
         </div>
 
-        <nav className="flex flex-col gap-1 lg:gap-4 w-full">
-          {menu.map((item) => (
-            <Item key={item.label} item={item} onClose={onClose} />
-          ))}
-        </nav>
+        {/* Menu Section */}
+        <div>
+          <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            MENU
+          </p>
+          <nav className="flex flex-col gap-1">
+            {menu.map((item) => (
+              <Item key={item.label} item={item} onClose={onClose} />
+            ))}
+          </nav>
+        </div>
       </div>
 
-      <div className="flex flex-col gap-1 lg:gap-4 w-full pt-4">
-        {bottom.map((item) => (
-          <Item
-            key={item.label}
-            item={item}
-            onClose={onClose}
-            isLogout={item.label === "Keluar"}
-          />
-        ))}
+      {/* Bottom Profile Card & Logout */}
+      <div className="space-y-2.5 pt-6">
+        {akun && (
+          <Link
+            to="/guru/profil"
+            onClick={onClose}
+            className="flex items-center gap-2.5 rounded-2xl border border-slate-200/90 bg-white p-2.5 shadow-2xs transition hover:border-emerald-300 hover:bg-emerald-50/40"
+          >
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-emerald-800 text-xs font-bold text-white">
+              {akun.foto ? (
+                <img
+                  src={akun.foto}
+                  alt={akun.nama}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                inisial(akun.nama)
+              )}
+            </div>
+            <div className="min-w-0 flex-1 text-left">
+              <p className="truncate text-xs font-bold leading-tight text-slate-900">
+                {String(akun.nama || "Guru Pembimbing").split(",")[0]}
+              </p>
+              <p className="mt-0.5 truncate text-[11px] font-medium text-slate-500">
+                Guru Pembimbing
+              </p>
+            </div>
+          </Link>
+        )}
+
+        <div className="flex flex-col gap-1">
+          {bottom.map((item) => (
+            <Item
+              key={item.label}
+              item={item}
+              onClose={onClose}
+              isLogout={item.label === "Keluar"}
+            />
+          ))}
+        </div>
       </div>
     </aside>
   );

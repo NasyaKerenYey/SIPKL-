@@ -462,7 +462,7 @@ export default function AdminProfil() {
   const tema = ubah.tema || TEMA[0];
 
   const [tab, setTab] = useState("biodata");
-  const [edit, setEdit] = useState(false);
+  const [edit, setEdit] = useState(null);
   const [palet, setPalet] = useState(false);
   const [telp, setTelp] = useState("");
   const [jabatan, setJabatan] = useState("");
@@ -542,28 +542,38 @@ export default function AdminProfil() {
     showToast("Foto profil dihapus.");
   };
 
-  const bukaEdit = () => {
-    setTelp(formatWhatsappId(akun.telp || ""));
+  const bukaEditJabatan = () => {
     setJabatan(akun.jabatan || "Koordinator Pokja PKL");
     setGalat("");
-    setEdit(true);
+    setEdit("jabatan");
   };
 
-  const simpanEdit = (e) => {
+  const bukaEditTelp = () => {
+    setTelp(formatWhatsappId(akun.telp || ""));
+    setGalat("");
+    setEdit("telp");
+  };
+
+  const simpanJabatan = (e) => {
+    e.preventDefault();
+    const bersih = jabatan.trim();
+    if (!bersih) return setGalat("Jabatan tidak boleh kosong.");
+    if (simpan({ jabatan: bersih })) {
+      setEdit(null);
+      showToast("Jabatan berhasil diperbarui.");
+    }
+  };
+
+  const simpanTelp = (e) => {
     e.preventDefault();
     const formatted = formatWhatsappId(telp);
-    const digit = formatted.replace(/\D/g, "");
-    if (!formatted || !/^628\d{8,12}$/.test(digit)) {
+    const digit = formatted.replace(/[^0-9]/g, "");
+    if (!formatted || !/^628[0-9]{8,12}$/.test(digit)) {
       return setGalat("Nomor WhatsApp tidak valid (contoh: +62 812-3456-7890).");
     }
-    if (
-      simpan({
-        telp: formatted,
-        jabatan: jabatan.trim() || "Koordinator Pokja PKL",
-      })
-    ) {
-      setEdit(false);
-      showToast("Kontak dan jabatan profil diperbarui.");
+    if (simpan({ telp: formatted })) {
+      setEdit(null);
+      showToast("Nomor WhatsApp berhasil diperbarui.");
     }
   };
 
@@ -819,7 +829,21 @@ export default function AdminProfil() {
                     <Kotak icon={User} label="Nama Lengkap" warna="emerald">
                       {akun.name}
                     </Kotak>
-                    <Kotak icon={Briefcase} label="Jabatan" warna="sky">
+                    <Kotak
+                      icon={Briefcase}
+                      label="Jabatan"
+                      warna="sky"
+                      aksi={
+                        <button
+                          type="button"
+                          onClick={bukaEditJabatan}
+                          aria-label="Ubah jabatan"
+                          className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-emerald-700 transition hover:bg-emerald-50"
+                        >
+                          <SquarePen className="h-4 w-4" />
+                        </button>
+                      }
+                    >
                       {akun.jabatan}
                     </Kotak>
                     <Kotak
@@ -843,13 +867,13 @@ export default function AdminProfil() {
                     </Kotak>
                     <Kotak
                       icon={Phone}
-                      label="No. WhatsApp & Jabatan"
+                      label="No. WhatsApp"
                       warna="sky"
                       aksi={
                         <button
                           type="button"
-                          onClick={bukaEdit}
-                          aria-label="Ubah nomor WhatsApp dan jabatan"
+                          onClick={bukaEditTelp}
+                          aria-label="Ubah nomor WhatsApp"
                           className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-emerald-700 transition hover:bg-emerald-50"
                         >
                           <SquarePen className="h-4 w-4" />
@@ -868,7 +892,7 @@ export default function AdminProfil() {
                   </div>
 
                   <p className="rounded-2xl border border-slate-100 p-4 text-xs font-medium leading-relaxed text-slate-500">
-                    Gunakan tombol ubah pada kotak No. WhatsApp untuk memperbarui kontak layanan Pokja PKL dan jabatan. Email login utama dikunci untuk menjaga integritas audit log sistem.
+                    Gunakan tombol ubah pada masing-masing kotak Jabatan atau No. WhatsApp untuk memperbarui data profil. Email login utama dikunci untuk menjaga integritas audit log sistem.
                   </p>
 
                   <div className="rounded-2xl bg-gradient-to-br from-emerald-50/90 via-slate-50 to-teal-50/70 p-4 ring-1 ring-emerald-100/80">
@@ -924,11 +948,11 @@ export default function AdminProfil() {
         </div>
       </div>
 
-      {/* Modal Edit Kontak & Jabatan */}
+      {/* Modal Edit Jabatan / No. WhatsApp */}
       {edit && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4"
-          onClick={() => setEdit(false)}
+          onClick={() => setEdit(null)}
         >
           <div
             className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl sm:rounded-3xl sm:p-6"
@@ -936,54 +960,57 @@ export default function AdminProfil() {
           >
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h3 className="text-sm font-bold text-slate-900">
-                Ubah Kontak &amp; Jabatan Admin
+                {edit === "jabatan" ? "Ubah Jabatan" : "Ubah No. WhatsApp"}
               </h3>
               <button
                 type="button"
-                onClick={() => setEdit(false)}
+                onClick={() => setEdit(null)}
                 className="cursor-pointer rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <form onSubmit={simpanEdit} className="mt-4 space-y-4">
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                  Jabatan Pokja PKL
-                </label>
-                <input
-                  type="text"
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs font-medium text-slate-800 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15"
-                  value={jabatan}
-                  onChange={(e) => setJabatan(e.target.value)}
-                  placeholder="Contoh: Koordinator Pokja PKL"
-                />
-              </div>
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                  No. WhatsApp
-                </label>
-                <input
-                  inputMode="tel"
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs font-medium text-slate-800 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15"
-                  value={telp}
-                  onChange={(e) => { setTelp(formatWhatsappId(e.target.value)); setGalat(""); }}
-                  placeholder="Contoh: +62 812-3456-7890"
-                />
-                {galat ? (
-                  <p className="mt-1 text-[11px] font-semibold text-rose-600">
-                    {galat}
-                  </p>
-                ) : (
-                  <p className="mt-1 text-[11px] font-medium text-slate-400">
-                    Contoh: +62 812-3456-7890
-                  </p>
-                )}
-              </div>
+            <form
+              onSubmit={edit === "jabatan" ? simpanJabatan : simpanTelp}
+              className="mt-4 space-y-4"
+            >
+              {edit === "jabatan" ? (
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                    Jabatan Pokja PKL
+                  </label>
+                  <input
+                    type="text"
+                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs font-medium text-slate-800 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15"
+                    value={jabatan}
+                    onChange={(e) => { setJabatan(e.target.value); setGalat(""); }}
+                    placeholder="Contoh: Koordinator Pokja PKL"
+                  />
+                  {galat && <p className="mt-1 text-[11px] font-semibold text-rose-600">{galat}</p>}
+                </div>
+              ) : (
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                    No. WhatsApp
+                  </label>
+                  <input
+                    inputMode="tel"
+                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs font-medium text-slate-800 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15"
+                    value={telp}
+                    onChange={(e) => { setTelp(formatWhatsappId(e.target.value)); setGalat(""); }}
+                    placeholder="Contoh: +62 812-3456-7890"
+                  />
+                  {galat ? (
+                    <p className="mt-1 text-[11px] font-semibold text-rose-600">{galat}</p>
+                  ) : (
+                    <p className="mt-1 text-[11px] font-medium text-slate-400">Contoh: +62 812-3456-7890</p>
+                  )}
+                </div>
+              )}
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setEdit(false)}
+                  onClick={() => setEdit(null)}
                   className="cursor-pointer rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
                 >
                   Batal

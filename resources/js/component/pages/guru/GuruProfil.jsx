@@ -177,7 +177,9 @@ export default function GuruProfil() {
   const akun0 = getGuruSession();
   const [ubah, setUbah] = useState(() => baca(akun0.id));
   // Hanya foto, WhatsApp, dan warna sampul yang boleh diubah guru. Email dikelola admin.
-  const akun = { ...akun0, foto: ubah.foto ?? akun0.foto, telp: ubah.telp ?? akun0.telp };
+  const rawTelp = ubah.telp ?? akun0.telp;
+  const telpTampil = String(rawTelp || "").replace(/\D/g, "").replace(/^(62|0)/, "") ? formatWaOtomatis(rawTelp).trim() : "";
+  const akun = { ...akun0, foto: ubah.foto ?? akun0.foto, telp: telpTampil };
   const tema = ubah.tema || TEMA[0];
   const aktif = useMemo(() => getSiswaGuru(akun0.id).filter((s) => s.status === "Aktif"), [akun0.id]);
   const daftarPerusahaan = useMemo(() => [...new Set(aktif.map((s) => s.perusahaan.nama))], [aktif]);
@@ -262,7 +264,7 @@ export default function GuruProfil() {
   const rataBiodata = tab === "biodata";
 
   return (
-    <GuruLayout title="" subtitle="" hideProfile>
+    <GuruLayout title="Profil Guru" subtitle="Pengaturan akun guru pembimbing dan data bimbingan" hideProfile>
       <div className="space-y-4 sm:space-y-6">
         <div className="relative min-h-[120px] overflow-hidden rounded-2xl border border-slate-200/80 bg-gradient-to-r from-white via-emerald-50/50 to-emerald-100/60 shadow-2xs sm:min-h-[126px] sm:rounded-3xl">
           <img
@@ -280,13 +282,13 @@ export default function GuruProfil() {
             <div className="min-w-0 max-w-[58%] sm:max-w-xl">
               <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100/90 px-2.5 py-1 text-[10px] font-semibold text-emerald-800 sm:gap-2 sm:px-3 sm:text-[11px]">
                 <User className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" />
-                <span className="truncate">Guru Pembimbing PKL</span>
+                <span className="truncate">Guru Pembimbing PKL Sekolah</span>
               </div>
               <h1 className="mt-2 text-lg font-extrabold tracking-tight text-slate-900 sm:mt-2.5 sm:text-2xl">
                 Akun &amp; Profil Guru
               </h1>
               <p className="mt-1 text-[11px] font-medium leading-snug text-slate-600 sm:text-sm">
-                Kelola identitas, kontak, bimbingan siswa, dan keamananmu.
+                Kelola identitas, kontak, ringkasan bimbingan siswa, dan keamanan akun.
               </p>
             </div>
           </div>
@@ -294,10 +296,10 @@ export default function GuruProfil() {
 
         <div
           style={tinggiKiri ? { "--tinggi-kiri": tinggiKiri + "px" } : undefined}
-          className="grid gap-4 sm:gap-6 lg:grid-cols-[320px_minmax(0,1fr)] lg:items-start"
+          className="grid gap-4 sm:gap-6 lg:grid-cols-[320px_minmax(0,1fr)] lg:items-stretch"
         >
-          <div ref={kiriRef}>
-            <Card className="relative flex flex-col">
+          <div ref={kiriRef} className="flex flex-col">
+            <div className="relative flex flex-1 flex-col rounded-2xl border border-slate-200/80 bg-white shadow-2xs sm:rounded-3xl">
               <div
                 className="relative h-28 overflow-hidden rounded-t-2xl sm:rounded-t-3xl"
                 style={{ background: "linear-gradient(120deg, " + tema.a + ", " + tema.b + ")" }}
@@ -352,7 +354,8 @@ export default function GuruProfil() {
                 </div>
               )}
 
-              <div className="flex flex-col px-4 pb-5 text-center sm:px-6">
+              <div className="flex flex-1 flex-col justify-between px-4 pb-5 text-center sm:px-6 sm:pb-6">
+                <div>
                 <div className="relative z-10 -mt-14 flex justify-center">
                   <div className="relative">
                     <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-full bg-emerald-50 text-3xl font-bold text-emerald-700 ring-4 ring-white">
@@ -387,6 +390,7 @@ export default function GuruProfil() {
                     </li>
                   ))}
                 </ul>
+                </div>
 
                 <div className="space-y-2 pt-4">
                   <Button variant="secondary" className="w-full" onClick={() => fileRef.current && fileRef.current.click()}>
@@ -412,7 +416,7 @@ export default function GuruProfil() {
                   <p className="text-[11px] font-medium text-slate-400">JPG/PNG, maksimal 5 MB (dikompres otomatis)</p>
                 </div>
               </div>
-            </Card>
+            </div>
           </div>
 
           <div className="min-w-0">

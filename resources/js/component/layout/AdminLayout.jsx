@@ -78,6 +78,7 @@ function getInitials(name) {
 export default function AdminLayout() {
   const { url } = usePage();
   const cleanUrl = url.split("?")[0];
+  const isProfilPage = cleanUrl === "/admin/profil" || cleanUrl.startsWith("/admin/profil/");
   const [admin] = useState(() => getAdminSession());
   const [buka, setBuka] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -298,6 +299,7 @@ export default function AdminLayout() {
             {/* Kanan: Pencarian Cepat, Notifikasi, Profil */}
             <div className="flex items-center gap-2.5 sm:gap-3">
               {/* Search Bar */}
+              {!isProfilPage && (
               <div className="relative hidden md:block">
                 <form onSubmit={handleSearchSubmit} className="relative">
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -349,6 +351,7 @@ export default function AdminLayout() {
                   </div>
                 )}
               </div>
+              )}
 
               {/* Tombol Notifikasi */}
               <div className="relative">
@@ -404,6 +407,7 @@ export default function AdminLayout() {
               </div>
 
               {/* Identitas Admin Kanan Atas */}
+              {!isProfilPage && (
               <Link
                 href="/admin/profil"
                 className="flex items-center gap-2.5 rounded-xl border border-slate-200/80 bg-white px-2.5 py-1.5 transition hover:border-emerald-300 hover:bg-slate-50"
@@ -420,6 +424,7 @@ export default function AdminLayout() {
                   </p>
                 </div>
               </Link>
+              )}
             </div>
           </div>
         </header>

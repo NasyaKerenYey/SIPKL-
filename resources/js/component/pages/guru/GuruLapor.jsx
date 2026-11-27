@@ -1,7 +1,19 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  ArrowRight, CheckCircle2, ClipboardList, FileCheck2, Inbox,
-  MessageSquarePlus, Search, Send, ShieldAlert, X,
+  ArrowRight,
+  Building2,
+  CheckCircle2,
+  Clock,
+  Eye,
+  FileCheck2,
+  Inbox,
+  Info,
+  MessageSquarePlus,
+  Search,
+  Send,
+  ShieldAlert,
+  User,
+  X,
 } from "lucide-react";
 import GuruLayout from "../../layout/GuruLayout";
 import { Link, useSearchParams } from "../../../utils/router";
@@ -29,11 +41,23 @@ import {
 } from "../../guru/ui";
 
 const TABS = [
-  { key: "Semua", label: "Semua Laporan", cocok: () => true },
-  { key: "Baru", label: "Laporan Baru", cocok: (l) => l.status === "Baru" },
-  { key: "Perlu data tambahan", label: "Menunggu Data Mentor", cocok: (l) => l.status === "Perlu data tambahan" },
-  { key: "Menunggu admin", label: "Menunggu Keputusan Admin", cocok: (l) => l.status === "Menunggu admin" },
-  { key: "Sudah diputuskan", label: "Sudah Diputuskan", cocok: (l) => STATUS_KEPUTUSAN.includes(l.status) },
+  { key: "Semua", label: "Semua", cocok: () => true },
+  { key: "Baru", label: "Baru", cocok: (l) => l.status === "Baru" },
+  {
+    key: "Perlu data tambahan",
+    label: "Perlu Data",
+    cocok: (l) => l.status === "Perlu data tambahan",
+  },
+  {
+    key: "Menunggu admin",
+    label: "Keputusan Admin",
+    cocok: (l) => l.status === "Menunggu admin",
+  },
+  {
+    key: "Sudah diputuskan",
+    label: "Selesai",
+    cocok: (l) => STATUS_KEPUTUSAN.includes(l.status),
+  },
 ];
 
 const MODAL = {
@@ -66,56 +90,73 @@ const inisial = (nama) =>
     .slice(0, 2)
     .map((k) => k[0])
     .join("")
-    .toUpperCase();
+    .toUpperCase() || "S";
 
-function IsiDetail({ terpilih, akun, onBukaMode, onSimulasi }) {
+function IsiDetail({ terpilih, onBukaMode, onSimulasi }) {
   if (!terpilih) return null;
 
   return (
     <div className="space-y-5">
-      <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-xs font-semibold text-white">
-              {inisial(terpilih.siswa.nama)}
+      {/* Kartu Identitas Siswa & Status */}
+      <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-slate-50/70">
+        <div className="p-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-700 text-xs font-bold text-white shadow-2xs">
+                {inisial(terpilih.siswa.nama)}
+              </div>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="truncate text-sm font-bold text-slate-900 sm:text-base">
+                    {terpilih.siswa.nama}
+                  </h2>
+                  <StatusBadge status={terpilih.jenis} />
+                </div>
+                <p className="mt-0.5 truncate text-xs font-medium text-slate-600">
+                  {terpilih.siswa.kelas} &bull; {terpilih.siswa.perusahaan.nama}
+                </p>
+              </div>
             </div>
-            <div className="min-w-0">
-              <h2 className="truncate text-sm font-semibold text-slate-900 sm:text-base">
-                {terpilih.siswa.nama}
-              </h2>
-              <p className="mt-0.5 text-xs font-normal text-slate-500">
-                {terpilih.siswa.kelas} &bull; {terpilih.siswa.perusahaan.nama}
-              </p>
-              <p className="mt-0.5 text-[11px] font-normal text-slate-400">
-                Mentor: {terpilih.mentorNama} &bull; {fmtWaktu(terpilih.tanggal)}
-              </p>
+            <div className="shrink-0">
+              <StatusBadge status={terpilih.status} />
             </div>
           </div>
-          <div className="flex shrink-0 flex-col items-end gap-1.5">
-            <StatusBadge status={terpilih.jenis} />
-            <StatusBadge status={terpilih.status} />
+
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500">
+            <span className="inline-flex items-center gap-1.5">
+              <User className="h-3.5 w-3.5 text-slate-400" />
+              Mentor: <strong className="font-semibold text-slate-700">{terpilih.mentorNama}</strong>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <Clock className="h-3.5 w-3.5 text-slate-400" />
+              {fmtWaktu(terpilih.tanggal)}
+            </span>
           </div>
         </div>
+
         <Link
           to={`/guru/siswa/${terpilih.siswa.id}`}
-          className="mt-3.5 inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 hover:underline"
+          className="flex items-center justify-between border-t border-slate-200/70 bg-white/80 px-4 py-2.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-50/70"
         >
-          Lihat absensi, jurnal, dan nilai siswa
+          <span>Lihat rekap absensi, jurnal, &amp; nilai siswa</span>
           <ArrowRight className="h-3.5 w-3.5" />
         </Link>
       </div>
 
+      {/* Uraian Laporan Mentor */}
       <div>
-        <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+        <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
           Uraian Laporan Mentor
         </h3>
-        <p className="mt-2 whitespace-pre-line rounded-2xl border border-slate-200/80 bg-white p-4 text-xs font-normal leading-relaxed text-slate-600">
-          {terpilih.uraian}
-        </p>
+        <div className="mt-2 rounded-2xl border border-slate-200/70 bg-slate-50/80 p-4">
+          <p className="whitespace-pre-line text-xs font-normal leading-relaxed text-slate-700">
+            {terpilih.uraian}
+          </p>
+        </div>
       </div>
 
       {terpilih.status === "Perlu data tambahan" && terpilih.permintaanData && (
-        <div className="rounded-2xl border border-amber-200/80 bg-amber-50/60 p-4 text-xs">
+        <div className="rounded-2xl border border-amber-200/80 bg-amber-50/70 p-4 text-xs">
           <p className="flex items-center gap-1.5 font-semibold text-amber-800">
             <ShieldAlert className="h-4 w-4 shrink-0 text-amber-600" />
             Menunggu bukti tambahan dari mentor
@@ -127,7 +168,7 @@ function IsiDetail({ terpilih, akun, onBukaMode, onSimulasi }) {
       )}
 
       {terpilih.rekomendasi && (
-        <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/60 p-4 text-xs">
+        <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/70 p-4 text-xs">
           <p className="flex items-center gap-1.5 font-semibold text-emerald-800">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
             Rekomendasi guru:{" "}
@@ -139,17 +180,22 @@ function IsiDetail({ terpilih, akun, onBukaMode, onSimulasi }) {
         </div>
       )}
 
+      {/* Riwayat Tindak Lanjut */}
       <div>
-        <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+        <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
           Riwayat Tindak Lanjut
         </h3>
-        <ol className="ml-2 mt-3 space-y-3.5 border-l border-slate-200 pl-5">
+        <ol className="ml-2 mt-3 space-y-3.5 border-l-2 border-slate-100 pl-5">
           {terpilih.timeline.map((t, i) => (
             <li key={i} className="relative">
-              <span className="absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-emerald-600" />
-              <div className="flex flex-wrap items-center gap-2 text-[11px] font-normal text-slate-400">
+              <span
+                className={`absolute -left-[26px] top-1.5 h-2.5 w-2.5 rounded-full ring-4 ring-white ${
+                  t.oleh === "Guru" ? "bg-emerald-600" : "bg-amber-500"
+                }`}
+              />
+              <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
                 <Badge tone={t.oleh === "Guru" ? "green" : "slate"}>{t.oleh}</Badge>
-                <span className="font-medium text-slate-600">
+                <span className="font-semibold text-slate-700">
                   {SUMBER[t.tipe] || t.tipe}
                 </span>
                 <span>&bull; {fmtWaktu(t.waktu)}</span>
@@ -162,35 +208,40 @@ function IsiDetail({ terpilih, akun, onBukaMode, onSimulasi }) {
         </ol>
       </div>
 
+      {/* Area Aksi Tindak Lanjut */}
       {terpilih.status === "Baru" && (
         <div className="space-y-3 border-t border-slate-100 pt-4">
-          <div className="grid gap-2.5 sm:grid-cols-2">
+          <div className="flex flex-col gap-2.5">
             <Button
-              className="w-full justify-center"
+              className="w-full justify-center whitespace-nowrap py-2.5"
               onClick={() => onBukaMode("teruskan")}
             >
-              <FileCheck2 className="h-4 w-4" />
-              Catat &amp; Teruskan ke Admin
+              <FileCheck2 className="h-4 w-4 shrink-0" />
+              <span>Catat Konfirmasi &amp; Teruskan ke Admin</span>
             </Button>
             <Button
               variant="secondary"
-              className="w-full justify-center"
+              className="w-full justify-center whitespace-nowrap py-2.5"
               onClick={() => onBukaMode("minta")}
             >
-              <MessageSquarePlus className="h-4 w-4" />
-              Minta Data Tambahan
+              <MessageSquarePlus className="h-4 w-4 shrink-0" />
+              <span>Minta Data Tambahan ke Mentor</span>
             </Button>
           </div>
-          <p className="text-[11px] font-normal leading-relaxed text-slate-500">
-            <span className="font-medium text-slate-700">Catat &amp; Teruskan ke Admin</span> otomatis menyimpan hasil pembicaraan dengan siswa dan mengirim rekomendasi ke admin. Pilih <span className="font-medium text-slate-700">Minta Data Tambahan</span> jika butuh bukti lebih akurat dari mentor.
-          </p>
+
+          <div className="flex items-start gap-2.5 rounded-xl bg-slate-50 px-3.5 py-2.5 text-[11px] leading-relaxed text-slate-500">
+            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-700" />
+            <p>
+              Pilih <strong className="font-semibold text-slate-700">Catat Konfirmasi</strong> setelah menghubungi siswa, atau pilih <strong className="font-semibold text-slate-700">Minta Data Tambahan</strong> jika perlu klarifikasi bukti dari mentor.
+            </p>
+          </div>
         </div>
       )}
 
       {terpilih.status === "Perlu data tambahan" && (
         <div className="border-t border-slate-100 pt-4">
           <p className="text-xs font-normal text-slate-500">
-            Laporan akan kembali berstatus <span className="font-medium text-slate-700">Baru</span> setelah mentor mengirim bukti tambahan.
+            Laporan akan kembali berstatus <span className="font-semibold text-slate-700">Baru</span> setelah mentor mengirim bukti tambahan.
           </p>
           {import.meta.env.DEV && (
             <Button variant="ghost" className="mt-2" onClick={onSimulasi}>
@@ -201,13 +252,13 @@ function IsiDetail({ terpilih, akun, onBukaMode, onSimulasi }) {
       )}
 
       {terpilih.status === "Menunggu admin" && (
-        <div className="rounded-xl bg-slate-50 p-3 text-xs font-normal text-slate-500">
+        <div className="rounded-xl border border-slate-200/70 bg-slate-50 p-3.5 text-xs font-medium text-slate-600">
           Hasil konfirmasi guru sudah diteruskan. Menunggu keputusan admin sekolah.
         </div>
       )}
       {STATUS_KEPUTUSAN.includes(terpilih.status) && (
-        <div className="rounded-xl bg-slate-50 p-3 text-xs font-normal text-slate-500">
-          Laporan ini sudah diputuskan oleh admin.
+        <div className="rounded-xl border border-emerald-200/70 bg-emerald-50/50 p-3.5 text-xs font-medium text-emerald-800">
+          Laporan ini sudah selesai ditindaklanjuti dan diputuskan oleh admin.
         </div>
       )}
     </div>
@@ -247,6 +298,39 @@ export default function GuruLapor() {
 
   const siswaId = params.get("siswa");
   const dasar = siswaId ? daftar.filter((l) => l.siswaId === siswaId) : daftar;
+
+  const ringkasan = useMemo(
+    () => [
+      {
+        key: "Semua",
+        label: "Total Laporan",
+        nilai: dasar.length,
+        aksen: "text-slate-900",
+      },
+      {
+        key: "Baru",
+        label: "Perlu Tindak Lanjut",
+        nilai: dasar.filter((l) => l.status === "Baru").length,
+        aksen: "text-amber-600",
+      },
+      {
+        key: "Menunggu admin",
+        label: "Proses Mentor / Admin",
+        nilai: dasar.filter(
+          (l) => l.status === "Perlu data tambahan" || l.status === "Menunggu admin",
+        ).length,
+        aksen: "text-sky-700",
+      },
+      {
+        key: "Sudah diputuskan",
+        label: "Sudah Diputuskan",
+        nilai: dasar.filter((l) => STATUS_KEPUTUSAN.includes(l.status)).length,
+        aksen: "text-emerald-700",
+      },
+    ],
+    [dasar],
+  );
+
   const f = TABS.find((x) => x.key === filter) || TABS[0];
   const kata = cari.trim().toLowerCase();
   const tampil = dasar.filter((l) => {
@@ -380,12 +464,39 @@ export default function GuruLapor() {
       subtitle="Konfirmasi ke siswa lalu teruskan ke admin, atau minta bukti tambahan ke mentor."
     >
       <div className="space-y-4 sm:space-y-5">
+        {/* Ringkasan Status Cepat */}
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+          {ringkasan.map((item) => {
+            const aktifKartu = filter === item.key;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => {
+                  setFilter(item.key);
+                  setDitutup(false);
+                }}
+                className={`cursor-pointer rounded-2xl border p-3.5 text-left transition sm:p-4 ${
+                  aktifKartu
+                    ? "border-emerald-300 bg-emerald-50/40 ring-1 ring-emerald-200/70"
+                    : "border-slate-200/80 bg-white hover:border-slate-300"
+                }`}
+              >
+                <p className="text-[11px] font-medium text-slate-500">{item.label}</p>
+                <p className={`mt-1 text-xl font-extrabold tracking-tight sm:text-2xl ${item.aksen}`}>
+                  {item.nilai}
+                </p>
+              </button>
+            );
+          })}
+        </div>
+
         {/* Grid Utama: Daftar di Kiri & Detail di Kanan */}
-        <div className="grid gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.95fr)] lg:items-start">
+        <div className="grid gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-start">
           {/* Wadah Daftar Laporan */}
           <div className="min-w-0 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs sm:rounded-3xl">
-            <div className="space-y-3 border-b border-slate-100 p-4 sm:px-6 sm:py-4">
-              {/* Baris 1: Tombol filter berjejer rapi dari kiri ke kanan */}
+            <div className="space-y-3 border-b border-slate-100 p-4 sm:px-5 sm:py-4">
+              {/* Filter Status Ringkas */}
               <div className="flex flex-wrap items-center gap-1.5">
                 {TABS.map((item) => {
                   const aktifTab = filter === item.key;
@@ -398,28 +509,28 @@ export default function GuruLapor() {
                         setFilter(item.key);
                         setDitutup(false);
                       }}
-                      className={
-                        "inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition " +
-                        (aktifTab
+                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+                        aktifTab
                           ? "bg-emerald-700 text-white shadow-2xs"
-                          : "bg-slate-100 text-slate-600 hover:bg-emerald-50 hover:text-emerald-800")
-                      }
+                          : "bg-slate-100/90 text-slate-600 hover:bg-emerald-50 hover:text-emerald-800"
+                      }`}
                     >
                       <span>{item.label}</span>
                       <span
-                        className={
-                          "text-[11px] " +
-                          (aktifTab ? "text-emerald-100" : "text-slate-400")
-                        }
+                        className={`rounded-md px-1.5 py-0.2 text-[10px] font-bold ${
+                          aktifTab
+                            ? "bg-white/20 text-white"
+                            : "bg-white text-slate-500"
+                        }`}
                       >
-                        ({jumlah})
+                        {jumlah}
                       </span>
                     </button>
                   );
                 })}
               </div>
 
-              {/* Baris 2: Kolom pencarian penuh dari ujung kiri ke ujung kanan di dalam border kartu */}
+              {/* Kolom Pencarian */}
               <div className="relative w-full">
                 <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
@@ -443,13 +554,13 @@ export default function GuruLapor() {
             </div>
 
             {siswaId && (
-              <div className="border-b border-slate-100 bg-emerald-50/40 px-4 py-2.5 sm:px-6">
+              <div className="border-b border-slate-100 bg-emerald-50/50 px-4 py-2.5 sm:px-5">
                 <button
                   type="button"
                   onClick={() => setParams({}, { replace: true })}
-                  className="cursor-pointer text-xs font-medium text-emerald-700 hover:underline"
+                  className="cursor-pointer text-xs font-semibold text-emerald-700 hover:underline"
                 >
-                  Menampilkan filter siswa tertentu &bull; Hapus filter ✕
+                  Menampilkan laporan siswa terpilih &bull; Tampilkan semua ✕
                 </button>
               </div>
             )}
@@ -469,60 +580,71 @@ export default function GuruLapor() {
                     <article
                       key={l.id}
                       onClick={() => pilih(l.id)}
-                      className={
-                        "group cursor-pointer p-4 transition sm:px-6 sm:py-5 " +
-                        (aktifKartu
-                          ? "bg-emerald-50/40"
-                          : "hover:bg-slate-50/80")
-                      }
+                      className={`group relative cursor-pointer p-4 transition sm:px-5 sm:py-4 ${
+                        aktifKartu
+                          ? "border-l-4 border-l-emerald-600 bg-emerald-50/35"
+                          : "border-l-4 border-l-transparent hover:bg-slate-50/90"
+                      }`}
                     >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <h3 className="text-sm font-semibold text-slate-900">
-                              {l.siswa.nama}
-                            </h3>
-                            <StatusBadge status={l.jenis} />
-                          </div>
-                          <p className="mt-1 text-xs font-normal text-slate-500">
-                            {l.siswa.perusahaan.nama} &bull; Mentor: {l.mentorNama}
-                          </p>
-                        </div>
-
-                        <div className="shrink-0">
-                          <StatusBadge status={l.status} />
-                        </div>
-                      </div>
-
-                      <p className="mt-2.5 line-clamp-2 text-xs font-normal leading-relaxed text-slate-600">
-                        {l.uraian}
-                      </p>
-
-                      <div className="mt-3.5 flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-normal text-slate-400">
-                          {fmtWaktu(l.tanggal)}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            pilih(l.id);
-                          }}
-                          className={
-                            "inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all duration-150 active:scale-[0.98] " +
-                            (aktifKartu
-                              ? "bg-emerald-700 text-white shadow-2xs"
-                              : "border border-slate-200 bg-white text-slate-700 shadow-2xs group-hover:border-emerald-300 group-hover:bg-emerald-50 group-hover:text-emerald-800")
-                          }
+                      <div className="flex items-start gap-3">
+                        {/* Avatar Inisial Siswa */}
+                        <div
+                          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl text-xs font-bold transition ${
+                            aktifKartu
+                              ? "bg-emerald-700 text-white"
+                              : "bg-slate-100 text-slate-600 group-hover:bg-emerald-100 group-hover:text-emerald-800"
+                          }`}
                         >
-                          <span>{aktifKartu ? "Sedang dibuka" : "Tinjau laporan"}</span>
-                          <ArrowRight
-                            className={
-                              "h-3.5 w-3.5 transition-transform duration-150 " +
-                              (aktifKartu ? "" : "group-hover:translate-x-0.5")
-                            }
-                          />
-                        </button>
+                          {inisial(l.siswa.nama)}
+                        </div>
+
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <h3 className="truncate text-sm font-bold text-slate-900">
+                                  {l.siswa.nama}
+                                </h3>
+                                <StatusBadge status={l.jenis} />
+                              </div>
+                              <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-medium text-slate-500">
+                                <span className="inline-flex items-center gap-1">
+                                  <Building2 className="h-3 w-3 text-slate-400" />
+                                  {l.siswa.perusahaan.nama}
+                                </span>
+                                <span className="text-slate-300">&bull;</span>
+                                <span>Mentor: {l.mentorNama}</span>
+                              </p>
+                            </div>
+
+                            <div className="shrink-0">
+                              <StatusBadge status={l.status} />
+                            </div>
+                          </div>
+
+                          <p className="mt-2.5 line-clamp-2 rounded-xl bg-slate-50/90 px-3 py-2 text-xs font-normal leading-relaxed text-slate-600">
+                            {l.uraian}
+                          </p>
+
+                          <div className="mt-2.5 flex items-center justify-between gap-2 text-[11px]">
+                            <span className="inline-flex items-center gap-1 text-slate-400">
+                              <Clock className="h-3 w-3" />
+                              {fmtWaktu(l.tanggal)}
+                            </span>
+
+                            {aktifKartu ? (
+                              <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
+                                <Eye className="h-3.5 w-3.5" />
+                                Ditampilkan
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 font-semibold text-slate-500 transition group-hover:text-emerald-700">
+                                Tinjau
+                                <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" />
+                              </span>
+                            )}
+                          </div>
+                        </div>
                       </div>
                     </article>
                   );
@@ -531,14 +653,14 @@ export default function GuruLapor() {
             )}
           </div>
 
-          {/* Panel Detail Kanan (Desktop & iPad) */}
-          <div className="hidden lg:block lg:sticky lg:top-6">
+          {/* Panel Detail Kanan (Desktop) */}
+          <div className="hidden lg:block lg:sticky lg:top-24">
             {terpilih ? (
               <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-2xs">
                 <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3.5">
                   <div className="flex items-center gap-2">
                     <span className="h-2 w-2 rounded-full bg-emerald-600" />
-                    <h2 className="text-sm font-semibold text-slate-900">
+                    <h2 className="text-sm font-bold text-slate-900">
                       Detail &amp; Tindak Lanjut
                     </h2>
                   </div>
@@ -547,14 +669,13 @@ export default function GuruLapor() {
                     onClick={tutupDetail}
                     aria-label="Tutup detail laporan"
                     title="Tutup detail"
-                    className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-slate-200/80 bg-slate-50 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
+                    className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-slate-200/80 bg-slate-50 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
                   >
                     <X className="h-4 w-4" />
                   </button>
                 </div>
                 <IsiDetail
                   terpilih={terpilih}
-                  akun={akun}
                   onBukaMode={bukaMode}
                   onSimulasi={simulasi}
                 />
@@ -564,8 +685,8 @@ export default function GuruLapor() {
                 <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
                   <Inbox className="h-5 w-5" />
                 </div>
-                <p className="mt-3 text-sm font-semibold text-slate-800">
-                  Detail Laporan Ditutup
+                <p className="mt-3 text-sm font-bold text-slate-800">
+                  Belum Ada Laporan Dipilih
                 </p>
                 <p className="mt-1 max-w-xs text-xs font-normal leading-relaxed text-slate-500">
                   Pilih salah satu laporan di sebelah kiri untuk meninjau uraian mentor dan melakukan tindak lanjut.
@@ -602,7 +723,6 @@ export default function GuruLapor() {
         {!mode && (
           <IsiDetail
             terpilih={terpilih}
-            akun={akun}
             onBukaMode={bukaMode}
             onSimulasi={simulasi}
           />
@@ -610,7 +730,7 @@ export default function GuruLapor() {
         {formModal}
       </Modal>
 
-      {/* Modal form aksi saat di Desktop / iPad */}
+      {/* Modal form aksi saat di Desktop */}
       <Modal
         open={Boolean(terpilih) && isDesktop && Boolean(mode)}
         title={mode ? MODAL[mode].title : ""}
