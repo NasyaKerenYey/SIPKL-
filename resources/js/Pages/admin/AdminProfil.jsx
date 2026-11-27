@@ -80,6 +80,25 @@ const fmtTanggal = (iso) => {
   });
 };
 
+const formatWhatsappId = (val) => {
+  const raw = String(val || "").trim();
+  if (!raw || raw === "-") return "";
+  if (raw === "+62") return "";
+  let digits = raw.replace(/\D/g, "");
+  if (!digits) return raw.startsWith("+") ? "+" : "";
+  if (digits.startsWith("62")) {
+    digits = digits.slice(2);
+  } else if (digits.startsWith("0")) {
+    digits = digits.slice(1);
+  }
+  digits = digits.slice(0, 13);
+  if (!digits) return "+62 ";
+  const p1 = digits.slice(0, 3);
+  const p2 = digits.slice(3, 7);
+  const p3 = digits.slice(7, 13);
+  return `+62 ${[p1, p2, p3].filter(Boolean).join("-")}`;
+};
+
 const kunci = (id) => `admin_profil_ubah_${id || "default"}`;
 
 const baca = (id) => {
@@ -437,7 +456,7 @@ export default function AdminProfil() {
   const akun = {
     ...akun0,
     foto: ubah.foto ?? akun0.foto ?? "",
-    telp: ubah.telp ?? (akun0.no_telp !== "-" ? akun0.no_telp : ""),
+    telp: formatWhatsappId(ubah.telp ?? (akun0.no_telp !== "-" ? akun0.no_telp : "")),
     jabatan: ubah.jabatan ?? akun0.jabatan,
   };
   const tema = ubah.tema || TEMA[0];
@@ -524,7 +543,7 @@ export default function AdminProfil() {
   };
 
   const bukaEdit = () => {
-    setTelp(akun.telp || "");
+    setTelp(formatWhatsappId(akun.telp || ""));
     setJabatan(akun.jabatan || "Koordinator Pokja PKL");
     setGalat("");
     setEdit(true);
@@ -532,13 +551,14 @@ export default function AdminProfil() {
 
   const simpanEdit = (e) => {
     e.preventDefault();
-    const digit = telp.replace(/\D/g, "");
-    if (!telp.trim() || digit.length < 9 || digit.length > 15) {
-      return setGalat("Nomor WhatsApp harus 9-15 angka.");
+    const formatted = formatWhatsappId(telp);
+    const digit = formatted.replace(/\D/g, "");
+    if (!formatted || !/^628\d{8,12}$/.test(digit)) {
+      return setGalat("Nomor WhatsApp tidak valid (contoh: +62 812-3456-7890).");
     }
     if (
       simpan({
-        telp: telp.trim(),
+        telp: formatted,
         jabatan: jabatan.trim() || "Koordinator Pokja PKL",
       })
     ) {
@@ -587,8 +607,8 @@ export default function AdminProfil() {
         className="grid gap-4 sm:gap-6 lg:grid-cols-[320px_minmax(0,1fr)] lg:items-start"
       >
         {/* Kartu Kiri */}
-        <div ref={kiriRef}>
-          <div className="relative flex flex-col rounded-2xl border border-slate-200/80 bg-white shadow-2xs sm:rounded-3xl">
+        <div ref={kiriRef} className="flex flex-col">
+          <div className="relative flex flex-1 flex-col rounded-2xl border border-slate-200/80 bg-white shadow-2xs sm:rounded-3xl">
             <div
               className="relative h-28 overflow-hidden rounded-t-2xl sm:rounded-t-3xl"
               style={{
@@ -670,8 +690,9 @@ export default function AdminProfil() {
               </div>
             )}
 
-            <div className="flex flex-col px-4 pb-5 text-center sm:px-6">
-              <div className="relative z-10 -mt-14 flex justify-center">
+            <div className="flex flex-1 flex-col justify-between px-4 pb-5 text-center sm:px-6 sm:pb-6">
+              <div>
+                <div className="relative z-10 -mt-14 flex justify-center">
                 <div className="relative">
                   <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-full bg-emerald-50 text-3xl font-bold text-emerald-700 ring-4 ring-white">
                     {akun.foto ? (
@@ -720,6 +741,7 @@ export default function AdminProfil() {
                   </li>
                 ))}
               </ul>
+              </div>
 
               <div className="space-y-2 pt-4">
                 <button
@@ -760,12 +782,8 @@ export default function AdminProfil() {
         </div>
 
         {/* Kartu Kanan */}
-        <div className="min-w-0">
-          <div
-            className={`flex min-w-0 flex-col rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs sm:rounded-3xl sm:p-6 ${
-              rataBiodata && tinggiKiri ? "lg:min-h-[var(--tinggi-kiri)]" : ""
-            }`}
-          >
+        <div className="flex min-w-0 flex-col">
+          <div className="flex flex-1 min-w-0 flex-col rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs sm:rounded-3xl sm:p-6">
             <div
               className="grid grid-cols-3 gap-1 rounded-2xl bg-slate-100 p-1.5"
               role="tablist"
@@ -949,8 +967,8 @@ export default function AdminProfil() {
                   inputMode="tel"
                   className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs font-medium text-slate-800 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15"
                   value={telp}
-                  onChange={(e) => setTelp(e.target.value)}
-                  placeholder="Contoh: 0812-3456-7890"
+                  onChange={(e) => { setTelp(formatWhatsappId(e.target.value)); setGalat(""); }}
+                  placeholder="Contoh: +62 812-3456-7890"
                 />
                 {galat ? (
                   <p className="mt-1 text-[11px] font-semibold text-rose-600">
@@ -958,7 +976,7 @@ export default function AdminProfil() {
                   </p>
                 ) : (
                   <p className="mt-1 text-[11px] font-medium text-slate-400">
-                    Contoh: 0812-3456-7890
+                    Contoh: +62 812-3456-7890
                   </p>
                 )}
               </div>
