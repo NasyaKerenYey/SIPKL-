@@ -12,7 +12,7 @@ import {
   officeFromPenempatan,
   scheduleFromPenempatan,
 } from "../utils/attendanceRules";
-import useProfile from "../hooks/useProfile";
+import useProfile, { DEFAULT_AVATAR } from "../hooks/useProfile";
 import useJurnalStats from "../hooks/useJurnalStats";
 import Banner from "../assets/bannerskanda.png";
 import BannerM from "../assets/bannerm.png";
@@ -233,7 +233,7 @@ function Dashboard() {
                 className="w-10 h-10 sm:w-11 sm:h-11 rounded-full overflow-hidden border-2 border-emerald-600 shadow-sm cursor-pointer hover:opacity-90 transition-opacity shrink-0 min-h-[44px] min-w-[44px]"
               >
                 <img
-                  src={profile?.avatar}
+                  src={profile?.avatar || DEFAULT_AVATAR}
                   alt=""
                   className="w-full h-full object-cover"
                 />

@@ -42,7 +42,7 @@ function buildProfileState() {
     kelas: siswaProfile.kelas ?? "",
     jurusan: siswaProfile.jurusan ?? "",
     whatsapp: extra.whatsapp ?? siswaProfile.no_telp ?? "",
-    avatar: extra.avatar ?? DEFAULT_AVATAR,
+    avatar: extra.avatar || DEFAULT_AVATAR,
     penempatan: cached?.penempatan ?? null,
     dashboardStats: cached ?? null,
   };
