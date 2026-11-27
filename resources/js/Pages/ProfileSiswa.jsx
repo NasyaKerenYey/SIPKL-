@@ -289,18 +289,16 @@ function ProfileSiswa() {
   const saveEdit = (e) => {
     e.preventDefault();
     const next = {};
-    const email = draft.email.trim();
     const whatsapp = formatWhatsappId(draft.whatsapp.trim());
-    if (!isValidEmail(email)) next.email = "Format email tidak valid.";
     if (whatsapp && !isValidWhatsapp(whatsapp)) {
       next.whatsapp = "Nomor WhatsApp tidak valid (contoh: +62 812-3456-7890).";
     }
     setErrors(next);
     if (Object.keys(next).length) return;
 
-    updateProfile({ email, whatsapp });
+    updateProfile({ whatsapp });
     setIsEditing(false);
-    showToast("Kontak berhasil diperbarui.");
+    showToast("Nomor WhatsApp berhasil diperbarui.");
   };
 
   const [pw, setPw] = useState({ old: "", next: "", confirm: "" });
@@ -685,16 +683,6 @@ function ProfileSiswa() {
                       icon={Mail}
                       label="Email"
                       warna="slate"
-                      aksi={
-                        <button
-                          type="button"
-                          onClick={startEdit}
-                          aria-label="Ubah email dan nomor WhatsApp"
-                          className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-emerald-700 transition hover:bg-emerald-50"
-                        >
-                          <SquarePen className="h-4 w-4" />
-                        </button>
-                      }
                     >
                       {profile.email}
                     </Kotak>
@@ -706,7 +694,7 @@ function ProfileSiswa() {
                         <button
                           type="button"
                           onClick={startEdit}
-                          aria-label="Ubah email dan nomor WhatsApp"
+                          aria-label="Ubah nomor WhatsApp"
                           className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-emerald-700 transition hover:bg-emerald-50"
                         >
                           <SquarePen className="h-4 w-4" />
@@ -718,7 +706,7 @@ function ProfileSiswa() {
                   </div>
 
                   <p className="rounded-2xl border border-slate-100 p-4 text-xs font-medium leading-relaxed text-slate-500">
-                    Hanya email dan nomor WhatsApp yang bisa kamu ubah sendiri. Nama, NISN, dan kelas dikelola oleh sekolah, hubungi admin jika ada yang perlu dikoreksi.
+                    Hanya nomor WhatsApp yang bisa kamu ubah sendiri. Nama, NISN, kelas, dan email dikelola oleh sekolah, hubungi admin jika ada yang perlu dikoreksi.
                   </p>
 
                   <div className="rounded-2xl bg-gradient-to-br from-emerald-50/90 via-slate-50 to-teal-50/70 p-4 ring-1 ring-emerald-100/80">
@@ -1000,7 +988,7 @@ function ProfileSiswa() {
           >
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h3 className="text-sm font-bold text-slate-900">
-                Ubah Email &amp; No. WhatsApp
+                Ubah No. WhatsApp
               </h3>
               <button
                 type="button"
@@ -1012,15 +1000,16 @@ function ProfileSiswa() {
             </div>
 
             <form onSubmit={saveEdit} className="mt-4 space-y-4" noValidate>
-              <Field label="Email" error={errors.email}>
+              <Field
+                label="Email Akun"
+                hint="Dikelola oleh Admin sekolah dan tidak dapat diubah mandiri."
+              >
                 <input
                   type="email"
-                  className={inputClass(!!errors.email)}
+                  disabled
+                  readOnly
+                  className="w-full cursor-not-allowed rounded-xl border border-slate-200 bg-slate-100/80 px-3.5 py-2.5 text-xs font-medium text-slate-500"
                   value={draft.email}
-                  onChange={(e) =>
-                    setDraft((d) => ({ ...d, email: e.target.value }))
-                  }
-                  autoComplete="email"
                 />
               </Field>
               <Field
