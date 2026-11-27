@@ -1446,3 +1446,33 @@ export function devSetStatusLaporan(laporanId, status) {
     l.catatanAdmin = "Keputusan hasil simulasi.";
   commit();
 }
+
+export async function fetchApiLaravel(endpoint) {
+  try {
+    if (typeof fetch !== "function") return { ok: false, data: null };
+    const headers = {
+      Accept: "application/json",
+      "X-Requested-With": "XMLHttpRequest",
+    };
+    const token =
+      localStorage.getItem("sipkl_token") ||
+      localStorage.getItem("auth_token") ||
+      sessionStorage.getItem("sipkl_token");
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const res = await fetch(endpoint, {
+      method: "GET",
+      credentials: "same-origin",
+      headers,
+    });
+    if (!res.ok) return { ok: false, data: null };
+    const data = await res.json().catch(() => null);
+    return { ok: true, data };
+  } catch {
+    return { ok: false, data: null };
+  }
+}
+
+export async function pullJurnalAbsensiMentorDariApi(mentorId) {
+  if (!mentorId) return false;
+  return syncMentorFromApi(mentorId, true);
+}
