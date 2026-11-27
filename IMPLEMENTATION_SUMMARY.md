@@ -102,36 +102,6 @@ Examples:
 
 ---
 
-## 🔄 Pending Implementation
-
-### Remaining Controllers (documented in AUDIT_IMPLEMENTATION_GUIDE.md):
-
-**Admin (5 controllers):**
-- SekolahController, PerusahaanController, MentorController, GuruController, SiswaController
-- ScheduleController, AssessmentController, AssessmentSchemeController
-
-**Student (5 controllers):**
-- AttendanceController (check-in, check-out)
-- LeaveController (create, delete, early leave)
-- JournalController (create, update)
-- ProjectController (create, update)
-- ProjectUpdateController (create)
-
-**Mentor (5 controllers):**
-- AttendanceController (validate, correct)
-- LeaveController (decide, decideEarlyLeave)
-- JournalController (review, bulkReview)
-- AssessmentController (submitIndustryScores, finalize)
-- ScheduleController (CRUD schedule/holidays)
-
-**Teacher (1 controller):**
-- AssessmentController (submitAcademicScores, finalize)
-
-**System Jobs:**
-- ProcessDailyAbsence job (auto-absence marking)
-
----
-
 ## 📊 Test Results
 
 **All Tests Passing:** ✅ 64/64 tests, 344 assertions

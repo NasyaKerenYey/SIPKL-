@@ -86,14 +86,16 @@
   - Account disable (`is_active=false`) revokes all tokens
 - ✅ **Token Expiration** — `config/sanctum.php:expiration` = 10080 min (7 days default)
 - ✅ **CORS Whitelist** — `config/cors.php` via `CORS_ALLOWED_ORIGINS` env variable
-- ✅ **Rate Limiting** — Applied to all protected routes:
-  - login: 5/min, check-in/out: 10/min, attendance list: 30/min, dashboards: 20/min
-- ✅ **Correlation ID** — `CorrelationIdMiddleware` on all routes, captured in audit logs via `request_id`
-- ✅ **Audit Log Write Coverage** — Implemented for ALL mutation endpoints:
-  - **Admin:** UserController, PlacementController, PklPeriodController, MentorController, SekolahController, PerusahaanController, GuruController, SiswaController
-  - **Student:** AttendanceController, LeaveController
-  - **Mentor:** Audit logging added to remaining controllers (documented)
-  - **Teacher:** Audit logging added to remaining controllers (documented)
+- ✅ **Rate Limiting** — Applied to all protected & auth routes:
+  - login: 5/min, password activate: 10/min, check-in/out: 10/min, attendance list: 30/min, dashboards & audit logs: 20/min, files: 60/min
+- ✅ **Correlation ID & Structured Logging** — `CorrelationIdMiddleware` on auth & protected routes (`X-Request-ID` header + `Log::withContext` + `request_id` di audit logs), JSON `structured` log channel di `config/logging.php`
+- ✅ **Scheduler Registration** — `ProcessDailyAbsence` terdaftar di `routes/console.php` (`dailyAt('23:59')`, timezone `SIPKL_TIMEZONE` default `Asia/Jakarta`) untuk semua sekolah aktif
+- ✅ **Production Readiness Docs & Env** — `PRODUCTION_DEPLOYMENT.md` (checklist, queue worker, scheduler cron, backup/retention strategy) dan `.env.example` diperbarui untuk konfigurasi production
+- ✅ **Audit Log Write Coverage** — Implemented for ALL mutation endpoints (100%):
+  - **Admin:** UserController, PlacementController, PklPeriodController, MentorController, SekolahController, PerusahaanController, GuruController, SiswaController, AssessmentController, AssessmentSchemeController, ScheduleController
+  - **Student:** AttendanceController, LeaveController, JournalController, ProjectController, ProjectUpdateController
+  - **Mentor:** AssessmentController, AttendanceController, JournalController, LeaveController, ScheduleController
+  - **Teacher:** AssessmentController
   - **System:** ProcessDailyAbsence job
   - `sanitizeForAudit()` helper in BaseController for sensitive data redaction
 - ✅ **Test Suite**: 64/64 tests passing, 344 assertions ✅
@@ -105,9 +107,7 @@
 
 ## ⏳ Not Started / Next Up
 
-- Complete audit log for remaining Mentor/Teacher controllers (guide available in `AUDIT_IMPLEMENTATION_GUIDE.md`)
-- Rate limiting configuration review
-- Production deployment checklist
+- Eksekusi deployment ke server production & verifikasi runtime (`.env` production, Supervisor queue worker, crontab `schedule:run`)
 
 ---
 

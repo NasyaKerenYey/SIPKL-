@@ -3,24 +3,6 @@
 ## Overview
 This document provides implementation patterns for adding audit logging to all remaining controller endpoints in the SIPKL backend application.
 
-## Status
-✅ **Completed:**
-- Password Activation Flow (POST /auth/password/activate)
-- Migration for activation_token columns
-- User model updated with activation token support
-- BaseController sanitizeForAudit() helper
-- AuditService updated to accept request parameter
-- Admin UserController (create, update, delete)
-- Admin PlacementController (create, transfer, terminate)
-- Admin PklPeriodController (create, update, delete)
-
-⏳ **Pending:**
-- Remaining Admin controllers (Sekolah, Perusahaan, Mentor, Guru, Siswa, Schedule, Assessment)
-- Student controllers (Attendance, Leave, Journal, Project)
-- Mentor controllers (Attendance, Leave, Journal, Assessment, Schedule)
-- Teacher controllers (Assessment)
-- ProcessDailyAbsence job
-
 ## Implementation Pattern
 
 ### 1. Add AuditService import to controller
@@ -165,74 +147,6 @@ Format: `{role}.{entity}.{action}`
 - `system.daily_absence.processed`
 - `system.attendance.auto_missed`
 - `system.leave_request.auto_resolved`
-
-## Endpoints to Implement
-
-### Admin Controllers (Remaining)
-1. **SekolahController** - CRUD operations
-2. **PerusahaanController** - CRUD operations
-3. **MentorController** - CRUD operations
-4. **GuruController** - CRUD operations
-5. **SiswaController** - CRUD operations
-6. **ScheduleController** - schedule/holiday CRUD
-7. **AssessmentController** - create, emergency finalize, release
-8. **AssessmentSchemeController** - create, update
-
-### Student Controllers
-1. **StudentAttendanceController**
-   - `checkIn()` - action: `student.attendance.check_in`
-   - `checkOut()` - action: `student.attendance.check_out`
-
-2. **StudentLeaveController**
-   - `store()` - action: `student.leave_request.created`
-   - `destroy()` - action: `student.leave_request.deleted`
-   - `storeEarlyLeave()` - action: `student.early_leave_request.created`
-   - `destroyEarlyLeave()` - action: `student.early_leave_request.deleted`
-
-3. **StudentJournalController**
-   - `store()` - action: `student.journal.created`
-   - `update()` - action: `student.journal.updated`
-
-4. **StudentProjectController**
-   - `store()` - action: `student.project.created`
-   - `update()` - action: `student.project.updated`
-
-5. **StudentProjectUpdateController**
-   - `store()` - action: `student.project_update.created`
-
-### Mentor Controllers
-1. **MentorAttendanceController**
-   - `validate()` - action: `mentor.attendance.validated`
-   - `correct()` - action: `mentor.attendance.corrected`
-
-2. **MentorLeaveController**
-   - `decide()` - action: `mentor.leave_request.decided`
-   - `decideEarlyLeave()` - action: `mentor.early_leave_request.decided`
-
-3. **MentorJournalController**
-   - `review()` - action: `mentor.journal.reviewed`
-   - `bulkReview()` - action: `mentor.journal.bulk_reviewed`
-
-4. **MentorAssessmentController**
-   - `submitIndustryScores()` - action: `mentor.assessment.scores_submitted`
-   - `finalize()` - action: `mentor.assessment.finalized`
-
-5. **MentorScheduleController**
-   - `store()` - action: `mentor.schedule.created`
-   - `update()` - action: `mentor.schedule.updated`
-   - `storeHoliday()` - action: `mentor.holiday.created`
-   - `destroyHoliday()` - action: `mentor.holiday.deleted`
-
-### Teacher Controllers
-1. **TeacherAssessmentController**
-   - `submitAcademicScores()` - action: `teacher.assessment.scores_submitted`
-   - `finalize()` - action: `teacher.assessment.finalized`
-
-### System Jobs
-1. **ProcessDailyAbsence**
-   - Add audit log for each attendance marked as absent
-   - Use actor_id = 1 (system user) or create a system user
-   - action: `system.daily_absence.processed`
 
 ## Sensitive Data to Sanitize
 
