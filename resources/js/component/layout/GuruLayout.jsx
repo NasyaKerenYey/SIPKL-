@@ -63,7 +63,7 @@ function GuruHeader({ title, subtitle, hideProfile }) {
     const terbuka = !!shell?.buka;
 
     return (
-        <header className="space-y-3 sm:space-y-0 sm:flex sm:items-center sm:justify-between sm:gap-4">
+        <header className="sticky top-0 z-20 bg-slate-100 py-2.5 -mx-2 px-2 sm:-mx-3 sm:px-3 space-y-3 sm:space-y-0 sm:flex sm:items-center sm:justify-between sm:gap-4">
             <div className="flex items-center justify-between sm:justify-start gap-3 min-w-0 flex-1">
                 <div className="flex items-center gap-3 min-w-0">
                     <button
@@ -90,27 +90,29 @@ function GuruHeader({ title, subtitle, hideProfile }) {
                     </div>
                 </div>
 
-                {!hideProfile && (
-                    <div className="sm:hidden min-w-0">
-                        <GuruProfileCard guru={shell?.akun} />
+                {!hideProfile && shell?.akun && (
+                    <div className="lg:hidden shrink-0">
+                        <GuruAvatar guru={shell.akun} />
                     </div>
                 )}
             </div>
 
+            {!hideProfile && shell?.akun && (
+                <div className="hidden lg:block shrink-0">
+                    <GuruProfileCard guru={shell.akun} />
+                </div>
+            )}
+
             <div className="sm:hidden min-w-0">
-                <h1 className="text-xl font-bold text-slate-900">{title}</h1>
+                <h1 className="text-lg font-bold text-slate-900">
+                    {title}
+                </h1>
                 {subtitle && (
-                    <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-2">
+                    <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">
                         {subtitle}
                     </p>
                 )}
             </div>
-
-            {!hideProfile && (
-                <div className="hidden sm:block shrink-0">
-                    <GuruProfileCard guru={shell?.akun} />
-                </div>
-            )}
         </header>
     );
 }

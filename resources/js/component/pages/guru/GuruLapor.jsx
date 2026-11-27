@@ -27,8 +27,6 @@ import {
   useGuruToast,
 } from "../../guru/ui";
 
-const SAMPUL_SMK = new URL("../../../assets/footersmk.png", import.meta.url).href;
-
 const TABS = [
   { key: "Semua", label: "Semua Laporan", cocok: () => true },
   { key: "Baru", label: "Laporan Baru", cocok: (l) => l.status === "Baru" },
@@ -375,36 +373,11 @@ export default function GuruLapor() {
   );
 
   return (
-    <GuruLayout title="" subtitle="" hideProfile>
+    <GuruLayout
+      title="Laporan Mentor"
+      subtitle="Konfirmasi ke siswa lalu teruskan ke admin, atau minta bukti tambahan ke mentor."
+    >
       <div className="space-y-4 sm:space-y-5">
-        <div className="relative min-h-[120px] overflow-hidden rounded-2xl border border-slate-200/80 bg-gradient-to-r from-white via-emerald-50/50 to-emerald-100/60 shadow-2xs sm:min-h-[126px] sm:rounded-3xl">
-          <img
-            src={SAMPUL_SMK}
-            alt="Ilustrasi SMK Negeri 2 Pekanbaru dan siswa"
-            style={{
-              maskImage: "linear-gradient(to left, rgba(0,0,0,1) 66%, rgba(0,0,0,0) 100%)",
-              WebkitMaskImage: "linear-gradient(to left, rgba(0,0,0,1) 66%, rgba(0,0,0,0) 100%)",
-            }}
-            className="pointer-events-none absolute bottom-0 right-0 h-24 w-auto max-w-[44%] object-contain object-right-bottom opacity-90 sm:h-32 sm:max-w-[46%] lg:h-36 lg:max-w-[52%] sm:opacity-100"
-          />
-          <div className="pointer-events-none absolute inset-y-0 left-0 w-[64%] bg-gradient-to-r from-white via-white/95 to-transparent sm:w-3/5 sm:from-white sm:via-emerald-50/40" />
-
-          <div className="relative px-4 py-4 sm:px-7 sm:py-6">
-            <div className="min-w-0 max-w-[58%] sm:max-w-[54%] lg:max-w-xl">
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100/90 px-2.5 py-1 text-[10px] font-semibold text-emerald-800 sm:gap-2 sm:px-3 sm:text-[11px]">
-                <ClipboardList className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" />
-                <span className="truncate">Tindak Lanjut PKL</span>
-              </div>
-              <h1 className="mt-2 text-lg font-extrabold tracking-tight text-slate-900 sm:mt-2.5 sm:text-2xl">
-                Laporan Mentor
-              </h1>
-              <p className="mt-1 text-[11px] font-normal leading-snug text-slate-600 sm:text-sm">
-                Konfirmasi ke siswa lalu teruskan ke admin, atau minta bukti tambahan ke mentor.
-              </p>
-            </div>
-          </div>
-        </div>
-
         {/* Grid Utama: Daftar di Kiri & Detail di Kanan */}
         <div className="grid gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.95fr)] lg:items-start">
           {/* Wadah Daftar Laporan */}
