@@ -95,6 +95,9 @@ function seed() {
         id: "m1",
         nama: "Bpk. Ahmad Fauzi, S.T.",
         email: "ahmad@netviro.co.id",
+        telepon: "+62 812-7654-3210",
+        jabatan: "Senior Network Engineer",
+        foto: svg("AF", "#059669"),
         password: "mentor123",
         perusahaanId: "c1",
         aktif: true,
@@ -104,6 +107,9 @@ function seed() {
         id: "m2",
         nama: "Ibu Sari Wulandari",
         email: "sari@riaudigital.co.id",
+        telepon: "+62 813-6543-2109",
+        jabatan: "Lead QA Engineer",
+        foto: svg("SW", "#0ea5e9"),
         password: "sementara1",
         perusahaanId: "c2",
         aktif: true,
@@ -392,7 +398,50 @@ export function getMentor(id) {
   if (!m || m.aktif === false) return null;
   const perusahaan =
     db().perusahaan.find((c) => c.id === m.perusahaanId) ?? null;
-  return { id: m.id, nama: m.nama, email: m.email, perusahaan };
+  return {
+    id: m.id,
+    nama: m.nama,
+    email: m.email,
+    telepon: m.telepon ?? "",
+    jabatan: m.jabatan ?? "",
+    foto: m.foto ?? "",
+    perusahaan,
+  };
+}
+
+export function updateMentorKontak(mentorId, telepon) {
+  const m = db().mentors.find((x) => x.id === mentorId);
+  if (!m || m.aktif === false) return { ok: false, reason: "notfound" };
+  const clean = String(telepon ?? "").trim();
+  if (!/^(\+62|62|0)8\d{7,11}$/.test(clean.replace(/[\s-]/g, "")))
+    return { ok: false, reason: "invalid" };
+  m.telepon = clean;
+  if (!commit()) return { ok: false, reason: "storage" };
+  return { ok: true };
+}
+
+export function updateMentorFoto(mentorId, dataUrl) {
+  const m = db().mentors.find((x) => x.id === mentorId);
+  if (!m || m.aktif === false) return { ok: false, reason: "notfound" };
+  if (typeof dataUrl !== "string" || !dataUrl.startsWith("data:image/"))
+    return { ok: false, reason: "invalid" };
+  m.foto = dataUrl;
+  if (!commit()) return { ok: false, reason: "storage" };
+  return { ok: true };
+}
+
+export function ubahPasswordMentor(mentorId, passwordLama, passwordBaru) {
+  const m = db().mentors.find((x) => x.id === mentorId);
+  if (!m || m.aktif === false) return { ok: false, reason: "notfound" };
+  if (m.password !== passwordLama) return { ok: false, reason: "wrong_old" };
+  if (String(passwordBaru ?? "").length < 6)
+    return { ok: false, reason: "short" };
+  if (passwordBaru === passwordLama || passwordBaru === m.password)
+    return { ok: false, reason: "same" };
+  m.password = passwordBaru;
+  m.mustChange = false;
+  if (!commit()) return { ok: false, reason: "storage" };
+  return { ok: true };
 }
 
 /* ============================== SISWA & PENEMPATAN ============================== */
@@ -482,30 +531,69 @@ export function statistikAbsensi(list) {
 
 /* ============================== NILAI ============================== */
 
+export const NILAI_ERRORS = {
+  forbidden: "Kamu tidak punya akses ke siswa ini.",
+  locked: "Nilai sudah terkunci dan tidak bisa diubah lagi.",
+  range: "Semua nilai harus berupa angka bulat 0 sampai 100.",
+  nochange: "Tidak ada perubahan nilai.",
+};
+
 const nilaiKosong = () => ({
   disiplin: "",
   kompetensi: "",
   komunikasi: "",
+  dinilaiPada: null,
+  direvisiPada: null,
+  nilaiAwal: null,
   log: [],
 });
 
 export function getNilai(mentorId, penempatanId) {
   if (!own(mentorId, penempatanId)) return nilaiKosong();
-  return db().nilai[penempatanId] ?? nilaiKosong();
+  const raw = db().nilai[penempatanId];
+  if (!raw) return nilaiKosong();
+
+  const hasValues =
+    raw.disiplin !== "" &&
+    raw.disiplin != null &&
+    raw.kompetensi !== "" &&
+    raw.kompetensi != null &&
+    raw.komunikasi !== "" &&
+    raw.komunikasi != null;
+
+  // Migrasi data lama: dianggap sudah dinilai tapi belum direvisi
+  if (hasValues && !raw.dinilaiPada) {
+    const waktuLama =
+      raw.log && raw.log.length > 0 ? raw.log[raw.log.length - 1].waktu : null;
+    raw.dinilaiPada = waktuLama || nowStamp();
+    raw.direvisiPada = null;
+    raw.nilaiAwal = raw.nilaiAwal || {
+      disiplin: raw.disiplin,
+      kompetensi: raw.kompetensi,
+      komunikasi: raw.komunikasi,
+    };
+  }
+
+  return {
+    disiplin: raw.disiplin ?? "",
+    kompetensi: raw.kompetensi ?? "",
+    komunikasi: raw.komunikasi ?? "",
+    dinilaiPada: raw.dinilaiPada ?? null,
+    direvisiPada: raw.direvisiPada ?? null,
+    nilaiAwal: raw.nilaiAwal ?? null,
+    log: raw.log ?? [],
+  };
 }
 
-export const NILAI_ERRORS = {
-  forbidden: "Kamu tidak punya akses ke siswa ini.",
-  locked: "Periode PKL sudah selesai, nilai terkunci.",
-  range: "Semua nilai harus berupa angka bulat 0 sampai 100.",
-  nochange: "Tidak ada perubahan nilai.",
-};
-
-// Setiap perubahan dicatat (siapa, kapan, nilai lama menjadi baru) agar penilaian tidak bisa dimanipulasi.
 export function saveNilai(mentorId, penempatanId, values) {
   const p = own(mentorId, penempatanId);
   if (!p) return { ok: false, reason: "forbidden" };
   if (isLocked(p)) return { ok: false, reason: "locked" };
+
+  const lama = getNilai(mentorId, penempatanId);
+  if (lama.direvisiPada) {
+    return { ok: false, reason: "locked" };
+  }
 
   const baru = {};
   for (const { key } of ASPEK_NILAI) {
@@ -516,23 +604,49 @@ export function saveNilai(mentorId, penempatanId, values) {
     baru[key] = n;
   }
 
-  const lama = db().nilai[penempatanId] ?? nilaiKosong();
-  const perubahan = ASPEK_NILAI.filter(
-    ({ key }) => lama[key] !== baru[key],
-  ).map(
-    ({ key, label }) =>
-      `${label}: ${lama[key] === "" ? "-" : lama[key]} menjadi ${baru[key]}`,
-  );
-  if (!perubahan.length) return { ok: false, reason: "nochange" };
-
+  const isFirstTime = !lama.dinilaiPada;
+  const now = nowStamp();
   const mentor = db().mentors.find((m) => m.id === mentorId);
-  db().nilai[penempatanId] = {
-    ...baru,
-    log: [
-      { id: uid(), oleh: mentor.nama, waktu: nowStamp(), perubahan },
-      ...lama.log,
-    ],
-  };
+
+  if (isFirstTime) {
+    const perubahan = ASPEK_NILAI.map(
+      ({ key, label }) => `${label}: ${baru[key]}`,
+    );
+    db().nilai[penempatanId] = {
+      ...baru,
+      nilaiAwal: { ...baru },
+      dinilaiPada: now,
+      direvisiPada: null,
+      log: [
+        { id: uid(), oleh: mentor?.nama || "Mentor", waktu: now, perubahan },
+        ...(lama.log || []),
+      ],
+    };
+  } else {
+    const perubahan = ASPEK_NILAI.filter(
+      ({ key }) => lama[key] !== baru[key],
+    ).map(
+      ({ key, label }) =>
+        `${label}: ${lama[key] === "" ? "-" : lama[key]} menjadi ${baru[key]}`,
+    );
+    if (!perubahan.length) return { ok: false, reason: "nochange" };
+
+    db().nilai[penempatanId] = {
+      ...baru,
+      nilaiAwal: lama.nilaiAwal || {
+        disiplin: lama.disiplin,
+        kompetensi: lama.kompetensi,
+        komunikasi: lama.komunikasi,
+      },
+      dinilaiPada: lama.dinilaiPada || now,
+      direvisiPada: now,
+      log: [
+        { id: uid(), oleh: mentor?.nama || "Mentor", waktu: now, perubahan },
+        ...(lama.log || []),
+      ],
+    };
+  }
+
   commit();
   return { ok: true };
 }

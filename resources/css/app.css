@@ -11,68 +11,7 @@
   --color-darkbluesky: #0957a1;
 }
 
-@font-face {
-  font-family: 'Poppins';
-  src: url('../js/assets/fonts/Poppins/Poppins-Light.woff2') format('woff2'),
-       url('../js/assets/fonts/Poppins/Poppins-Light.woff') format('woff');
-  font-weight: 300;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Poppins';
-  src: url('../js/assets/fonts/Poppins/Poppins-Regular.woff2') format('woff2'),
-       url('../js/assets/fonts/Poppins/Poppins-Regular.woff') format('woff');
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Poppins';
-  src: url('../js/assets/fonts/Poppins/Poppins-Medium.woff2') format('woff2'),
-       url('../js/assets/fonts/Poppins/Poppins-Medium.woff') format('woff');
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Poppins';
-  src: url('../js/assets/fonts/Poppins/Poppins-SemiBold.woff2') format('woff2'),
-       url('../js/assets/fonts/Poppins/Poppins-SemiBold.woff') format('woff');
-  font-weight: 600;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Poppins';
-  src: url('../js/assets/fonts/Poppins/Poppins-Bold.woff2') format('woff2'),
-       url('../js/assets/fonts/Poppins/Poppins-Bold.woff') format('woff');
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Poppins';
-  src: url('../js/assets/fonts/Poppins/Poppins-ExtraBold.woff2') format('woff2'),
-       url('../js/assets/fonts/Poppins/Poppins-ExtraBold.woff') format('woff');
-  font-weight: 800;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Poppins';
-  src: url('../js/assets/fonts/Poppins/Poppins-Black.woff2') format('woff2'),
-       url('../js/assets/fonts/Poppins/Poppins-Black.woff') format('woff');
-  font-weight: 900;
-  font-style: normal;
-  font-display: swap;
-}
+@import "../js/assets/fonts/Poppins/stylesheet.css";
 
 /* Custom Swiper Pagination Dots */
 .swiper-pagination-bullet {
@@ -138,4 +77,8 @@ html, body {
   background-color: rgba(100, 116, 139, 0.65);
   border: 3px solid transparent;
   background-clip: content-box;
+}
+
+#app {
+  scrollbar-gutter: stable;
 }

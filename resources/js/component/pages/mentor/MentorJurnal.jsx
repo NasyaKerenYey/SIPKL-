@@ -9,6 +9,7 @@ import {
   formatTanggal,
   formatWaktu,
   inputClass,
+  SelectField,
 } from "../../mentor/ui";
 import useToast from "../../../hooks/useToast";
 import { getCurrentMentor } from "../../../utils/mentorAuth";
@@ -35,10 +36,10 @@ function Row({ label, bold = false, children }) {
 }
 
 const SEGMENT = (active) =>
-  `px-3.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition-colors ${
+  `min-h-9 px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition-colors inline-flex items-center justify-center whitespace-nowrap border ${
     active
-      ? "bg-emerald-800 text-white"
-      : "bg-white border border-slate-300 text-slate-600 hover:bg-slate-50"
+      ? "bg-emerald-800 border-emerald-800 text-white"
+      : "bg-white border-slate-300 text-slate-600 hover:bg-slate-50"
   }`;
 
 export default function MentorJurnal() {
@@ -96,48 +97,45 @@ export default function MentorJurnal() {
       toastEl={toastEl}
     >
       {/* FILTER */}
-      <section className="space-y-3">
-        <div className="flex flex-col sm:flex-row gap-3 sm:items-center justify-between">
-          <select
-            value={siswaFilter}
-            onChange={(e) =>
-              setParams(e.target.value ? { siswa: e.target.value } : {})
-            }
-            aria-label="Filter siswa"
-            className="w-full sm:w-auto px-4 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-700 shadow-xs focus:outline-emerald-500 cursor-pointer"
-          >
-            <option value="">Semua siswa</option>
-            {penempatan.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.siswa.nama}
-                {p.terkunci ? " (riwayat)" : ""}
-              </option>
-            ))}
-          </select>
+      <section className="flex flex-col lg:flex-row lg:flex-wrap lg:items-center lg:justify-start gap-3">
+        <SelectField
+          value={siswaFilter}
+          onChange={(val) =>
+            setParams(val ? { siswa: val } : {})
+          }
+          options={[
+            { value: "", label: "Semua siswa" },
+            ...penempatan.map((p) => ({
+              value: p.id,
+              label: `${p.siswa.nama}${p.terkunci ? " (riwayat)" : ""}`,
+            })),
+          ]}
+          aria-label="Filter siswa"
+          className="w-full sm:max-w-sm lg:w-auto lg:max-w-[220px]"
+        />
 
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              className={SEGMENT(tipe === "semua")}
-              onClick={() => setTipe("semua")}
-            >
-              Semua jenis
-            </button>
-            <button
-              type="button"
-              className={SEGMENT(tipe === "harian")}
-              onClick={() => setTipe("harian")}
-            >
-              Harian
-            </button>
-            <button
-              type="button"
-              className={SEGMENT(tipe === "project")}
-              onClick={() => setTipe("project")}
-            >
-              Project
-            </button>
-          </div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className={SEGMENT(tipe === "semua")}
+            onClick={() => setTipe("semua")}
+          >
+            Semua jenis
+          </button>
+          <button
+            type="button"
+            className={SEGMENT(tipe === "harian")}
+            onClick={() => setTipe("harian")}
+          >
+            Harian
+          </button>
+          <button
+            type="button"
+            className={SEGMENT(tipe === "project")}
+            onClick={() => setTipe("project")}
+          >
+            Project
+          </button>
         </div>
 
         <div className="flex flex-wrap gap-2">
@@ -185,14 +183,16 @@ export default function MentorJurnal() {
           return (
             <article
               key={`${j.tipe}-${j.id}`}
-              className="bg-white p-5 sm:p-6 rounded-3xl shadow-xs border border-slate-100 space-y-4"
+              className="bg-white p-4 sm:p-6 rounded-2xl sm:rounded-3xl shadow-xs border border-slate-100 space-y-4"
             >
-              <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 pb-3">
-                <Calendar className="w-4 h-4 text-emerald-600" />
-                <span className="text-xs font-bold text-slate-800">
-                  {formatTanggal(j.tanggal)}
-                </span>
-                <div className="ml-auto flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Calendar className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span className="text-xs font-bold text-slate-800">
+                    {formatTanggal(j.tanggal)}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
                   <Badge tone="slate">
                     {j.tipe === "project" ? "Project" : "Harian"}
                   </Badge>
@@ -202,7 +202,7 @@ export default function MentorJurnal() {
                 </div>
               </div>
 
-              <p className="text-xs font-bold text-emerald-800">
+              <p className="text-xs font-bold text-emerald-800 break-words">
                 {j.penempatan.siswa.nama}{" "}
                 <span className="font-medium text-slate-400">
                   &bull; {j.penempatan.siswa.kelas}
@@ -223,7 +223,7 @@ export default function MentorJurnal() {
                   </Row>
                   {j.fotos.length > 0 ? (
                     <div className="space-y-2">
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2">
                         {j.fotos.slice(0, 4).map((f, i) => (
                           <img
                             key={f.id}
@@ -251,11 +251,11 @@ export default function MentorJurnal() {
 
               {/* STATUS & AKSI */}
               {disetujui ? (
-                <div className="bg-emerald-50 border border-emerald-100 rounded-2xl p-3 text-[11px] text-emerald-900 space-y-1">
-                  <p className="font-bold flex items-center gap-1.5">
-                    <CheckCircle2 className="w-4 h-4" /> Disetujui{" "}
-                    {formatWaktu(j.disetujuiPada)}
-                    <Lock className="w-3 h-3 ml-1 text-emerald-700" />
+                <div className="bg-emerald-50 border border-emerald-100 rounded-2xl p-3 text-[11px] text-emerald-900 space-y-1 break-words">
+                  <p className="font-bold flex flex-wrap items-center gap-1.5">
+                    <CheckCircle2 className="w-4 h-4 shrink-0" />
+                    <span>Disetujui {formatWaktu(j.disetujuiPada)}</span>
+                    <Lock className="w-3 h-3 ml-0.5 text-emerald-700 shrink-0" />
                   </p>
                   {j.catatanMentor && <p>Catatan kamu: {j.catatanMentor}</p>}
                 </div>
@@ -264,14 +264,14 @@ export default function MentorJurnal() {
                   <button
                     type="button"
                     onClick={() => setTarget(j)}
-                    className="px-4 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold active:scale-95 transition-transform cursor-pointer"
+                    className="w-full sm:w-auto px-4 py-2.5 sm:py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold active:scale-95 transition-transform cursor-pointer"
                   >
                     Setujui
                   </button>
                 </div>
               ) : (
                 <p className="text-[11px] text-slate-400 flex items-center gap-1">
-                  <Lock className="w-3 h-3" /> Periode PKL siswa ini sudah
+                  <Lock className="w-3 h-3 shrink-0" /> Periode PKL siswa ini sudah
                   berakhir, jurnal tidak bisa disetujui lagi.
                 </p>
               )}
@@ -294,8 +294,8 @@ export default function MentorJurnal() {
               </p>
             </div>
 
-            <div className="flex gap-2 bg-amber-50 border border-amber-100 rounded-2xl p-3 text-[11px] text-amber-900">
-              <Info className="w-4 h-4 shrink-0" />
+            <div className="flex items-start gap-2 bg-amber-50 border border-amber-100 rounded-2xl p-3 text-[11px] text-amber-900">
+              <Info className="w-4 h-4 shrink-0 mt-0.5" />
               <p>
                 Setelah disetujui, jurnal langsung terkunci dan tidak bisa
                 diubah oleh siapa pun, termasuk siswa.
@@ -318,14 +318,14 @@ export default function MentorJurnal() {
               <button
                 type="button"
                 onClick={closeApprove}
-                className="flex-1 px-4 py-2.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                className="flex-1 min-h-11 px-4 py-2.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
               >
                 Batal
               </button>
               <button
                 type="button"
                 onClick={confirmApprove}
-                className="flex-1 px-4 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold active:scale-95 transition-transform cursor-pointer"
+                className="flex-1 min-h-11 px-4 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold active:scale-95 transition-transform cursor-pointer"
               >
                 Ya, setujui
               </button>
