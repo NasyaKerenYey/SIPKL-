@@ -65,8 +65,8 @@ function AttendanceSummary({ now, weekDays, stats }) {
             key={key}
             className={`${STATUS[key].box} p-3 rounded-2xl text-center flex flex-col justify-center transition-transform hover:scale-105`}
           >
-            <span className="text-[10px] sm:text-xs font-bold text-slate-700">{key}</span>
-            <span className="text-xl sm:text-2xl font-black text-slate-900">{stats[key]}</span>
+            <span className={`text-[10px] sm:text-xs font-semibold ${STATUS[key].text}`}>{key}</span>
+            <span className={`text-xl sm:text-2xl font-bold ${STATUS[key].text}`}>{stats[key]}</span>
           </div>
         ))}
       </div>
