@@ -172,6 +172,9 @@ function ProfileSiswa() {
     const email = draft.email.trim();
     const whatsapp = draft.whatsapp.trim();
     if (!isValidEmail(email)) next.email = "Format email tidak valid.";
+    else if (!/@smk\.belajar\.id$/i.test(email)) {
+      next.email = "Email siswa wajib menggunakan akun @smk.belajar.id.";
+    }
     if (!isValidWhatsapp(whatsapp))
       next.whatsapp = "Nomor WhatsApp tidak valid (contoh: 0812-3456-7890).";
     setErrors(next);

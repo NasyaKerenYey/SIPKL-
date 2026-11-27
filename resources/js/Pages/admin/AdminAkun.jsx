@@ -849,7 +849,19 @@ export default function AdminAkun() {
                           <p className="font-semibold text-slate-900">{user.name}</p>
                           <ArrowUpRight className="h-3.5 w-3.5 text-slate-400" />
                         </div>
-                        <p className="text-[11px] text-slate-500">{user.email}</p>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <p className="text-[11px] text-slate-500">{user.email}</p>
+                          {user.role === "siswa" &&
+                            user.email &&
+                            !/@smk\.belajar\.id$/i.test(user.email) && (
+                              <span
+                                title="Email siswa wajib berakhiran @smk.belajar.id"
+                                className="inline-flex items-center rounded-md border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700"
+                              >
+                                Bukan @smk.belajar.id
+                              </span>
+                            )}
+                        </div>
                         {user.no_telp && (
                           <p className="text-[11px] text-slate-400">{user.no_telp}</p>
                         )}
