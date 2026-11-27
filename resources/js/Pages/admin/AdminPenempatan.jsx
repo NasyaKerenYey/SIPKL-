@@ -63,6 +63,7 @@ export default function AdminPenempatan() {
     mentor_id: "",
     guru_id: "",
     tanggal_mulai: todayIso(),
+    tanggal_selesai: "",
   });
   const [createError, setCreateError] = useState("");
 
@@ -262,6 +263,7 @@ export default function AdminPenempatan() {
       mentor_id: defaultMentors[0] ? String(defaultMentors[0].id) : "",
       guru_id: activeGurus[0] ? String(activeGurus[0].id) : "",
       tanggal_mulai: todayIso(),
+      tanggal_selesai: "",
     });
     setCreateOpen(true);
   }
@@ -276,6 +278,11 @@ export default function AdminPenempatan() {
 
     if (!siswaId || !perusahaanId || !guruId || !createForm.tanggal_mulai) {
       setCreateError("Siswa, Perusahaan DUDI, Guru Pembimbing, dan Tanggal Mulai wajib diisi.");
+      return;
+    }
+
+    if (createForm.tanggal_selesai && createForm.tanggal_selesai < createForm.tanggal_mulai) {
+      setCreateError("Tanggal Selesai PKL tidak boleh lebih awal dari Tanggal Mulai.");
       return;
     }
 
@@ -307,6 +314,7 @@ export default function AdminPenempatan() {
         mentor_id: mentor?.profile?.id ?? (mentorId || null),
         teacher_id: guru?.profile?.id ?? guruId,
         start_date: createForm.tanggal_mulai,
+        end_date: createForm.tanggal_selesai || null,
       });
       if (!res || !res.ok) {
         setCreateError(res?.data?.message || `Gagal menyimpan penempatan (HTTP ${res?.status || "Offline"}).`);
@@ -958,7 +966,7 @@ export default function AdminPenempatan() {
                       <option value="">-- Pilih Siswa --</option>
                       {availableStudents.map((s) => (
                         <option key={s.id} value={s.id}>
-                          {s.name} — NISN {s.nisn || "-"} ({s.kelas || s.jurusan || "-"})
+                          {s.name} — NISN {s.nisn || "-"} ({s.kelas || s.jurusan || "-"}){s.is_activated === false ? " — [Belum Aktivasi]" : ""}
                         </option>
                       ))}
                     </select>
@@ -1051,6 +1059,22 @@ export default function AdminPenempatan() {
                         required
                       />
                     </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block font-semibold text-slate-700">
+                      Tanggal Selesai PKL <span className="font-normal text-slate-400">(Opsional)</span>
+                    </label>
+                    <input
+                      type="date"
+                      min={createForm.tanggal_mulai || undefined}
+                      value={createForm.tanggal_selesai}
+                      onChange={(e) => setCreateForm({ ...createForm, tanggal_selesai: e.target.value })}
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800"
+                    />
+                    <p className="mt-1 text-[11px] text-slate-400">
+                      Kosongkan jika tanggal selesai belum pasti; tetap dapat diisi nanti lewat tombol Selesai.
+                    </p>
                   </div>
                 </>
               )}

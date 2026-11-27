@@ -100,6 +100,33 @@ export default function AdminPerusahaan() {
     return map;
   }, [state.penempatans]);
 
+  const [studentListModalCompany, setStudentListModalCompany] = useState(null);
+
+  const userMap = useMemo(() => {
+    const map = {};
+    (state.users || []).forEach((u) => {
+      map[Number(u.id)] = u;
+    });
+    return map;
+  }, [state.users]);
+
+  const activePlacementsByCompany = useMemo(() => {
+    const map = {};
+    (state.penempatans || []).forEach((p) => {
+      if (p.status === "Aktif" && p.perusahaan_id) {
+        const key = Number(p.perusahaan_id);
+        if (!map[key]) map[key] = [];
+        map[key].push({
+          ...p,
+          siswa: userMap[Number(p.siswa_id)] || null,
+          mentor: p.mentor_id ? userMap[Number(p.mentor_id)] || null : null,
+          guru: p.guru_id ? userMap[Number(p.guru_id)] || null : null,
+        });
+      }
+    });
+    return map;
+  }, [state.penempatans, userMap]);
+
   const stats = useMemo(() => {
     const list = state.perusahaans || [];
     return {
@@ -586,9 +613,14 @@ const companyMap = useMemo(() => {
                           )}
                         </span>
                       </div>
-                      <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 font-semibold text-emerald-700">
+                      <button
+                        type="button"
+                        onClick={() => setStudentListModalCompany(comp)}
+                        title="Klik untuk melihat daftar siswa PKL aktif"
+                        className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 font-semibold text-emerald-700 transition hover:bg-emerald-100 hover:underline"
+                      >
                         {activeStudents} Siswa PKL Aktif
-                      </span>
+                      </button>
                     </div>
                   </div>
 
@@ -1002,6 +1034,86 @@ const companyMap = useMemo(() => {
           </div>
         </div>
       )}
+      {studentListModalCompany && (() => {
+        const list = activePlacementsByCompany[Number(studentListModalCompany.id)] || [];
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
+            onClick={() => setStudentListModalCompany(null)}
+          >
+            <div
+              className="w-full max-w-xl rounded-3xl border border-slate-200 bg-white p-6 shadow-xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
+                <div>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+                    <Users className="h-3.5 w-3.5" />
+                    {list.length} Siswa PKL Aktif
+                  </span>
+                  <h3 className="mt-1.5 text-base font-bold text-slate-900">
+                    {studentListModalCompany.nama}
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Daftar siswa yang sedang aktif melaksanakan PKL di perusahaan mitra ini.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setStudentListModalCompany(null)}
+                  className="rounded-xl border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-500 hover:bg-slate-50"
+                >
+                  Tutup
+                </button>
+              </div>
+
+              <div className="mt-4 max-h-80 space-y-2.5 overflow-y-auto pr-1">
+                {list.length === 0 ? (
+                  <div className="rounded-2xl border border-dashed border-slate-200 py-8 text-center text-xs text-slate-400">
+                    Belum ada siswa PKL aktif yang ditempatkan di perusahaan ini.
+                  </div>
+                ) : (
+                  list.map((item, idx) => (
+                    <div
+                      key={item.id || idx}
+                      className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-3.5 text-xs"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <p className="font-bold text-slate-900">
+                            {item.siswa?.name || `Siswa #${item.siswa_id}`}
+                          </p>
+                          <p className="text-[11px] text-slate-500">
+                            NISN: {item.siswa?.nisn || "-"} • {item.siswa?.kelas || item.siswa?.jurusan || "-"}
+                          </p>
+                        </div>
+                        <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-slate-600 ring-1 ring-slate-200">
+                          Mulai: {item.tanggal_mulai || item.start_date || "-"}
+                        </span>
+                      </div>
+                      <div className="mt-2.5 grid grid-cols-1 gap-1.5 border-t border-slate-200/70 pt-2 text-[11px] text-slate-600 sm:grid-cols-2">
+                        <div>
+                          <span className="text-slate-400">Mentor Industri: </span>
+                          <strong className="font-semibold text-slate-800">
+                            {item.mentor?.name || "Belum ditentukan"}
+                          </strong>
+                        </div>
+                        <div>
+                          <span className="text-slate-400">Guru Pembimbing: </span>
+                          <strong className="font-semibold text-slate-800">
+                            {item.guru?.name || "-"}
+                          </strong>
+                        </div>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
     </div>
   );
 }

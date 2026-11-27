@@ -117,6 +117,20 @@ class AuthController extends Controller
             ], 422);
         }
 
+        $siswaId = \App\Models\Siswa::where('user_id', $user->id)->value('id');
+        $hasActivePlacement = $siswaId
+            ? \App\Models\Placement::where('siswa_id', $siswaId)
+                ->whereIn('status', ['active', 'Aktif'])
+                ->exists()
+            : false;
+
+        if (!$hasActivePlacement) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Akun belum dapat diaktivasi karena Anda belum memiliki penempatan PKL aktif. Hubungi Admin PKL.',
+            ], 422);
+        }
+
         if ($user->activation_expires_at && now()->greaterThan($user->activation_expires_at)) {
             return response()->json([
                 'success' => false,
