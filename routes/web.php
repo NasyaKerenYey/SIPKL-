@@ -40,6 +40,7 @@ Route::inertia('/admin/akun', 'admin/AdminAkun');
 Route::inertia('/admin/perusahaan', 'admin/AdminPerusahaan');
 Route::inertia('/admin/penempatan', 'admin/AdminPenempatan');
 Route::inertia('/admin/monitoring', 'admin/AdminMonitoring');
+Route::inertia('/admin/profil', 'admin/AdminProfil');
 
 // Alamat yang tidak dikenal: halaman 404 yang rapi, URL di address bar tetap apa adanya
 Route::fallback(fn () => Inertia::render('Error', ['status' => 404])

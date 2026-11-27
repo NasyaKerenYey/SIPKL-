@@ -45,6 +45,7 @@ const JUDUL_HALAMAN = {
     "admin/AdminPerusahaan": "Manajemen Perusahaan DUDI",
     "admin/AdminPenempatan": "Penempatan & Mutasi PKL",
     "admin/AdminMonitoring": "Monitoring Global & Penilaian",
+    "admin/AdminProfil": "Profil Admin",
 };
 
 // Penjaga + layout tiap halaman

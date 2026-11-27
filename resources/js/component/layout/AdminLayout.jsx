@@ -8,6 +8,7 @@ import {
   LogOut,
   Menu,
   ShieldCheck,
+  UserCircle,
   Users,
   X,
 } from "lucide-react";
@@ -22,6 +23,7 @@ const MENU_ADMIN = [
   { icon: Building2, label: "Perusahaan (DUDI)", path: "/admin/perusahaan" },
   { icon: GitBranch, label: "Penempatan PKL", path: "/admin/penempatan" },
   { icon: ClipboardCheck, label: "Monitoring & Nilai", path: "/admin/monitoring" },
+  { icon: UserCircle, label: "Profil Admin", path: "/admin/profil" },
 ];
 
 export default function AdminLayout() {
@@ -144,9 +146,9 @@ export default function AdminLayout() {
             <p className="text-[11px] text-slate-500">{admin?.name || "Pokja PKL"}</p>
           </div>
         </div>
-        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
+        <Link href="/admin/profil" className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100">
           <ShieldCheck className="h-3.5 w-3.5" /> Admin
-        </span>
+        </Link>
       </header>
 
       {/* Overlay Solid Mobile (Tanpa backdrop-blur) */}
