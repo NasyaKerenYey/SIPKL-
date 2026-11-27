@@ -12,8 +12,16 @@ import { LOCATION_REQUIRED, countWorkdays } from "../utils/attendanceRules";
 import { api, getToken } from "../utils/api";
 import { getUser } from "../utils/auth";
 
-const inPeriod = (key) =>
-  (!PKL?.mulai || key >= PKL.mulai) && (!PKL?.selesai || key <= PKL.selesai);
+const STUDENT_CACHE_KEY = "sipkl_student_dashboard_v1";
+
+const readCachedPenempatan = () => {
+  try {
+    const raw = sessionStorage.getItem(STUDENT_CACHE_KEY);
+    return raw ? JSON.parse(raw)?.penempatan ?? null : null;
+  } catch {
+    return null;
+  }
+};
 
 const gagal = (res) => ({
   ok: false,
@@ -41,29 +49,42 @@ const writeLocalRecords = (data) => {
 
 let endpointMissing = false;
 
-export default function useAttendance() {
+export default function useAttendance({ penempatan: penempatanProp } = {}) {
   const [now, setNow] = useState(() => serverNow());
   useEffect(() => {
     const id = setInterval(() => setNow(serverNow()), 60000);
     return () => clearInterval(id);
   }, []);
 
-  const [records, setRecords] = useState(() => readLocalRecords());
+  const [rawRecords, setRawRecords] = useState(() => readLocalRecords());
   const [loading, setLoading] = useState(() => Boolean(getToken()) && !endpointMissing);
   const busy = useRef(false);
 
+  const penempatan = penempatanProp ?? readCachedPenempatan();
+  const periodStart = useMemo(() => {
+    if (penempatan?.mulai) return String(penempatan.mulai).slice(0, 10);
+    if (!getToken() && PKL?.mulai) return String(PKL.mulai).slice(0, 10);
+    return null;
+  }, [penempatan?.mulai]);
+
+  const periodEnd = useMemo(() => {
+    if (penempatan?.selesai) return String(penempatan.selesai).slice(0, 10);
+    if (!getToken() && PKL?.selesai) return String(PKL.selesai).slice(0, 10);
+    return null;
+  }, [penempatan?.selesai]);
+
   const refresh = useCallback(async () => {
     if (!getToken() || endpointMissing) {
-      setRecords(readLocalRecords());
+      setRawRecords(readLocalRecords());
       setLoading(false);
       return;
     }
     const res = await api("/api/siswa/absensi");
     if (res.status === 404) {
       endpointMissing = true;
-      setRecords(readLocalRecords());
+      setRawRecords(readLocalRecords());
     } else if (res.ok) {
-      setRecords(res.data.records ?? {});
+      setRawRecords(res.data.records ?? {});
     }
     setLoading(false);
   }, []);
@@ -73,6 +94,54 @@ export default function useAttendance() {
   }, [refresh]);
 
   const todayKey = toKey(now);
+
+  // Otomatis isi status ALPA untuk hari kerja PKL sebelum hari ini yang tidak memiliki catatan absensi
+  const records = useMemo(() => {
+    const merged = { ...rawRecords };
+    if (!periodStart || periodStart >= todayKey) return merged;
+
+    const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+    const yesterdayKey = toKey(yesterday);
+    const limitKey = periodEnd && periodEnd < yesterdayKey ? periodEnd : yesterdayKey;
+
+    if (periodStart <= limitKey) {
+      for (
+        let d = new Date(`${periodStart}T00:00:00`);
+        toKey(d) <= limitKey;
+        d.setDate(d.getDate() + 1)
+      ) {
+        if (d.getDay() === 0) continue; // Minggu libur
+        const key = toKey(d);
+        if (!merged[key]) {
+          merged[key] = {
+            status: "ALPA",
+            time: "",
+            note: "Tidak mengisi absensi (Alpa otomatis)",
+            autoAlpa: true,
+          };
+        }
+      }
+    }
+    return merged;
+  }, [rawRecords, periodStart, periodEnd, todayKey, now]);
+
+  // Sinkronkan ALPA otomatis ke penyimpanan lokal agar terbaca konsisten di seluruh halaman siswa
+  useEffect(() => {
+    if (getToken() && !endpointMissing) return;
+    const local = readLocalRecords();
+    let changed = false;
+    Object.entries(records).forEach(([key, rec]) => {
+      if (rec?.autoAlpa && !local[key]) {
+        local[key] = rec;
+        changed = true;
+      }
+    });
+    if (changed) writeLocalRecords(local);
+  }, [records]);
+
+  const inPeriod = (key) =>
+    (!periodStart || key >= periodStart) && (!periodEnd || key <= periodEnd);
+
   const todayRecord = records[todayKey];
   const isSunday = now.getDay() === 0;
   const canFillToday = !todayRecord && !isSunday && inPeriod(todayKey);
@@ -87,14 +156,15 @@ export default function useAttendance() {
   }, [records]);
 
   const attendancePercent = useMemo(() => {
-    const end = PKL?.selesai && todayKey > PKL.selesai ? PKL.selesai : todayKey;
-    const workdays = countWorkdays(PKL?.mulai, end);
+    if (!periodStart) return 0;
+    const end = periodEnd && todayKey > periodEnd ? periodEnd : todayKey;
+    const workdays = countWorkdays(periodStart, end);
     if (!workdays) return 0;
     const present = Object.entries(records).filter(
-      ([key, r]) => r.status === "HADIR" && key >= PKL.mulai && key <= end
+      ([key, r]) => r.status === "HADIR" && key >= periodStart && key <= end
     ).length;
     return Math.min(100, Math.round((present / workdays) * 100));
-  }, [records, todayKey]);
+  }, [records, periodStart, periodEnd, todayKey]);
 
   const weekDays = useMemo(() => {
     const monday = new Date(now);
@@ -168,7 +238,6 @@ export default function useAttendance() {
           }
         }
 
-        // Fallback penyimpanan lokal sementara endpoint absensi belum tersedia di backend
         const jam = now.toTimeString().slice(0, 5);
         const next = {
           ...readLocalRecords(),
@@ -182,7 +251,7 @@ export default function useAttendance() {
           },
         };
         writeLocalRecords(next);
-        setRecords(next);
+        setRawRecords(next);
         return { ok: true, menitTerlambat: 0 };
       } finally {
         busy.current = false;
@@ -219,7 +288,6 @@ export default function useAttendance() {
           }
         }
 
-        // Fallback absen pulang lokal
         const jam = now.toTimeString().slice(0, 5);
         const current = readLocalRecords();
         const next = {
@@ -235,7 +303,7 @@ export default function useAttendance() {
           },
         };
         writeLocalRecords(next);
-        setRecords(next);
+        setRawRecords(next);
         return { ok: true };
       } finally {
         busy.current = false;
