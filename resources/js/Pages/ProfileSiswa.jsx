@@ -272,11 +272,11 @@ function ProfileSiswa() {
   };
 
   const [isEditing, setIsEditing] = useState(false);
-  const [draft, setDraft] = useState({ email: "", whatsapp: "" });
+  const [draft, setDraft] = useState({ whatsapp: "" });
   const [errors, setErrors] = useState({});
 
   const startEdit = () => {
-    setDraft({ email: profile.email || "", whatsapp: formatWhatsappId(profile.whatsapp || "") });
+    setDraft({ whatsapp: formatWhatsappId(profile.whatsapp || "") });
     setErrors({});
     setIsEditing(true);
   };
@@ -1000,18 +1000,6 @@ function ProfileSiswa() {
             </div>
 
             <form onSubmit={saveEdit} className="mt-4 space-y-4" noValidate>
-              <Field
-                label="Email Akun"
-                hint="Dikelola oleh Admin sekolah dan tidak dapat diubah mandiri."
-              >
-                <input
-                  type="email"
-                  disabled
-                  readOnly
-                  className="w-full cursor-not-allowed rounded-xl border border-slate-200 bg-slate-100/80 px-3.5 py-2.5 text-xs font-medium text-slate-500"
-                  value={draft.email}
-                />
-              </Field>
               <Field
                 label="No. WhatsApp"
                 error={errors.whatsapp}
