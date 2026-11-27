@@ -1,10 +1,11 @@
 @import "tailwindcss";
 
 @theme {
+  --font-sans: 'Poppins', ui-sans-serif, system-ui, sans-serif;
+  --font-poppins: 'Poppins', sans-serif;
   --color-bgpink: #e584a9;
   --color-greenmat: #3e7e69;
   --color-grayblek: #2c2c2c;
-  --font-poppins: 'Poppins', sans-serif;
   --color-bluesky: #2762ac;
   --color-sky: #9ddeff;
   --color-darkbluesky: #0957a1;
@@ -12,7 +13,65 @@
 
 @font-face {
   font-family: 'Poppins';
-  src: url('../js/assets/fonts/Poppins/Poppins-Bold.woff') format('woff');
+  src: url('../js/assets/fonts/Poppins/Poppins-Light.woff2') format('woff2'),
+       url('../js/assets/fonts/Poppins/Poppins-Light.woff') format('woff');
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Poppins';
+  src: url('../js/assets/fonts/Poppins/Poppins-Regular.woff2') format('woff2'),
+       url('../js/assets/fonts/Poppins/Poppins-Regular.woff') format('woff');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Poppins';
+  src: url('../js/assets/fonts/Poppins/Poppins-Medium.woff2') format('woff2'),
+       url('../js/assets/fonts/Poppins/Poppins-Medium.woff') format('woff');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Poppins';
+  src: url('../js/assets/fonts/Poppins/Poppins-SemiBold.woff2') format('woff2'),
+       url('../js/assets/fonts/Poppins/Poppins-SemiBold.woff') format('woff');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Poppins';
+  src: url('../js/assets/fonts/Poppins/Poppins-Bold.woff2') format('woff2'),
+       url('../js/assets/fonts/Poppins/Poppins-Bold.woff') format('woff');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Poppins';
+  src: url('../js/assets/fonts/Poppins/Poppins-ExtraBold.woff2') format('woff2'),
+       url('../js/assets/fonts/Poppins/Poppins-ExtraBold.woff') format('woff');
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Poppins';
+  src: url('../js/assets/fonts/Poppins/Poppins-Black.woff2') format('woff2'),
+       url('../js/assets/fonts/Poppins/Poppins-Black.woff') format('woff');
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
 }
 
 /* Custom Swiper Pagination Dots */
@@ -34,6 +93,7 @@
 
 /* Mencegah horizontal scroll tanpa merusak fixed backdrop */
 html, body {
+  font-family: var(--font-sans);
   max-width: 100%;
   overflow-x: clip;
   margin: 0;

@@ -1,9 +1,10 @@
 import React, { useState } from "react";
-import { Clock } from "lucide-react";
+import { Clock, Eye } from "lucide-react";
 import { STATUS, formatLongDate } from "../../utils/attendance";
+import AttendanceProofModal from "./AttendanceProofModal";
 
 function AttendanceHistory({ history, limit }) {
-  const [preview, setPreview] = useState(null);
+  const [selectedProof, setSelectedProof] = useState(null);
   const items = limit ? history.slice(0, limit) : history;
 
   return (
@@ -21,37 +22,46 @@ function AttendanceHistory({ history, limit }) {
             {items.map(([key, rec]) => (
               <div
                 key={key}
-                className="w-full p-3.5 bg-white rounded-2xl border border-slate-200 flex items-center justify-between gap-3 shadow-sm"
+                onClick={() => setSelectedProof({ key, rec })}
+                className="w-full p-3.5 bg-white rounded-2xl border border-slate-200 flex items-center justify-between gap-3 shadow-sm cursor-pointer hover:border-emerald-300 transition"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   {rec.photo ? (
-                    <button
-                      onClick={() => setPreview({ src: rec.photo, title: `${rec.status} • ${formatLongDate(key)}` })}
-                      aria-label="Lihat foto"
-                      className="w-12 h-12 rounded-xl overflow-hidden shrink-0 border border-slate-200 cursor-pointer hover:opacity-90 min-h-[44px] min-w-[44px]"
-                    >
+                    <div className="w-12 h-12 rounded-xl overflow-hidden shrink-0 border border-slate-200">
                       <img src={rec.photo} alt="Foto absensi" className="w-full h-full object-cover" />
-                    </button>
+                    </div>
                   ) : (
-                    <div className={`p-2.5 rounded-xl shrink-0 ${STATUS[rec.status]?.badge || 'bg-slate-100 text-slate-600'}`}>
+                    <div className={`p-2.5 rounded-xl shrink-0 ${STATUS[rec.status]?.badge || "bg-slate-100 text-slate-600"}`}>
                       <Clock className="w-5 h-5" />
                     </div>
                   )}
 
                   <div className="min-w-0">
-                    <h4 className="text-xs sm:text-sm font-bold text-slate-800">{rec.status === "ALPA" ? "Tidak Hadir - ALPA" : `Absen Masuk - ${rec.status}`}</h4>
+                    <h4 className="text-xs sm:text-sm font-bold text-slate-800">
+                      {rec.status === "ALPA" ? "Tidak Hadir - ALPA" : `Absen Masuk - ${rec.status}`}
+                    </h4>
                     <p className="text-[10px] sm:text-xs text-slate-400 truncate">
-                      {formatLongDate(key)} • {rec.time ? `${rec.time ? `${rec.time} WIB` : "Tidak absen"}` : "Tidak absen"}
+                      {formatLongDate(key)} • {rec.time ? `${rec.time} WIB` : "Tidak absen"}
                     </p>
+                    {rec.menitTerlambat > 0 && (
+                      <p className="mt-1 text-[11px] font-semibold text-amber-700">
+                        Terlambat {rec.menitTerlambat} menit
+                      </p>
+                    )}
                     {rec.note && (
                       <p className="mt-1 text-[11px] text-slate-500 italic line-clamp-2">“{rec.note}”</p>
                     )}
                   </div>
                 </div>
 
-                <span className={`px-2.5 py-1 font-bold text-[10px] rounded-lg shrink-0 ${STATUS[rec.status]?.badge || 'bg-slate-100 text-slate-600'}`}>
-                  {rec.status}
-                </span>
+                <div className="flex flex-col items-end gap-1.5 shrink-0">
+                  <span className={`px-2.5 py-1 font-bold text-[10px] rounded-lg ${STATUS[rec.status]?.badge || "bg-slate-100 text-slate-600"}`}>
+                    {rec.status}
+                  </span>
+                  <span className="text-[10px] font-bold text-emerald-700 inline-flex items-center gap-1">
+                    <Eye className="w-3 h-3" /> Bukti
+                  </span>
+                </div>
               </div>
             ))}
           </div>
@@ -65,7 +75,7 @@ function AttendanceHistory({ history, limit }) {
                   <th className="py-3 px-4">Waktu</th>
                   <th className="py-3 px-4">Status</th>
                   <th className="py-3 px-4">Keterangan / Catatan</th>
-                  <th className="py-3 px-4 text-center">Foto Bukti</th>
+                  <th className="py-3 px-4 text-center">Bukti Kehadiran</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -78,25 +88,35 @@ function AttendanceHistory({ history, limit }) {
                       {rec.time ? `${rec.time} WIB` : "Tidak absen"}
                     </td>
                     <td className="py-3 px-4 whitespace-nowrap">
-                      <span className={`px-2.5 py-1 font-bold text-[11px] rounded-lg inline-block ${STATUS[rec.status]?.badge || 'bg-slate-100 text-slate-600'}`}>
+                      <span className={`px-2.5 py-1 font-bold text-[11px] rounded-lg inline-block ${STATUS[rec.status]?.badge || "bg-slate-100 text-slate-600"}`}>
                         {rec.status}
                       </span>
                     </td>
-                    <td className="py-3 px-4 text-slate-600 max-w-xs truncate">
-                      {rec.note ? `“${rec.note}”` : <span className="text-slate-300">-</span>}
-                    </td>
-                    <td className="py-3 px-4 text-center">
-                      {rec.photo ? (
-                        <button
-                          type="button"
-                          onClick={() => setPreview({ src: rec.photo, title: `${rec.status} • ${formatLongDate(key)}` })}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition-colors cursor-pointer"
-                        >
-                          Lihat Foto
-                        </button>
+                    <td className="py-3 px-4 text-slate-600 max-w-xs">
+                      {rec.menitTerlambat > 0 || rec.note ? (
+                        <div className="space-y-1">
+                          {rec.menitTerlambat > 0 && (
+                            <span className="inline-block rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">
+                              Terlambat {rec.menitTerlambat} menit
+                            </span>
+                          )}
+                          {rec.note && (
+                            <p className="text-xs text-slate-600 truncate">“{rec.note}”</p>
+                          )}
+                        </div>
                       ) : (
                         <span className="text-slate-300">-</span>
                       )}
+                    </td>
+                    <td className="py-3 px-4 text-center">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedProof({ key, rec })}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition-colors cursor-pointer"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>Lihat Bukti</span>
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -106,16 +126,12 @@ function AttendanceHistory({ history, limit }) {
         </>
       )}
 
-      {/* Lightbox foto */}
-      {preview && (
-        <div
-          className="fixed inset-0 z-[65] bg-slate-900/60 flex flex-col items-center justify-center p-4 gap-3 cursor-pointer"
-          onClick={() => setPreview(null)}
-        >
-          <img src={preview.src} alt="Foto absensi" className="max-h-[75vh] max-w-full rounded-2xl shadow-2xl" />
-          <p className="text-xs font-semibold text-white">{preview.title} • ketuk untuk menutup</p>
-        </div>
-      )}
+      <AttendanceProofModal
+        open={Boolean(selectedProof)}
+        onClose={() => setSelectedProof(null)}
+        dateKey={selectedProof?.key}
+        record={selectedProof?.rec}
+      />
     </section>
   );
 }

@@ -1,18 +1,44 @@
-import React from "react";
-import { CalendarCheck, CalendarClock, Lock } from "lucide-react";
+import React, { useState } from "react";
+import { CalendarCheck, CalendarClock, Eye, Lock } from "lucide-react";
+import { toKey } from "../../utils/attendance";
+import { serverNow } from "../../utils/serverClock";
+import AttendanceProofModal from "./AttendanceProofModal";
 
 function AttendanceBanner({ todayRecord, isSunday, onFill }) {
+  const [showProof, setShowProof] = useState(false);
+
   if (todayRecord) {
     return (
-      <div className="w-full bg-emerald-500 text-white px-4 sm:px-6 py-3.5 sm:py-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 font-semibold text-xs sm:text-sm shadow-md min-h-[48px]">
-        <div className="flex items-center gap-2">
-          <Lock className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
-          <span className="leading-snug">Sudah mengisi absensi hari ini ({todayRecord.time} WIB)</span>
+      <>
+        <div className="w-full bg-emerald-500 text-white px-4 sm:px-6 py-3.5 sm:py-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 font-semibold text-xs sm:text-sm shadow-md min-h-[48px]">
+          <div className="flex items-center gap-2">
+            <Lock className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
+            <span className="leading-snug">
+              Sudah mengisi absensi hari ini ({todayRecord.time} WIB)
+            </span>
+          </div>
+          <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowProof(true)}
+              className="inline-flex items-center gap-1.5 bg-white text-emerald-800 hover:bg-emerald-50 px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold shadow-xs transition cursor-pointer"
+            >
+              <Eye className="w-3.5 h-3.5" />
+              <span>Lihat Bukti Kehadiran</span>
+            </button>
+            <span className="bg-emerald-700/60 px-3 py-1.5 rounded-xl text-[10px] sm:text-xs font-bold tracking-wider">
+              {todayRecord.status}
+            </span>
+          </div>
         </div>
-        <span className="bg-emerald-700/60 px-3 py-1 rounded-lg text-[10px] sm:text-xs font-bold tracking-wider self-start sm:self-auto shrink-0">
-          {todayRecord.status}
-        </span>
-      </div>
+
+        <AttendanceProofModal
+          open={showProof}
+          onClose={() => setShowProof(false)}
+          dateKey={toKey(serverNow())}
+          record={todayRecord}
+        />
+      </>
     );
   }
 

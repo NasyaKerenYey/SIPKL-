@@ -8,7 +8,12 @@ import {
 } from "../utils/attendance";
 import { PKL } from "../utils/profile";
 import { serverNow } from "../utils/serverClock";
-import { LOCATION_REQUIRED, countWorkdays } from "../utils/attendanceRules";
+import {
+  DEFAULT_SCHEDULE,
+  LOCATION_REQUIRED,
+  countWorkdays,
+  scheduleFromPenempatan,
+} from "../utils/attendanceRules";
 import { api, getToken } from "../utils/api";
 import { getUser } from "../utils/auth";
 
@@ -21,6 +26,15 @@ const readCachedPenempatan = () => {
   } catch {
     return null;
   }
+};
+
+const hitungTerlambatDariJam = (timeStr, schedule = DEFAULT_SCHEDULE) => {
+  if (!timeStr || !/^\d{2}:\d{2}/.test(timeStr)) return 0;
+  const [h, m] = timeStr.slice(0, 5).split(":").map(Number);
+  const [sh, sm] = (schedule?.jamMasuk || "08:00").split(":").map(Number);
+  const diff = h * 60 + m - (sh * 60 + sm);
+  const tol = schedule?.toleransiMenit ?? DEFAULT_SCHEDULE.toleransiMenit;
+  return diff > tol ? diff : 0;
 };
 
 const gagal = (res) => ({
@@ -43,13 +57,23 @@ const writeLocalRecords = (data) => {
   try {
     localStorage.setItem(getLocalKey(), JSON.stringify(data));
   } catch {
-    /* abaikan */
+    // Jika kuota localStorage penuh oleh foto lama, pertahankan 10 foto terbaru
+    try {
+      const keys = Object.keys(data).sort((a, b) => b.localeCompare(a));
+      const trimmed = {};
+      keys.forEach((k, idx) => {
+        trimmed[k] = idx < 10 ? data[k] : { ...data[k], photo: undefined };
+      });
+      localStorage.setItem(getLocalKey(), JSON.stringify(trimmed));
+    } catch {
+      /* abaikan */
+    }
   }
 };
 
 let endpointMissing = false;
 
-export default function useAttendance({ penempatan: penempatanProp } = {}) {
+export default function useAttendance({ schedule: scheduleProp, penempatan: penempatanProp } = {}) {
   const [now, setNow] = useState(() => serverNow());
   useEffect(() => {
     const id = setInterval(() => setNow(serverNow()), 60000);
@@ -61,6 +85,11 @@ export default function useAttendance({ penempatan: penempatanProp } = {}) {
   const busy = useRef(false);
 
   const penempatan = penempatanProp ?? readCachedPenempatan();
+  const activeSchedule = useMemo(
+    () => scheduleProp ?? scheduleFromPenempatan(penempatan) ?? DEFAULT_SCHEDULE,
+    [scheduleProp, penempatan]
+  );
+
   const periodStart = useMemo(() => {
     if (penempatan?.mulai) return String(penempatan.mulai).slice(0, 10);
     if (!getToken() && PKL?.mulai) return String(PKL.mulai).slice(0, 10);
@@ -95,9 +124,24 @@ export default function useAttendance({ penempatan: penempatanProp } = {}) {
 
   const todayKey = toKey(now);
 
-  // Otomatis isi status ALPA untuk hari kerja PKL sebelum hari ini yang tidak memiliki catatan absensi
+  // Normalisasi foto & keterlambatan + isi otomatis ALPA untuk hari kerja PKL yang terlewat
   const records = useMemo(() => {
-    const merged = { ...rawRecords };
+    const merged = {};
+    Object.entries(rawRecords).forEach(([key, rec]) => {
+      if (!rec) return;
+      const computedLate =
+        rec.status === "HADIR"
+          ? rec.menitTerlambat ??
+            rec.menit_terlambat ??
+            hitungTerlambatDariJam(rec.time, activeSchedule)
+          : 0;
+      merged[key] = {
+        ...rec,
+        photo: rec.photo || rec.foto || rec.foto_url || rec.foto_bukti || undefined,
+        menitTerlambat: computedLate > 0 ? computedLate : undefined,
+      };
+    });
+
     if (!periodStart || periodStart >= todayKey) return merged;
 
     const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
@@ -110,7 +154,7 @@ export default function useAttendance({ penempatan: penempatanProp } = {}) {
         toKey(d) <= limitKey;
         d.setDate(d.getDate() + 1)
       ) {
-        if (d.getDay() === 0) continue; // Minggu libur
+        if (d.getDay() === 0) continue;
         const key = toKey(d);
         if (!merged[key]) {
           merged[key] = {
@@ -123,9 +167,8 @@ export default function useAttendance({ penempatan: penempatanProp } = {}) {
       }
     }
     return merged;
-  }, [rawRecords, periodStart, periodEnd, todayKey, now]);
+  }, [rawRecords, activeSchedule, periodStart, periodEnd, todayKey, now]);
 
-  // Sinkronkan ALPA otomatis ke penyimpanan lokal agar terbaca konsisten di seluruh halaman siswa
   useEffect(() => {
     if (getToken() && !endpointMissing) return;
     const local = readLocalRecords();
@@ -239,25 +282,36 @@ export default function useAttendance({ penempatan: penempatanProp } = {}) {
         }
 
         const jam = now.toTimeString().slice(0, 5);
+        const menitTerlambat =
+          status === "HADIR" ? hitungTerlambatDariJam(jam, activeSchedule) : 0;
         const next = {
           ...readLocalRecords(),
           [todayKey]: {
             status,
             time: jam,
+            photo: photo || undefined,
             note: cleanNote || undefined,
             jenis: status === "IZIN" ? jenis || "Izin" : undefined,
+            menitTerlambat: menitTerlambat || undefined,
+            location: hasLocation
+              ? {
+                  lat: location.lat,
+                  lng: location.lng,
+                  akurasi: location.akurasi ?? location.accuracy ?? null,
+                }
+              : undefined,
             adaFoto: Boolean(photo),
             verifikasi: "Menunggu",
           },
         };
         writeLocalRecords(next);
         setRawRecords(next);
-        return { ok: true, menitTerlambat: 0 };
+        return { ok: true, menitTerlambat };
       } finally {
         busy.current = false;
       }
     },
-    [refresh, now, todayKey]
+    [refresh, now, todayKey, activeSchedule]
   );
 
   const saveClockOut = useCallback(
