@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { usePage } from "@inertiajs/react";
 import {
   Building2,
   Check,
@@ -131,11 +132,27 @@ const EMPTY_FORM = {
 };
 
 export default function AdminAkun() {
+  const { url } = usePage();
   const [admin] = useState(() => getAdminSession());
   const [state, setState] = useState(() => loadAdminState());
   const [roleFilter, setRoleFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("active");
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(() => {
+    if (typeof window === "undefined") return "";
+    return new URLSearchParams(window.location.search).get("q") || "";
+  });
+
+  useEffect(() => {
+    const idx = url.indexOf("?");
+    if (idx === -1) return;
+    const q = new URLSearchParams(url.slice(idx)).get("q");
+    if (q !== null) {
+      setSearch(q);
+      if (q.trim() !== "") {
+        setStatusFilter("all");
+      }
+    }
+  }, [url]);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState(null);
