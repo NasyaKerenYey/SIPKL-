@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
   ArrowRight, ChevronDown, ChevronLeft, ChevronRight, Clock, FileText, Send,
   ShieldCheck, User, Users,
@@ -60,9 +60,15 @@ const badgeTone = (status) => {
 
 export default function GuruDashboard() {
   const akun = getGuruSession();
-  const semuaSiswa = useMemo(() => getSiswaGuru(akun.id), [akun.id]);
+  const [dataTick, setDataTick] = useState(0);
+  useEffect(() => {
+    const bump = () => setDataTick((t) => t + 1);
+    window.addEventListener("guru-data-changed", bump);
+    return () => window.removeEventListener("guru-data-changed", bump);
+  }, []);
+  const semuaSiswa = useMemo(() => getSiswaGuru(akun.id), [akun.id, dataTick]);
   const aktif = useMemo(() => semuaSiswa.filter((s) => s.status === "Aktif"), [semuaSiswa]);
-  const data = useMemo(() => ringkasanGuru(akun.id), [akun.id]);
+  const data = useMemo(() => ringkasanGuru(akun.id), [akun.id, dataTick]);
 
   const [scrolled, setScrolled] = useState(false);
   const [menuGuruOpen, setMenuGuruOpen] = useState(false);

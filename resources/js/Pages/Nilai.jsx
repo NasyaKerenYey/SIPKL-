@@ -1,6 +1,7 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Head, usePage } from "@inertiajs/react";
 import { getUser } from "../utils/auth";
+import { api } from "../utils/api";
 import useProfile from "../hooks/useProfile";
 import { ASPEK_NILAI } from "../utils/mentorData";
 import {
@@ -56,6 +57,27 @@ export default function Nilai() {
   const { props } = usePage();
   const user = props?.auth?.user || getUser();
   const { profile } = useProfile();
+  const [apiAssessments, setApiAssessments] = useState([]);
+
+  useEffect(() => {
+    if (props?.penilaian) return;
+    let active = true;
+    (async () => {
+      const res = await api("/api/student/assessments");
+      if (!active) return;
+      if (res.ok) {
+        const list = Array.isArray(res.data?.data)
+          ? res.data.data
+          : Array.isArray(res.data)
+            ? res.data
+            : [];
+        setApiAssessments(list);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [props?.penilaian]);
 
   const dataPenilaian = useMemo(() => {
     const penempatan = profile?.penempatan || null;
@@ -65,6 +87,45 @@ export default function Nilai() {
     const perusahaan = penempatan?.perusahaan || "Belum ditempatkan";
     const mentor = penempatan?.mentor || "-";
     const guru = penempatan?.guru || "-";
+
+        const latest = apiAssessments[0] || null;
+    if (!props?.penilaian && latest) {
+      const scores = Array.isArray(latest.scores) ? latest.scores : [];
+      const mentorScores = scores.filter((s) => s.evaluator?.role === "mentor");
+      const guruScores = scores.filter((s) => s.evaluator?.role === "guru");
+      const avg = (arr, fallback = 0) =>
+        arr.length
+          ? Math.round((arr.reduce((sum, x) => sum + Number(x.score ?? 0), 0) / arr.length) * 10) / 10
+          : fallback;
+      const nilaiMentor = avg(mentorScores, 0);
+      const nilaiGuru = avg(guruScores, 0);
+      const nilaiAkhir =
+        latest.calculated_total != null
+          ? Number(latest.calculated_total)
+          : Math.round(((nilaiMentor + nilaiGuru) / 2) * 10) / 10;
+      const byCategory = (cat) => scores.find((s) => s.category === cat)?.score;
+
+      return {
+        sudahDinilai: true,
+        terkunciPermanen: Boolean(latest.finalized_at),
+        tahunAjaran: latest.placement?.pkl_period?.name || "2026 / 2027",
+        namaSiswa,
+        kelas,
+        nis,
+        perusahaan: latest.placement?.perusahaan?.nama || perusahaan,
+        mentor: mentorScores[0]?.evaluator?.name || mentor,
+        guru: guruScores[0]?.evaluator?.name || guru,
+        nilaiMentor,
+        nilaiGuru,
+        nilaiAkhir,
+        catatan: scores.find((s) => s.comment)?.comment || "",
+        detailIndustri: ASPEK_NILAI.map((a, i) => ({
+          ...a,
+          skor: Number(mentorScores[i]?.score ?? byCategory(a.key) ?? nilaiMentor),
+          deskripsi: DESKRIPSI_ASPEK[a.key],
+        })),
+      };
+    }
 
     // Hanya membaca nilai resmi dari backend (tanpa fallback nilai tiruan localStorage)
     if (props?.penilaian) {
@@ -114,7 +175,7 @@ export default function Nilai() {
       catatan: "",
       detailIndustri: [],
     };
-  }, [props?.penilaian, profile, user]);
+  }, [props?.penilaian, apiAssessments, profile, user]);
 
   const predikat = dataPenilaian.sudahDinilai
     ? getPredikat(dataPenilaian.nilaiAkhir)

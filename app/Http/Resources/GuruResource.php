@@ -12,6 +12,8 @@ class GuruResource extends JsonResource
         return [
             'id' => $this->id,
             'user_id' => $this->user_id,
+            'nama' => $this->whenLoaded('user', fn () => $this->user?->name),
+            'email' => $this->whenLoaded('user', fn () => $this->user?->email),
             'nip' => $this->nip,
             'nuptk' => $this->nuptk,
             'sekolah_id' => $this->sekolah_id,

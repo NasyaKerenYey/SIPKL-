@@ -10,6 +10,7 @@ import {
   listAbsensi,
   listPenempatan,
   statistikAbsensi,
+  useMentorLiveSync,
 } from "../../../utils/mentorData";
 
 const statusPenempatan = (p) => {
@@ -87,6 +88,7 @@ function SiswaCard({ p, mentorId, onAbsensi }) {
 
 export default function MentorSiswa() {
   const mentor = getCurrentMentor();
+  useMentorLiveSync(mentor?.id);
   const daftar = listPenempatan(mentor.id);
   const aktif = daftar.filter((p) => !p.terkunci);
   const riwayat = daftar.filter((p) => p.terkunci);

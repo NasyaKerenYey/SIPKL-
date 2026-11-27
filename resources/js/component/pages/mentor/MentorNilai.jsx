@@ -1,4 +1,4 @@
-import { useReducer, useState } from "react";
+import { useEffect, useReducer, useState } from "react";
 import { BarChart3, Info, Lock, Pencil, History, Check } from "lucide-react";
 import MentorLayout from "../../layout/MentorLayout";
 import {
@@ -17,6 +17,7 @@ import {
   getNilai,
   listPenempatan,
   saveNilai,
+  useMentorLiveSync,
 } from "../../../utils/mentorData";
 
 const rataRata = (nilai) => {
@@ -29,6 +30,7 @@ const rataRata = (nilai) => {
 
 export default function MentorNilai() {
   const mentor = getCurrentMentor();
+  const syncRev = useMentorLiveSync(mentor?.id);
   const [, refresh] = useReducer((x) => x + 1, 0);
   const { toastEl, showToast } = useToast();
   const [confirmTarget, setConfirmTarget] = useState(null);
@@ -44,6 +46,22 @@ export default function MentorNilai() {
     });
     return awal;
   });
+
+  useEffect(() => {
+    const latest = listPenempatan(mentor.id);
+    setForm((prev) => {
+      const next = { ...prev };
+      latest.forEach((p) => {
+        if (!next[p.id]) {
+          const n = getNilai(mentor.id, p.id);
+          next[p.id] = Object.fromEntries(
+            ASPEK_NILAI.map(({ key }) => [key, String(n[key] ?? "")]),
+          );
+        }
+      });
+      return next;
+    });
+  }, [mentor.id, syncRev]);
 
   const setNilai = (pid, key, value) =>
     setForm((f) => ({ ...f, [pid]: { ...f[pid], [key]: value } }));
@@ -70,8 +88,8 @@ export default function MentorNilai() {
     }
   };
 
-  const simpanData = (p) => {
-    const res = saveNilai(mentor.id, p.id, form[p.id]);
+  const simpanData = async (p) => {
+    const res = await saveNilai(mentor.id, p.id, form[p.id]);
     if (res.ok) {
       showToast(`Nilai ${p.siswa.nama} berhasil disimpan.`);
       setConfirmTarget(null);

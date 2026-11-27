@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ChevronRight, Search, Users } from "lucide-react";
 import { getGuruSession } from "../../../utils/guruAuth";
 import {
@@ -138,6 +138,12 @@ function KartuSiswa({ s, jumlahLaporan }) {
 
 export default function GuruSiswa() {
   const akun = getGuruSession();
+  const [, setDataTick] = useState(0);
+  useEffect(() => {
+    const bump = () => setDataTick((t) => t + 1);
+    window.addEventListener("guru-data-changed", bump);
+    return () => window.removeEventListener("guru-data-changed", bump);
+  }, []);
   const semua = useMemo(() => getSiswaGuru(akun.id), [akun.id]);
   const laporan = useMemo(() => getLaporanGuru(akun.id), [akun.id]);
   const [cari, setCari] = useState("");

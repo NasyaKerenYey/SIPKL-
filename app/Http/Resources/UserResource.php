@@ -2,12 +2,8 @@
 
 namespace App\Http\Resources;
 
-use Illuminate\Http\Resources\Json\JsonResource;
-
 use Illuminate\Http\Request;
-
-use Illuminate\HttpRequest;
-use Illuminate\HttpResourcesJsonJsonResource;
+use Illuminate\Http\Resources\Json\JsonResource;
 
 class UserResource extends JsonResource
 {

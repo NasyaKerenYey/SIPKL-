@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "../../utils/router";
 import {
+  AlertTriangle,
   BarChart3,
   Building2,
   FileText,
@@ -11,9 +12,10 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { clearSession } from "../../utils/auth";
+import { clearSession, getToken } from "../../utils/auth";
+import { api } from "../../utils/api";
 import { getCurrentMentor } from "../../utils/mentorAuth";
-import { countJurnalMenunggu } from "../../utils/mentorData";
+import { countJurnalMenunggu, useMentorLiveSync } from "../../utils/mentorData";
 import MentorSidebar from "./MentorSidebar";
 
 const inisial = (nama) =>
@@ -80,9 +82,14 @@ export default function MentorLayout({
   const navigate = useNavigate();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const mentor = getCurrentMentor();
+  useMentorLiveSync(mentor?.id);
   const pending = mentor ? countJurnalMenunggu(mentor.id) : 0;
 
-  const logout = () => {
+  const logout = async () => {
+    const t = getToken();
+    if (t && !t.endsWith(".dev")) {
+      await api("/api/v1/logout", { method: "POST" }).catch(() => {});
+    }
     clearSession();
     navigate("/login", { replace: true });
   };
@@ -173,6 +180,26 @@ export default function MentorLayout({
             )}
           </header>
 
+          {mentor?.passwordSementara && (
+            <div
+              role="status"
+              className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950 shadow-2xs"
+            >
+              <div className="flex items-start sm:items-center gap-2.5">
+                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5 sm:mt-0" />
+                <p className="leading-relaxed">
+                  <span className="font-bold">Password sementara masih aktif.</span>{" "}
+                  Demi keamanan akun, segera ganti password Anda melalui menu Profil atau tombol di samping.
+                </p>
+              </div>
+              <Link
+                to="/mentor/profil?tab=keamanan"
+                className="w-fit shrink-0 rounded-xl bg-amber-600 hover:bg-amber-700 px-3.5 py-2 text-[11px] font-bold text-white transition-colors"
+              >
+                Ganti Password
+              </Link>
+            </div>
+          )}
           {children}
         </main>
       </div>

@@ -4,6 +4,7 @@ import { Bell, Building2, Menu, X } from "lucide-react";
 import Logosipkl from "../assets/logo sipkl.png";
 import useAttendance from "../hooks/useAttendance";
 import AttendanceBanner from "../component/attendance/AttendanceBanner";
+import ClockOutModal from "../component/attendance/ClockOutModal";
 import AttendanceModal from "../component/attendance/AttendanceModal";
 import AttendanceSummary from "../component/attendance/AttendanceSummary";
 import AttendanceHistory from "../component/attendance/AttendanceHistory";
@@ -132,6 +133,7 @@ function Dashboard() {
   const { profile } = useProfile();
   const { toast, showToast } = useToast();
     const [showAbsenModal, setShowAbsenModal] = useState(false);
+  const [showClockOutModal, setShowClockOutModal] = useState(false);
 
   const {
     now,
@@ -143,6 +145,7 @@ function Dashboard() {
     weekDays,
     history,
     saveAttendance,
+    saveClockOut,
   } = useAttendance({
     schedule: scheduleFromPenempatan(profile?.penempatan),
     office: officeFromPenempatan(profile?.penempatan),
@@ -156,8 +159,8 @@ function Dashboard() {
     profile?.nama ?? profile?.name ?? profile?.namaLengkap ?? profile?.fullName ?? "";
   const penempatan = profile?.penempatan ?? null;
 
-  const handleSave = (data) => {
-    const result = saveAttendance(data);
+  const handleSave = async (data) => {
+    const result = await saveAttendance(data);
 
     if (result.ok) {
       setShowAbsenModal(false);
@@ -262,6 +265,26 @@ function Dashboard() {
             todayRecord={todayRecord}
             isSunday={isSunday}
             onFill={() => setShowAbsenModal(true)}
+            onClockOut={() => setShowClockOutModal(true)}
+          />
+
+          <ClockOutModal
+            open={showClockOutModal}
+            todayRecord={todayRecord}
+            onClose={() => setShowClockOutModal(false)}
+            onSave={async (payload) => {
+              const result = await saveClockOut(payload);
+              if (result.ok) {
+                setShowClockOutModal(false);
+                showToast(
+                  result.early
+                    ? "Pengajuan pulang cepat terkirim dan menunggu persetujuan mentor."
+                    : "Absen pulang berhasil dicatat."
+                );
+                return;
+              }
+              showToast(result.message ?? ERROR_MESSAGES[result.reason] ?? "Gagal memproses absen pulang.");
+            }}
           />
 
           <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 sm:gap-6">

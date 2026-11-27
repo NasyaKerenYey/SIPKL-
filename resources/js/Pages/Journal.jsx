@@ -1,6 +1,8 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PKL } from "../utils/profile";
 import useProfile from "../hooks/useProfile";
+import { api } from "../utils/api";
+import { getToken } from "../utils/auth";
 import { fileToCompressedDataUrl } from "../utils/attendance";
 import {
   Bell,
@@ -27,7 +29,7 @@ const MAX_FOTO = 5;
 const MAX_UKURAN_MB = 5;
 
 // Batas minimal panjang isi jurnal (spesifikasi 3.3). Angkanya perlu disepakati dengan sekolah.
-const MIN_KARAKTER = 30;
+const MIN_KARAKTER = 50;
 
 // Status verifikasi mentor (spesifikasi 3.1 dan 3.2)
 const STATUS = {
@@ -97,6 +99,42 @@ const migrate = (list) =>
     : [];
 
 // State yang otomatis tersimpan di localStorage
+const mapStatusFromApi = (rawStatus) => {
+  const s = String(rawStatus || "").toLowerCase();
+  if (["approved", "disetujui", "verified", "completed"].includes(s)) return STATUS.DISETUJUI;
+  if (["revision", "revisi", "rejected", "perlu_revisi"].includes(s)) return STATUS.REVISI;
+  return STATUS.MENUNGGU;
+};
+
+const normalizeJournalItem = (row) => {
+  const desc = row.description || row.activity || row.kegiatan || row.uraian || "";
+  return {
+    id: row.id,
+    tanggal: String(row.local_date || row.tanggal || row.created_at || "").slice(0, 10),
+    uraian: desc,
+    kegiatan: desc,
+    status: mapStatusFromApi(row.status),
+    komentarMentor: row.latest_review?.comment || row.review_comment || row.mentor_comment || row.komentarMentor || "",
+  };
+};
+
+const normalizeProjectItem = (row) => {
+  const desc = row.description || row.deskripsi || "";
+  return {
+    id: row.id,
+    tanggal: String(row.started_at || row.tanggal || row.created_at || "").slice(0, 10),
+    namaProject: row.title || row.name || row.namaProject || "",
+    perencanaan: row.perencanaan || desc,
+    pelaksanaan: row.pelaksanaan || desc,
+    catatanInstruktur: row.latest_review?.comment || row.review_comment || row.mentor_comment || row.catatanInstruktur || "-",
+    deskripsi: desc,
+    progress: Number(row.progress ?? (mapStatusFromApi(row.status) === STATUS.DISETUJUI ? 100 : 50)),
+    fotos: Array.isArray(row.photos) ? row.photos : Array.isArray(row.fotos) ? row.fotos : [],
+    status: mapStatusFromApi(row.status),
+    komentarMentor: row.latest_review?.comment || row.review_comment || row.mentor_comment || row.komentarMentor || "",
+  };
+};
+
 function usePersistentState(key, initial, transform = (v) => v) {
   const [value, setValue] = useState(() => {
     try {
@@ -732,16 +770,48 @@ function JurnalPage() {
   const [selectedMonth, setSelectedMonth] = useState("ALL");
   const [selectedStatus, setSelectedStatus] = useState("ALL");
 
-  const [dataHarian, setDataHarian, harianFailed] = usePersistentState(
-    HARIAN_KEY,
-    initialHarian,
-    migrate
-  );
-  const [dataProject, setDataProject, projectFailed] = usePersistentState(
-    PROJECT_KEY,
-    initialProject,
-    migrate
-  );
+  const [dataHarian, setDataHarian] = useState(() => {
+    try {
+      const raw = sessionStorage.getItem("sipkl_cache_harian");
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+  const [dataProject, setDataProject] = useState(() => {
+    try {
+      const raw = sessionStorage.getItem("sipkl_cache_project");
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+  const harianFailed = false;
+  const projectFailed = false;
+
+  const loadJournalEntries = useCallback(async (targetIsHarian) => {
+    if (!getToken()) return;
+    const isTargetHarian = typeof targetIsHarian === "boolean" ? targetIsHarian : true;
+    const url = isTargetHarian ? "/api/student/journals" : "/api/student/projects";
+    const res = await api(url);
+    if (!res.ok) return;
+    const rows = Array.isArray(res.data?.data) ? res.data.data : Array.isArray(res.data) ? res.data : [];
+    if (isTargetHarian) {
+      const mapped = rows.map(normalizeJournalItem);
+      setDataHarian(mapped);
+      try { sessionStorage.setItem("sipkl_cache_harian", JSON.stringify(mapped)); } catch {}
+    } else {
+      const mapped = rows.map(normalizeProjectItem);
+      setDataProject(mapped);
+      try { sessionStorage.setItem("sipkl_cache_project", JSON.stringify(mapped)); } catch {}
+    }
+  }, []);
+
+  useEffect(() => {
+    loadJournalEntries();
+  }, [loadJournalEntries]);
 
   const [formState, setFormState] = useState(null); // { item?: entry } | null
   const [galleryItem, setGalleryItem] = useState(null);
@@ -792,6 +862,7 @@ function JurnalPage() {
     setViewMode(mode);
     setSelectedMonth("ALL");
     setSelectedStatus("ALL");
+    loadJournalEntries(mode === "harian");
   };
 
   /* ---------- EDIT: jurnal disetujui tidak boleh diubah ---------- */
@@ -805,34 +876,70 @@ function JurnalPage() {
 
   /* ---------- CREATE & UPDATE ---------- */
   // Catatan: penguncian ini hanya di tampilan. Saat ada backend, server juga harus menolaknya.
-  const save = (entry) => {
+  const save = async (entry) => {
     const old = formState?.item;
     if (old && isLocked(old)) {
       showToast("Jurnal yang sudah disetujui tidak bisa diubah.", "error");
       setFormState(null);
       return;
     }
-
-    // Entri baru atau yang baru diedit selalu menunggu verifikasi mentor
-    const next = old
-      ? { ...old, ...entry, status: STATUS.MENUNGGU }
-      : { ...entry, status: STATUS.MENUNGGU, komentarMentor: "" };
-
-    setActiveData((prev) => (old ? prev.map((d) => (d.id === next.id ? next : d)) : [next, ...prev]));
+    if (!getToken()) {
+      showToast("Sesi login tidak ditemukan. Silakan login ulang.", "error");
+      return;
+    }
+    const payload = isHarian
+      ? {
+          local_date: entry.tanggal || todayISO(),
+          description: entry.uraian || entry.kegiatan || entry.deskripsi || "",
+          obstacles: entry.kendala || undefined,
+          next_plan: entry.rencana || undefined,
+        }
+      : {
+          title: entry.namaProject || entry.judul || entry.kegiatan || "Catatan Project",
+          description:
+            [
+              entry.perencanaan ? `Perencanaan: ${entry.perencanaan}` : "",
+              entry.pelaksanaan ? `Pelaksanaan: ${entry.pelaksanaan}` : "",
+              entry.deskripsi || entry.kegiatan || "",
+            ]
+              .filter(Boolean)
+              .join("\n\n") || "Catatan kegiatan project PKL.",
+          started_at: entry.tanggal || todayISO(),
+        };
+    const baseUrl = isHarian ? "/api/student/journals" : "/api/student/projects";
+    const res = old
+      ? await api(`${baseUrl}/${old.id}`, { method: "PATCH", body: payload })
+      : await api(baseUrl, { method: "POST", body: payload });
+    if (!res.ok) {
+      showToast(res.data?.message || "Gagal menyimpan ke server.", "error");
+      return;
+    }
+    const savedRow = res.data?.data ?? res.data;
+    if (savedRow && typeof savedRow === "object") {
+      if (isHarian) {
+        const norm = normalizeJournalItem(savedRow);
+        setDataHarian((prev) => old ? prev.map((x) => (x.id === old.id ? norm : x)) : [norm, ...prev]);
+      } else {
+        const norm = normalizeProjectItem(savedRow);
+        setDataProject((prev) => old ? prev.map((x) => (x.id === old.id ? norm : x)) : [norm, ...prev]);
+      }
+    } else {
+      await loadJournalEntries(isHarian);
+    }
     setFormState(null);
     showToast(old ? "Perubahan berhasil disimpan." : "Berhasil disimpan.");
   };
 
   /* ---------- DELETE ---------- */
-  const confirmDelete = () => {
+  const confirmDelete = async () => {
+    if (!deleting) return;
     if (isLocked(deleting)) {
       showToast("Jurnal yang sudah disetujui tidak bisa dihapus.", "error");
       setDeleting(null);
       return;
     }
-    setActiveData((prev) => prev.filter((d) => d.id !== deleting.id));
+    showToast("Data yang sudah terkirim tidak dapat dihapus langsung oleh siswa.", "error");
     setDeleting(null);
-    showToast("Berhasil dihapus.");
   };
 
   const isEdit = !!formState?.item;
@@ -936,7 +1043,6 @@ function JurnalPage() {
                 </button>
               </div>
             )}
-
             {/* EMPTY STATE */}
             {filtered.length === 0 && (
               <div className="bg-white rounded-3xl border border-dashed border-slate-300 p-10 text-center space-y-2">

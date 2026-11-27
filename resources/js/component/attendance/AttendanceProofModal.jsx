@@ -11,7 +11,9 @@ import {
   X,
   XCircle,
 } from "lucide-react";
+import { formatLateDuration } from "../../hooks/useAttendance";
 import { STATUS, formatLongDate } from "../../utils/attendance";
+import AuthImage from "./AuthImage";
 
 function AttendanceProofModal({ open, onClose, dateKey, record }) {
   useEffect(() => {
@@ -74,7 +76,7 @@ function AttendanceProofModal({ open, onClose, dateKey, record }) {
         <div className="rounded-2xl overflow-hidden border border-slate-200 bg-slate-950 aspect-[4/3] flex items-center justify-center relative">
           {record.photo ? (
             <>
-              <img
+              <AuthImage
                 src={record.photo}
                 alt={`Bukti ${record.status}`}
                 className="w-full h-full object-cover"
@@ -120,7 +122,7 @@ function AttendanceProofModal({ open, onClose, dateKey, record }) {
                       : "bg-emerald-100 text-emerald-800"
                   }`}
                 >
-                  {late > 0 ? `Terlambat ${late} mnt` : "Tepat Waktu"}
+                  {late > 0 ? `Terlambat ${formatLateDuration(late)}` : "Tepat Waktu"}
                 </span>
               )}
             </div>
@@ -162,6 +164,11 @@ function AttendanceProofModal({ open, onClose, dateKey, record }) {
                       {loc.akurasi != null && (
                         <span className="text-[11px] text-slate-400">
                           Akurasi ±{loc.akurasi} m
+                        </span>
+                      )}
+                      {loc.jarakM != null && (
+                        <span className="text-[11px] text-slate-400">
+                          Jarak {loc.jarakM} m
                         </span>
                       )}
                       <a

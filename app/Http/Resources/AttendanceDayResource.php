@@ -9,10 +9,14 @@ class AttendanceDayResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
+        $photoUrl = $this->evidence_id ? "/api/files/{$this->evidence_id}" : null;
+
         return [
             'id' => $this->id,
             'placement_id' => $this->placement_id,
             'local_date' => $this->local_date->format('Y-m-d'),
+            'check_in_at' => $this->check_in_at?->toIso8601String(),
+            'check_out_at' => $this->check_out_at?->toIso8601String(),
             'check_in' => $this->check_in_at ? [
                 'timestamp' => $this->check_in_at->toIso8601String(),
                 'latitude' => $this->check_in_lat,
@@ -33,6 +37,8 @@ class AttendanceDayResource extends JsonResource
             'reviewed_at' => $this->reviewed_at?->toIso8601String(),
             'corrected_at' => $this->corrected_at?->toIso8601String(),
             'evidence_id' => $this->evidence_id,
+            'photo_url' => $photoUrl,
+            'evidence_url' => $photoUrl,
             'created_at' => $this->created_at->toIso8601String(),
             'updated_at' => $this->updated_at->toIso8601String(),
         ];

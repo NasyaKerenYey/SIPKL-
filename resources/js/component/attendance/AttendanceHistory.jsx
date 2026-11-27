@@ -1,7 +1,9 @@
 import React, { useState } from "react";
 import { Clock, Eye } from "lucide-react";
 import { STATUS, formatLongDate } from "../../utils/attendance";
+import { formatLateDuration } from "../../hooks/useAttendance";
 import AttendanceProofModal from "./AttendanceProofModal";
+import AuthImage from "./AuthImage";
 
 function AttendanceHistory({ history, limit }) {
   const [selectedProof, setSelectedProof] = useState(null);
@@ -22,13 +24,15 @@ function AttendanceHistory({ history, limit }) {
             {items.map(([key, rec]) => (
               <div
                 key={key}
-                onClick={() => setSelectedProof({ key, rec })}
-                className="w-full p-3.5 bg-white rounded-2xl border border-slate-200 flex items-center justify-between gap-3 shadow-sm cursor-pointer hover:border-emerald-300 transition"
+                onClick={() => rec.status !== "ALPA" && setSelectedProof({ key, rec })}
+                className={`w-full p-3.5 bg-white rounded-2xl border border-slate-200 flex items-center justify-between gap-3 shadow-sm transition ${
+                  rec.status !== "ALPA" ? "cursor-pointer hover:border-emerald-300" : ""
+                }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
                   {rec.photo ? (
                     <div className="w-12 h-12 rounded-xl overflow-hidden shrink-0 border border-slate-200">
-                      <img src={rec.photo} alt="Foto absensi" className="w-full h-full object-cover" />
+                      <AuthImage src={rec.photo} alt="Foto absensi" className="w-full h-full object-cover" />
                     </div>
                   ) : (
                     <div className={`p-2.5 rounded-xl shrink-0 ${STATUS[rec.status]?.badge || "bg-slate-100 text-slate-600"}`}>
@@ -45,7 +49,7 @@ function AttendanceHistory({ history, limit }) {
                     </p>
                     {rec.menitTerlambat > 0 && (
                       <p className="mt-1 text-[11px] font-semibold text-amber-700">
-                        Terlambat {rec.menitTerlambat} menit
+                        Terlambat {formatLateDuration(rec.menitTerlambat)}
                       </p>
                     )}
                     {rec.note && (
@@ -58,9 +62,13 @@ function AttendanceHistory({ history, limit }) {
                   <span className={`px-2.5 py-1 font-bold text-[10px] rounded-lg ${STATUS[rec.status]?.badge || "bg-slate-100 text-slate-600"}`}>
                     {rec.status}
                   </span>
-                  <span className="text-[10px] font-bold text-emerald-700 inline-flex items-center gap-1">
-                    <Eye className="w-3 h-3" /> Bukti
-                  </span>
+                  {rec.status === "ALPA" ? (
+                    <span className="text-xs font-medium text-slate-300">-</span>
+                  ) : (
+                    <span className="text-[10px] font-bold text-emerald-700 inline-flex items-center gap-1">
+                      <Eye className="w-3 h-3" /> Bukti
+                    </span>
+                  )}
                 </div>
               </div>
             ))}
@@ -97,7 +105,7 @@ function AttendanceHistory({ history, limit }) {
                         <div className="space-y-1">
                           {rec.menitTerlambat > 0 && (
                             <span className="inline-block rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">
-                              Terlambat {rec.menitTerlambat} menit
+                              Terlambat {formatLateDuration(rec.menitTerlambat)}
                             </span>
                           )}
                           {rec.note && (
@@ -109,14 +117,18 @@ function AttendanceHistory({ history, limit }) {
                       )}
                     </td>
                     <td className="py-3 px-4 text-center">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedProof({ key, rec })}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition-colors cursor-pointer"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                        <span>Lihat Bukti</span>
-                      </button>
+                      {rec.status === "ALPA" ? (
+                        <span className="text-slate-300">-</span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedProof({ key, rec })}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition-colors cursor-pointer"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>Lihat Bukti</span>
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}

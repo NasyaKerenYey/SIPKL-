@@ -18,6 +18,7 @@ import {
   kirimDataTambahan,
   listLaporan,
   listPenempatan,
+  useMentorLiveSync,
 } from "../../../utils/mentorData";
 
 // Alur: Mentor melapor -> Guru menghubungi siswa & merekomendasikan -> Admin memutuskan.
@@ -45,6 +46,7 @@ const STATUS_DEV = Object.keys(TONE);
 
 export default function MentorLapor() {
   const mentor = getCurrentMentor();
+  useMentorLiveSync(mentor?.id);
   const [, refresh] = useReducer((x) => x + 1, 0);
   const { toastEl, showToast } = useToast();
 

@@ -10,12 +10,36 @@ export const getCurrentMentor = () => {
   const user = getUser();
   if (!user || user.role !== "mentor") return null;
 
-  // Fallback ke data dummy mentorData jika endpoint profil mentor belum tersedia
+  if (user.profile) {
+    const p = user.profile;
+    const perusahaan = p.perusahaan
+      ? {
+          id: p.perusahaan.id,
+          nama: p.perusahaan.nama,
+          alamat: p.perusahaan.alamat ?? "",
+          status: p.perusahaan.is_active === false ? "nonaktif" : "aktif",
+        }
+      : { id: "", nama: "Perusahaan Mitra", alamat: "", status: "aktif" };
+
+    return {
+      id: user.id,
+      mentorProfileId: p.id,
+      nama: user.name ?? p.nama ?? "Mentor Industri",
+      email: user.email ?? p.email ?? "",
+      telepon: p.no_telp ?? "",
+      jabatan: p.jabatan ?? "Mentor Industri",
+      foto: "",
+      perusahaan,
+      passwordSementara: Boolean(user.must_change_password),
+    };
+  }
+
   const mentorMock = getMentor(user.id) || getMentor("m1");
   return {
     ...mentorMock,
     id: user.id,
     nama: user.name ?? mentorMock?.nama ?? "Mentor Industri",
     email: user.email ?? mentorMock?.email ?? "",
+    passwordSementara: Boolean(user.must_change_password ?? mentorMock?.mustChange),
   };
 };

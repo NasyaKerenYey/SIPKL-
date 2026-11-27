@@ -1,8 +1,9 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { Link, Outlet, useNavigate } from "../../utils/router";
-import { Flag, House, LogOut, Menu, User, Users, X } from "lucide-react";
+import { AlertTriangle, Flag, House, LogOut, Menu, User, Users, X } from "lucide-react";
 import { getGuruSession, logoutGuru } from "../../utils/guruAuth";
-import { ringkasanGuru } from "../../utils/guruData";
+import { onAuthChange } from "../../utils/auth";
+import { ringkasanGuru, syncGuruFromApi } from "../../utils/guruData";
 import GuruSidebar from "./GuruSidebar";
 
 const ShellContext = createContext(null);
@@ -133,17 +134,33 @@ function GuruHalaman({ title, subtitle, toastEl, hideProfile, children }) {
 
 function GuruShell({ title, subtitle, toastEl, hideProfile, children }) {
     const nav = useNavigate();
+    const [, setAuthTick] = useState(0);
     const akun = getGuruSession();
     const akunId = akun?.id;
     const [baru, setBaru] = useState(0);
     const [buka, setBuka] = useState(false);
+    const [syncRev, setSyncRev] = useState(0);
 
     useEffect(() => {
         if (!akunId) return undefined;
+        let aktif = true;
         const hitung = () => setBaru(ringkasanGuru(akunId).laporanBaru);
         hitung();
+        syncGuruFromApi(akunId).then((ok) => {
+            if (aktif && ok) {
+                hitung();
+                setSyncRev((r) => r + 1);
+            }
+        });
+        const onAuth = () => setAuthTick((t) => t + 1);
         window.addEventListener("guru-data-changed", hitung);
-        return () => window.removeEventListener("guru-data-changed", hitung);
+        window.addEventListener("sipkl-auth", onAuth);
+        onAuthChange(onAuth);
+        return () => {
+            aktif = false;
+            window.removeEventListener("guru-data-changed", hitung);
+            window.removeEventListener("sipkl-auth", onAuth);
+        };
     }, [akunId]);
 
     const keluar = () => {
@@ -192,8 +209,28 @@ function GuruShell({ title, subtitle, toastEl, hideProfile, children }) {
 
                 <div className="lg:pl-32 lg:pr-8">
                     <main className="w-full max-w-6xl mx-auto p-4 sm:py-6 lg:px-0 lg:py-8 space-y-5 sm:space-y-6 pb-16">
+                        {akun?.passwordSementara && (
+                            <div
+                                role="status"
+                                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950 shadow-2xs"
+                            >
+                                <div className="flex items-start sm:items-center gap-2.5">
+                                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5 sm:mt-0" />
+                                    <p className="leading-relaxed">
+                                        <span className="font-bold">Password sementara masih aktif.</span>{" "}
+                                        Demi keamanan akun, segera ganti password Anda melalui menu Profil atau tombol di samping.
+                                    </p>
+                                </div>
+                                <Link
+                                    to="/guru/ganti-password"
+                                    className="w-fit shrink-0 rounded-xl bg-amber-600 hover:bg-amber-700 px-3.5 py-2 text-[11px] font-bold text-white transition-colors"
+                                >
+                                    Ganti Password
+                                </Link>
+                            </div>
+                        )}
                         {children === undefined ? (
-                            <Outlet />
+                            <Outlet key={syncRev} />
                         ) : (
                             <GuruHalaman
                                 title={title}

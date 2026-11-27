@@ -1,3 +1,7 @@
+import { useEffect, useState } from "react";
+import { api } from "./api";
+import { getToken, getUser, setSession } from "./auth";
+
 // src/utils/mentorData.jsx
 // LAPISAN DATA SEMENTARA (localStorage) untuk bagian mentor.
 //
@@ -409,7 +413,21 @@ export function getMentor(id) {
   };
 }
 
-export function updateMentorKontak(mentorId, telepon) {
+export async function updateMentorKontak(mentorId, telepon) {
+  if (isDbMentor(mentorId)) {
+    const clean = String(telepon ?? "").trim();
+    if (!/^(\+62|62|0)8\d{7,11}$/.test(clean.replace(/[\s-]/g, "")))
+      return { ok: false, reason: "invalid" };
+    const res = await api("/api/v1/profile", {
+      method: "PATCH",
+      body: { no_telp: clean },
+    });
+    if (!res.ok) return { ok: false, reason: "storage" };
+    const token = getToken();
+    if (token && res.data?.data) setSession(token, res.data.data);
+    notifyMentor();
+    return { ok: true };
+  }
   const m = db().mentors.find((x) => x.id === mentorId);
   if (!m || m.aktif === false) return { ok: false, reason: "notfound" };
   const clean = String(telepon ?? "").trim();
@@ -430,7 +448,36 @@ export function updateMentorFoto(mentorId, dataUrl) {
   return { ok: true };
 }
 
-export function ubahPasswordMentor(mentorId, passwordLama, passwordBaru) {
+export async function ubahPasswordMentor(mentorId, passwordLama, passwordBaru) {
+  if (isDbMentor(mentorId)) {
+    if (String(passwordBaru ?? "").length < 8)
+      return { ok: false, reason: "short", message: "Password baru minimal 8 karakter." };
+    if (passwordBaru === passwordLama)
+      return { ok: false, reason: "same", message: "Password baru tidak boleh sama dengan password lama." };
+    const res = await api("/api/v1/change-password", {
+      method: "POST",
+      body: {
+        current_password: passwordLama,
+        password: passwordBaru,
+        password_confirmation: passwordBaru,
+      },
+    });
+    if (!res.ok) {
+      const firstErr = res.data?.errors ? Object.values(res.data.errors).flat()[0] : null;
+      return {
+        ok: false,
+        reason: res.status === 422 ? "wrong_old" : "api_error",
+        message: firstErr || res.data?.message || "Gagal mengubah password.",
+      };
+    }
+    const token = getToken();
+    const cur = getUser();
+    if (token) {
+      setSession(token, res.data?.data || (cur ? { ...cur, must_change_password: false } : null));
+    }
+    notifyMentor();
+    return { ok: true };
+  }
   const m = db().mentors.find((x) => x.id === mentorId);
   if (!m || m.aktif === false) return { ok: false, reason: "notfound" };
   if (m.password !== passwordLama) return { ok: false, reason: "wrong_old" };
@@ -454,7 +501,268 @@ const own = (mentorId, penempatanId) =>
     (p) => p.id === penempatanId && p.mentorId === mentorId,
   ) ?? null;
 
+const MOCK_MENTOR_IDS = new Set(["m1", "m2"]);
+const liveMentorStore = new Map();
+const inflightSync = new Map();
+const mentorCacheKey = (mentorId) => `sipkl_mentor_store_${mentorId}`;
+const notifyMentor = () => window.dispatchEvent(new Event("mentor-data-changed"));
+
+export const isDbMentor = (mentorId) =>
+  Boolean(mentorId && !MOCK_MENTOR_IDS.has(mentorId) && getToken() && !getToken().endsWith(".dev"));
+
+function getMentorStore(mentorId) {
+  if (liveMentorStore.has(mentorId)) return liveMentorStore.get(mentorId);
+  try {
+    const raw = sessionStorage.getItem(mentorCacheKey(mentorId));
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object") {
+        liveMentorStore.set(mentorId, parsed);
+        return parsed;
+      }
+    }
+  } catch {
+    /* abaikan */
+  }
+  return null;
+}
+
+function setMentorStore(mentorId, data) {
+  liveMentorStore.set(mentorId, data);
+  try {
+    sessionStorage.setItem(mentorCacheKey(mentorId), JSON.stringify(data));
+  } catch {
+    /* abaikan */
+  }
+}
+
+export const isMentorInitialLoading = (mentorId) =>
+  isDbMentor(mentorId) && getMentorStore(mentorId) === null;
+
+const mapPlacementStatusMentor = (st) => {
+  const s = String(st || "").toLowerCase();
+  if (s === "completed" || s === "selesai") return "Selesai";
+  if (s === "terminated" || s === "dihentikan") return "Dihentikan";
+  return "Aktif";
+};
+
+const formatJam = (iso) => {
+  if (!iso) return "00:00";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return String(iso).slice(0, 5);
+  return d.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", hour12: false }).replace(".", ":");
+};
+
+export async function syncMentorFromApi(mentorId, force = false) {
+  if (!isDbMentor(mentorId)) return false;
+  if (!force && inflightSync.has(mentorId)) return inflightSync.get(mentorId);
+
+  const task = (async () => {
+    // Tahap 1: Ambil placements lebih dulu agar daftar siswa & counter badge langsung tampil
+    const pRes = await api("/api/mentor/placements");
+    if (!pRes.ok) return false;
+
+    const rawPlacements = Array.isArray(pRes.data?.data)
+      ? pRes.data.data
+      : Array.isArray(pRes.data)
+      ? pRes.data
+      : [];
+
+    const penempatan = rawPlacements.map((p) => {
+      const status = mapPlacementStatusMentor(p.status);
+      const mulai = p.start_date || p.pkl_period?.start_date || "2026-07-01";
+      const selesai = p.end_date || p.pkl_period?.end_date || "2026-12-31";
+      const base = {
+        id: String(p.id),
+        placementId: p.id,
+        siswaId: String(p.siswa_id),
+        perusahaanId: String(p.perusahaan_id),
+        mentorId,
+        guruNama: p.teacher?.nama || "Guru Pembimbing",
+        mulai,
+        selesai,
+        status,
+        siswa: {
+          id: String(p.siswa?.id ?? p.siswa_id),
+          nama: p.siswa?.nama || "Siswa PKL",
+          kelas: p.siswa?.jurusan || "XII",
+          nisn: p.siswa?.nis || "-",
+        },
+        attendanceSummary: p.attendance_summary || { hadir: 0, sakit: 0, izin: 0, alpha: 0 },
+        pendingJournalsCount: p.pending_journals_count ?? 0,
+      };
+      return { ...base, terkunci: isLocked(base) };
+    });
+
+    const prev = getMentorStore(mentorId) || { jurnal: [], absensi: [], nilai: {} };
+    setMentorStore(mentorId, {
+      penempatan,
+      jurnal: prev.jurnal || [],
+      absensi: prev.absensi || [],
+      nilai: prev.nilai || {},
+    });
+    notifyMentor();
+
+    // Tahap 2: Ambil detail jurnal, project, absensi, dan nilai secara bertahap di latar belakang
+    const [jRes, prRes, aRes, nRes] = await Promise.all([
+      api("/api/mentor/journals").catch(() => ({ ok: false })),
+      api("/api/mentor/projects").catch(() => ({ ok: false })),
+      api("/api/mentor/attendance").catch(() => ({ ok: false })),
+      api("/api/mentor/assessments").catch(() => ({ ok: false })),
+    ]);
+
+    const rawJournals = Array.isArray(jRes?.data?.data)
+      ? jRes.data.data
+      : Array.isArray(jRes?.data)
+      ? jRes.data
+      : [];
+    const rawProjects = Array.isArray(prRes?.data?.data)
+      ? prRes.data.data
+      : Array.isArray(prRes?.data)
+      ? prRes.data
+      : [];
+    const rawAttendance = Array.isArray(aRes?.data?.data)
+      ? aRes.data.data
+      : Array.isArray(aRes?.data)
+      ? aRes.data
+      : [];
+    const rawAssessments = Array.isArray(nRes?.data?.data)
+      ? nRes.data.data
+      : Array.isArray(nRes?.data)
+      ? nRes.data
+      : [];
+
+    const pMap = new Map(penempatan.map((p) => [p.id, p]));
+
+    const harian = rawJournals
+      .filter((j) => pMap.has(String(j.placement_id)))
+      .map((j) => ({
+        id: String(j.id),
+        rawId: j.id,
+        penempatanId: String(j.placement_id),
+        tipe: "harian",
+        tanggal: j.local_date || j.journal_date || todayISO(),
+        uraian: j.description || "",
+        status: j.status === "approved" ? "Disetujui" : "Menunggu",
+        catatanMentor: j.latest_review?.comment || "",
+        disetujuiPada: j.verified_at || j.latest_review?.reviewed_at || null,
+        updatedAt: j.updated_at || `v-${j.id}`,
+        penempatan: pMap.get(String(j.placement_id)),
+      }));
+
+    const project = rawProjects
+      .filter((pr) => pMap.has(String(pr.placement_id)))
+      .map((pr) => ({
+        id: String(pr.id),
+        rawId: pr.id,
+        penempatanId: String(pr.placement_id),
+        tipe: "project",
+        tanggal: (pr.created_at || todayISO()).slice(0, 10),
+        namaProject: pr.title || pr.name || "Project PKL",
+        perencanaan: pr.planning || pr.description || "-",
+        catatanInstruktur: pr.instructor_note || "-",
+        pelaksanaan: pr.description || "-",
+        fotos: [],
+        status: pr.status === "approved" || pr.status === "completed" ? "Disetujui" : "Menunggu",
+        catatanMentor: "",
+        updatedAt: pr.updated_at || `vp-${pr.id}`,
+        penempatan: pMap.get(String(pr.placement_id)),
+      }));
+
+    const jurnal = [...harian, ...project].sort((a, b) => b.tanggal.localeCompare(a.tanggal));
+
+    const absensi = rawAttendance
+      .filter((a) => pMap.has(String(a.placement_id)))
+      .map((a) => {
+        const ds = String(a.daily_status || "").toLowerCase();
+        const status =
+          ds === "present"
+            ? "HADIR"
+            : ds === "sick"
+            ? "SAKIT"
+            : ds === "leave"
+            ? "IZIN"
+            : "ALPA";
+        return {
+          penempatanId: String(a.placement_id),
+          tanggal: a.local_date || a.attendance_date || todayISO(),
+          status,
+          time: a.check_in?.timestamp ? formatJam(a.check_in.timestamp) : "00:00",
+          note: a.mentor_note || "",
+        };
+      });
+
+    const nilaiMap = {};
+    for (const asmt of rawAssessments) {
+      const pid = String(asmt.placement_id);
+      const scores = Array.isArray(asmt.scores) ? asmt.scores : [];
+      const tech = scores.find((s) => s.category === "technical");
+      const att = scores.find((s) => s.category === "attitude");
+      let parsedDetail = null;
+      if (att?.comment && att.comment.startsWith("{")) {
+        try {
+          parsedDetail = JSON.parse(att.comment);
+        } catch {
+          /* abaikan */
+        }
+      }
+      const hasAny = tech || att;
+      nilaiMap[pid] = {
+        assessmentId: asmt.id,
+        disiplin: parsedDetail?.disiplin ?? (att ? att.score : ""),
+        kompetensi: tech ? tech.score : "",
+        komunikasi: parsedDetail?.komunikasi ?? (att ? att.score : ""),
+        dinilaiPada: hasAny ? (tech?.submitted_at || att?.submitted_at || asmt.updated_at || nowStamp()) : null,
+        direvisiPada: asmt.status === "finalized" ? (asmt.finalized_at || nowStamp()) : null,
+        nilaiAwal: null,
+        log: scores.map((sc) => ({
+          id: String(sc.id),
+          oleh: sc.evaluator?.name || "Mentor Industri",
+          waktu: sc.submitted_at || sc.updated_at || nowStamp(),
+          perubahan: [
+            sc.category === "technical"
+              ? `Kompetensi Teknis: ${sc.score}`
+              : `Disiplin & Komunikasi: ${sc.score}`,
+          ],
+        })),
+      };
+    }
+
+    setMentorStore(mentorId, { penempatan, jurnal, absensi, nilai: nilaiMap });
+    notifyMentor();
+    return true;
+  })().finally(() => {
+    inflightSync.delete(mentorId);
+  });
+
+  inflightSync.set(mentorId, task);
+  return task;
+}
+
+export function useMentorLiveSync(mentorId) {
+  const [rev, setRev] = useState(0);
+
+  useEffect(() => {
+    if (!mentorId) return undefined;
+    const onChange = () => setRev((r) => r + 1);
+    window.addEventListener("mentor-data-changed", onChange);
+    window.addEventListener("sipkl-auth", onChange);
+    if (isDbMentor(mentorId)) {
+      syncMentorFromApi(mentorId);
+    }
+    return () => {
+      window.removeEventListener("mentor-data-changed", onChange);
+      window.removeEventListener("sipkl-auth", onChange);
+    };
+  }, [mentorId]);
+
+  return rev;
+}
+
 export function listPenempatan(mentorId) {
+  if (isDbMentor(mentorId)) {
+    return getMentorStore(mentorId)?.penempatan || [];
+  }
   return db()
     .penempatan.filter((p) => p.mentorId === mentorId)
     .map((p) => ({
@@ -472,6 +780,7 @@ export function listPenempatan(mentorId) {
 /* ============================== JURNAL ============================== */
 
 export function listJurnal(mentorId) {
+  if (isDbMentor(mentorId)) return getMentorStore(mentorId)?.jurnal || [];
   const mine = new Map(listPenempatan(mentorId).map((p) => [p.id, p]));
   const tag = (arr, tipe) =>
     arr
@@ -484,6 +793,18 @@ export function listJurnal(mentorId) {
 }
 
 export function countJurnalMenunggu(mentorId, penempatanId) {
+  if (isDbMentor(mentorId)) {
+    const store = getMentorStore(mentorId);
+    if (!store) return 0;
+    if (store.jurnal.length > 0) {
+      return store.jurnal.filter(
+        (j) => j.status === "Menunggu" && !j.penempatan?.terkunci && (!penempatanId || j.penempatanId === penempatanId)
+      ).length;
+    }
+    return store.penempatan
+      .filter((p) => !p.terkunci && (!penempatanId || p.id === penempatanId))
+      .reduce((sum, p) => sum + (p.pendingJournalsCount || 0), 0);
+  }
   return listJurnal(mentorId).filter(
     (j) =>
       j.status === "Menunggu" &&
@@ -494,7 +815,29 @@ export function countJurnalMenunggu(mentorId, penempatanId) {
 
 // Aturan: hanya bisa DISETUJUI (tidak ada penolakan). Begitu disetujui, jurnal terkunci permanen.
 // `versi` = updatedAt yang dilihat mentor; kalau siswa baru saja mengubah jurnal, persetujuan ditolak.
-export function approveJurnal(mentorId, { tipe, id, catatan, versi }) {
+export async function approveJurnal(mentorId, { tipe, id, catatan, versi }) {
+  if (isDbMentor(mentorId)) {
+    const store = getMentorStore(mentorId);
+    const j = store?.jurnal.find((x) => x.id === String(id) && x.tipe === tipe);
+    if (!j) return { ok: false, reason: "notfound" };
+    if (j.status === "Disetujui") return { ok: false, reason: "already" };
+    if (j.penempatan?.terkunci) return { ok: false, reason: "locked" };
+
+    const res = await api(`/api/mentor/journals/${j.rawId || id}/review`, {
+      method: "POST",
+      body: {
+        decision: "approved",
+        comment: String(catatan || "").trim() || null,
+      },
+    });
+    if (!res.ok) return { ok: false, reason: res.status === 409 ? "already" : "forbidden" };
+
+    j.status = "Disetujui";
+    j.catatanMentor = String(catatan || "").trim();
+    j.disetujuiPada = nowStamp();
+    notifyMentor();
+    return { ok: true };
+  }
   const list = tipe === "project" ? db().jurnalProject : db().jurnalHarian;
   const j = list.find((x) => x.id === id);
   if (!j) return { ok: false, reason: "notfound" };
@@ -515,6 +858,21 @@ export function approveJurnal(mentorId, { tipe, id, catatan, versi }) {
 /* ============================== ABSENSI (hanya baca) ============================== */
 
 export function listAbsensi(mentorId, penempatanId) {
+  if (isDbMentor(mentorId)) {
+    const store = getMentorStore(mentorId);
+    if (!store) return [];
+    const rows = store.absensi.filter((a) => a.penempatanId === penempatanId);
+    if (rows.length > 0) return rows;
+    const p = store.penempatan.find((x) => x.id === penempatanId);
+    if (!p?.attendanceSummary) return [];
+    const s = p.attendanceSummary;
+    return [
+      ...Array(s.hadir || 0).fill({ penempatanId, tanggal: todayISO(), status: "HADIR", time: "07:45" }),
+      ...Array(s.sakit || 0).fill({ penempatanId, tanggal: todayISO(), status: "SAKIT", time: "07:30" }),
+      ...Array(s.izin || 0).fill({ penempatanId, tanggal: todayISO(), status: "IZIN", time: "07:30" }),
+      ...Array(s.alpha || 0).fill({ penempatanId, tanggal: todayISO(), status: "ALPA", time: "00:00" }),
+    ];
+  }
   if (!own(mentorId, penempatanId)) return [];
   return db()
     .absensi.filter((a) => a.penempatanId === penempatanId)
@@ -549,6 +907,9 @@ const nilaiKosong = () => ({
 });
 
 export function getNilai(mentorId, penempatanId) {
+  if (isDbMentor(mentorId)) {
+    return getMentorStore(mentorId)?.nilai?.[String(penempatanId)] || nilaiKosong();
+  }
   if (!own(mentorId, penempatanId)) return nilaiKosong();
   const raw = db().nilai[penempatanId];
   if (!raw) return nilaiKosong();
@@ -585,7 +946,49 @@ export function getNilai(mentorId, penempatanId) {
   };
 }
 
-export function saveNilai(mentorId, penempatanId, values) {
+export async function saveNilai(mentorId, penempatanId, values) {
+  if (isDbMentor(mentorId)) {
+    const store = getMentorStore(mentorId);
+    const p = store?.penempatan.find((x) => x.id === String(penempatanId));
+    if (!p) return { ok: false, reason: "forbidden" };
+    if (p.terkunci) return { ok: false, reason: "locked" };
+
+    const baru = {};
+    for (const { key } of ASPEK_NILAI) {
+      const raw = String(values[key] ?? "").trim();
+      const n = Number(raw);
+      if (raw === "" || !Number.isInteger(n) || n < 0 || n > 100)
+        return { ok: false, reason: "range" };
+      baru[key] = n;
+    }
+
+    let existing = store.nilai?.[String(penempatanId)];
+    let assessmentId = existing?.assessmentId;
+    if (!assessmentId) {
+      const aRes = await api(`/api/mentor/placements/${p.placementId}/assessment`);
+      assessmentId = aRes.data?.data?.id;
+    }
+    if (!assessmentId) return { ok: false, reason: "forbidden" };
+
+    const attitudeAvg = Math.round((baru.disiplin + baru.komunikasi) / 2);
+    const putRes = await api(`/api/mentor/assessments/${assessmentId}/scores/industry`, {
+      method: "PUT",
+      body: {
+        technical: {
+          score: baru.kompetensi,
+          comment: `Kompetensi Teknis: ${baru.kompetensi}`,
+        },
+        attitude: {
+          score: attitudeAvg,
+          comment: JSON.stringify({ disiplin: baru.disiplin, komunikasi: baru.komunikasi }),
+        },
+      },
+    });
+
+    if (!putRes.ok) return { ok: false, reason: "locked" };
+    await syncMentorFromApi(mentorId, true);
+    return { ok: true };
+  }
   const p = own(mentorId, penempatanId);
   if (!p) return { ok: false, reason: "forbidden" };
   if (isLocked(p)) return { ok: false, reason: "locked" };
@@ -664,6 +1067,7 @@ export const LAPORAN_ERRORS = {
 };
 
 export function listLaporan(mentorId) {
+  if (isDbMentor(mentorId)) return [];
   return db()
     .laporan.filter((l) => l.mentorId === mentorId)
     .map((l) => {

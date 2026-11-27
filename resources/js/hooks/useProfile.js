@@ -51,27 +51,55 @@ function buildProfileState() {
 export default function useProfile() {
   const [profile, setProfile] = useState(buildProfileState);
 
-  const refreshFromApi = useCallback(async () => {
+  const refreshFromApi = useCallback(async (force = false) => {
     const token = getToken();
     if (!token) return;
 
-    const [meRes, dashRes] = await Promise.all([
-      api("/api/v1/me"),
-      api("/api/student/dashboard"),
-    ]);
-
-    if (meRes?.ok && meRes.data?.data) {
-      setSession(token, meRes.data.data);
-    }
-
-    if (dashRes?.ok && dashRes.data?.data) {
+    const cacheKey = "sipkl_profile_refresh_ts";
+    const nowTs = Date.now();
+    if (!force) {
       try {
-        sessionStorage.setItem(STUDENT_CACHE_KEY, JSON.stringify(dashRes.data.data));
+        const lastTs = Number(sessionStorage.getItem(cacheKey) || 0);
+        if (lastTs && nowTs - lastTs < 3000 && readCachedDashboard()) {
+          setProfile(buildProfileState());
+          return;
+        }
+        sessionStorage.setItem(cacheKey, String(nowTs));
       } catch {
         // ignore storage error
       }
     }
 
+    if (window.__sipklProfileRefreshPromise) {
+      await window.__sipklProfileRefreshPromise;
+      setProfile(buildProfileState());
+      return;
+    }
+
+    window.__sipklProfileRefreshPromise = (async () => {
+      try {
+        const [meRes, dashRes] = await Promise.all([
+          api("/api/v1/me"),
+          api("/api/student/dashboard"),
+        ]);
+
+        if (meRes?.ok && meRes.data?.data) {
+          setSession(token, meRes.data.data);
+        }
+
+        if (dashRes?.ok && dashRes.data?.data) {
+          try {
+            sessionStorage.setItem(STUDENT_CACHE_KEY, JSON.stringify(dashRes.data.data));
+          } catch {
+            // ignore storage error
+          }
+        }
+      } finally {
+        window.__sipklProfileRefreshPromise = null;
+      }
+    })();
+
+    await window.__sipklProfileRefreshPromise;
     setProfile(buildProfileState());
   }, []);
 

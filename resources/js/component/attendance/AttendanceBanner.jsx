@@ -1,23 +1,40 @@
 import React, { useState } from "react";
-import { CalendarCheck, CalendarClock, Eye, Lock } from "lucide-react";
+import { CalendarCheck, CalendarClock, Eye, Lock, LogOut } from "lucide-react";
 import { toKey } from "../../utils/attendance";
 import { serverNow } from "../../utils/serverClock";
 import AttendanceProofModal from "./AttendanceProofModal";
 
-function AttendanceBanner({ todayRecord, isSunday, onFill }) {
+function AttendanceBanner({ todayRecord, isSunday, onFill, onClockOut }) {
   const [showProof, setShowProof] = useState(false);
 
   if (todayRecord) {
+    const canClockOut = todayRecord.status === "HADIR" && !todayRecord.pulang && Boolean(onClockOut);
+    const timeLabel = todayRecord.pulang?.time
+      ? `Masuk ${todayRecord.time} • Pulang ${todayRecord.pulang.time} WIB`
+      : todayRecord.time
+        ? `${todayRecord.time} WIB`
+        : todayRecord.verifikasi || "Tercatat";
+
     return (
       <>
         <div className="w-full bg-emerald-500 text-white px-4 sm:px-6 py-3.5 sm:py-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 font-semibold text-xs sm:text-sm shadow-md min-h-[48px]">
           <div className="flex items-center gap-2">
             <Lock className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
             <span className="leading-snug">
-              Sudah mengisi absensi hari ini ({todayRecord.time} WIB)
+              Sudah mengisi absensi hari ini ({timeLabel})
             </span>
           </div>
-          <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
+            {canClockOut && (
+              <button
+                type="button"
+                onClick={onClockOut}
+                className="inline-flex items-center gap-1.5 bg-amber-400 text-slate-900 hover:bg-amber-300 px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-extrabold shadow-xs transition cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Absen Pulang</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setShowProof(true)}

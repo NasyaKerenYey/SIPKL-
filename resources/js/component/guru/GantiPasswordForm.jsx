@@ -11,10 +11,10 @@ export default function GantiPasswordForm({
   const [konfirmasi, setKonfirmasi] = useState("");
   const [error, setError] = useState("");
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
     if (baru !== konfirmasi) return setError("Konfirmasi password tidak sama.");
-    const r = changeGuruPassword(lama, baru);
+    const r = await changeGuruPassword(lama, baru);
     if (!r.ok) return setError(r.error);
     setError("");
     setLama("");

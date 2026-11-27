@@ -107,8 +107,10 @@ class AttendanceController extends Controller
             })
             ->first();
 
+        $tz = $schedule?->timezone ?? 'Asia/Jakarta';
         $graceMins = $schedule?->grace_minutes ?? 15;
-        $dayOfWeek = Carbon::now()->dayOfWeek;
+        $nowLocal = Carbon::now($tz);
+        $dayOfWeek = $nowLocal->dayOfWeek;
 
         $scheduleDay = DB::table('company_schedule_days')
             ->where('perusahaan_schedule_id', $schedule?->id)
@@ -117,11 +119,10 @@ class AttendanceController extends Controller
 
         $checkInStatus = 'on_time';
         if ($scheduleDay && $scheduleDay->start_time) {
-            $scheduledStart = Carbon::parse($scheduleDay->start_time);
-            $now = Carbon::now();
+            $scheduledStart = Carbon::parse($nowLocal->format('Y-m-d') . ' ' . $scheduleDay->start_time, $tz);
             $graceEnd = $scheduledStart->copy()->addMinutes($graceMins);
 
-            if ($now->greaterThan($graceEnd)) {
+            if ($nowLocal->greaterThan($graceEnd)) {
                 $checkInStatus = 'late';
             }
         }

@@ -26,8 +26,9 @@ import {
   ubahPasswordMentor,
   updateMentorFoto,
   updateMentorKontak,
+  useMentorLiveSync,
 } from "../../../utils/mentorData";
-import { Link } from "../../../utils/router";
+import { Link, useSearchParams } from "../../../utils/router";
 import MentorLayout from "../../layout/MentorLayout";
 import { Badge, Modal } from "../../mentor/ui";
 
@@ -163,11 +164,13 @@ function PasswordInput({
 export default function MentorProfil() {
   const [, refresh] = useReducer((x) => x + 1, 0);
   const mentor = getCurrentMentor();
+  useMentorLiveSync(mentor?.id);
+  const [searchParams] = useSearchParams();
   const { toastEl, showToast } = useToast();
 
   const [tema, setTema] = useState(() => bacaTema(mentor.id));
   const [palet, setPalet] = useState(false);
-  const [tab, setTab] = useState("biodata");
+  const [tab, setTab] = useState(() => (searchParams.get("tab") === "keamanan" ? "keamanan" : "biodata"));
   const [edit, setEdit] = useState(false);
   const [telp, setTelp] = useState("");
   const [galat, setGalat] = useState("");
@@ -234,14 +237,14 @@ export default function MentorProfil() {
     setEdit(true);
   };
 
-  const simpanEdit = (e) => {
+  const simpanEdit = async (e) => {
     e.preventDefault();
     const formatted = formatWaOtomatis(telp).trim();
     const localDigits = formatted.replace(/\D/g, "").replace(/^62/, "");
     if (localDigits.length < 8 || localDigits.length > 13) {
       return setGalat("Nomor WhatsApp harus 8-13 angka setelah +62.");
     }
-    const res = updateMentorKontak(mentor.id, formatted);
+    const res = await updateMentorKontak(mentor.id, formatted);
     if (!res.ok) {
       return showToast("Gagal memperbarui nomor WhatsApp.", "error");
     }
@@ -261,7 +264,7 @@ export default function MentorProfil() {
     setPwErrors((er) => ({ ...er, [field]: undefined }));
   };
 
-  const submitPassword = (e) => {
+  const submitPassword = async (e) => {
     e.preventDefault();
     const er = {};
     if (!pw.old) er.old = "Password lama wajib diisi.";
@@ -272,7 +275,7 @@ export default function MentorProfil() {
     setPwErrors(er);
     if (Object.keys(er).some((k) => er[k])) return;
 
-    const res = ubahPasswordMentor(mentor.id, pw.old, pw.next);
+    const res = await ubahPasswordMentor(mentor.id, pw.old, pw.next);
     if (!res.ok) {
       if (res.reason === "wrong_old") {
         setPwErrors({ old: "Password lama tidak sesuai." });
@@ -291,7 +294,7 @@ export default function MentorProfil() {
           "error",
         );
       }
-      return showToast("Gagal mengubah password.", "error");
+      return showToast(res.message || "Gagal mengubah password.", "error");
     }
 
     setPw({ old: "", next: "", confirm: "" });

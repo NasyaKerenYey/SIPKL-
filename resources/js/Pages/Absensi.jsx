@@ -4,6 +4,7 @@ import useAttendance from "../hooks/useAttendance";
 import useProfile from "../hooks/useProfile";
 import AttendanceBanner from "../component/attendance/AttendanceBanner";
 import AttendanceModal from "../component/attendance/AttendanceModal";
+import ClockOutModal from "../component/attendance/ClockOutModal";
 import AttendanceSummary from "../component/attendance/AttendanceSummary";
 import AttendanceMonthlyTable from "../component/attendance/AttendanceMonthlyTable";
 import AttendanceHistory from "../component/attendance/AttendanceHistory";
@@ -15,9 +16,10 @@ import {
 
 function Absensi() {
     const [showAbsenModal, setShowAbsenModal] = useState(false);
+  const [showClockOutModal, setShowClockOutModal] = useState(false);
 
   const { profile } = useProfile();
-  const { now, todayRecord, isSunday, stats, weekDays, history, saveAttendance } = useAttendance({
+  const { now, todayRecord, isSunday, stats, weekDays, history, saveAttendance, saveClockOut } = useAttendance({
     schedule: scheduleFromPenempatan(profile?.penempatan),
     office: officeFromPenempatan(profile?.penempatan),
   });
@@ -84,6 +86,7 @@ function Absensi() {
             todayRecord={todayRecord}
             isSunday={isSunday}
             onFill={() => setShowAbsenModal(true)}
+            onClockOut={() => setShowClockOutModal(true)}
           />
 
           <AttendanceSummary now={now} weekDays={weekDays} stats={stats} />
@@ -100,6 +103,25 @@ function Absensi() {
         schedule={scheduleFromPenempatan(profile?.penempatan)}
         onClose={() => setShowAbsenModal(false)}
         onSave={handleSave}
+      />
+
+      <ClockOutModal
+        open={showClockOutModal}
+        todayRecord={todayRecord}
+        onClose={() => setShowClockOutModal(false)}
+        onSave={async (payload) => {
+          const result = await saveClockOut(payload);
+          if (result.ok) {
+            setShowClockOutModal(false);
+            showToast(
+              result.early
+                ? "Pengajuan pulang cepat terkirim dan menunggu persetujuan mentor."
+                : "Absen pulang berhasil dicatat."
+            );
+            return;
+          }
+          showToast(result.message ?? ERROR_MESSAGES[result.reason] ?? "Gagal memproses absen pulang.");
+        }}
       />
     </div>
   );

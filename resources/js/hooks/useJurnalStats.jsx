@@ -1,11 +1,11 @@
-import { useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { PKL } from "../utils/profile";
+import { api, getToken } from "../utils/api";
 
-// Harus sama dengan kunci di JurnalPage.jsx
 const HARIAN_KEY = "sipkl_jurnal_harian";
 const PROJECT_KEY = "sipkl_jurnal_project";
 
-const todayISO = () => new Date().toLocaleDateString("sv-SE"); // YYYY-MM-DD
+const todayISO = () => new Date().toLocaleDateString("sv-SE");
 
 function readList(key) {
   try {
@@ -17,8 +17,6 @@ function readList(key) {
   }
 }
 
-// Hari kerja = semua hari dari awal PKL sampai batas akhir, kecuali Minggu.
-// Sesuaikan kalau tempat PKL-mu juga libur hari Sabtu.
 function countWorkdays(startISO, endISO) {
   const end = new Date(`${endISO}T00:00:00`);
   let total = 0;
@@ -28,29 +26,59 @@ function countWorkdays(startISO, endISO) {
   return total;
 }
 
-// Target catatan project. Biarkan null kalau tidak ada target jumlah dari sekolah:
-// persennya dihitung dari hari yang punya catatan project dibanding hari kerja.
-// Isi angka (misalnya 10) kalau sekolah menetapkan jumlah catatan project yang harus dibuat.
 const TARGET_PROYEK = null;
 
 const persen = (nilai, total) =>
   total > 0 ? Math.min(100, Math.round((nilai / total) * 100)) : 0;
 
-/**
- * harianPercent  : jurnal harian terisi / hari kerja (0-100)
- * projectPercent : catatan project terhadap hari kerja, atau terhadap TARGET_PROYEK
- * harianCount    : jumlah jurnal harian dalam periode PKL
- * projectCount   : jumlah catatan project dalam periode PKL
- * filledToday    : apakah jurnal harian hari ini sudah ada
- */
 export default function useJurnalStats() {
-  return useMemo(() => {
+  const [harianList, setHarianList] = useState(() => (getToken() ? [] : readList(HARIAN_KEY)));
+  const [projectList, setProjectList] = useState(() => (getToken() ? [] : readList(PROJECT_KEY)));
+
+  const refreshStats = useCallback(async () => {
+    if (!getToken()) {
+      setHarianList(readList(HARIAN_KEY));
+      setProjectList(readList(PROJECT_KEY));
+      return;
+    }
+
+    const [jRes, pRes] = await Promise.all([
+      api("/api/student/journals"),
+      api("/api/student/projects"),
+    ]);
+
+    if (jRes.ok) {
+      const rows = Array.isArray(jRes.data?.data) ? jRes.data.data : Array.isArray(jRes.data) ? jRes.data : [];
+      setHarianList(
+        rows.map((r) => ({
+          id: r.id,
+          tanggal: String(r.local_date || r.tanggal || "").slice(0, 10),
+        }))
+      );
+    }
+
+    if (pRes.ok) {
+      const rows = Array.isArray(pRes.data?.data) ? pRes.data.data : Array.isArray(pRes.data) ? pRes.data : [];
+      setProjectList(
+        rows.map((r) => ({
+          id: r.id,
+          tanggal: String(r.started_at || r.tanggal || r.created_at || "").slice(0, 10),
+        }))
+      );
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshStats();
+  }, [refreshStats]);
+
+  const stats = useMemo(() => {
     const today = todayISO();
     const akhir = PKL.selesai < today ? PKL.selesai : today;
     const inRange = (j) => j.tanggal >= PKL.mulai && j.tanggal <= akhir;
 
-    const harian = readList(HARIAN_KEY).filter(inRange);
-    const project = readList(PROJECT_KEY).filter(inRange);
+    const harian = harianList.filter(inRange);
+    const project = projectList.filter(inRange);
     const hariKerja = countWorkdays(PKL.mulai, akhir);
 
     const proyekTerhitung = TARGET_PROYEK
@@ -64,5 +92,7 @@ export default function useJurnalStats() {
       projectCount: project.length,
       filledToday: harian.some((j) => j.tanggal === today),
     };
-  }, []);
+  }, [harianList, projectList]);
+
+  return { ...stats, refresh: refreshStats };
 }

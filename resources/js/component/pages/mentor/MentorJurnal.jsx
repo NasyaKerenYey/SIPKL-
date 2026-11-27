@@ -18,6 +18,7 @@ import {
   approveJurnal,
   listJurnal,
   listPenempatan,
+  useMentorLiveSync,
 } from "../../../utils/mentorData";
 
 function Row({ label, bold = false, children }) {
@@ -44,6 +45,7 @@ const SEGMENT = (active) =>
 
 export default function MentorJurnal() {
   const mentor = getCurrentMentor();
+  useMentorLiveSync(mentor?.id);
   const [, refresh] = useReducer((x) => x + 1, 0);
   const [params, setParams] = useSearchParams();
   const { toastEl, showToast } = useToast();
@@ -73,8 +75,8 @@ export default function MentorJurnal() {
     setCatatan("");
   };
 
-  const confirmApprove = () => {
-    const res = approveJurnal(mentor.id, {
+  const confirmApprove = async () => {
+    const res = await approveJurnal(mentor.id, {
       tipe: target.tipe,
       id: target.id,
       catatan,

@@ -1,3 +1,6 @@
+import { api } from "./api";
+import { getToken } from "./auth";
+
 // Data mock guru pembimbing (disimpan di localStorage), pola sama dengan mentorData.jsx.
 // Saat backend (folder /server) siap, ganti isi fungsi-fungsi export di bawah dengan pemanggilan API.
 // Nama fungsi dan bentuk return sengaja dibuat stabil supaya halaman tidak perlu diubah.
@@ -307,9 +310,200 @@ function perkaya(s) {
 }
 
 /* Hanya siswa milik guru yang login yang boleh dibaca. */
-export const getSiswaGuru = (guruId) =>
-  SISWA.filter((s) => s.guruId === guruId).map(perkaya);
+const MOCK_GURU_IDS = new Set(["g1", "g2"]);
+const liveGuruSiswa = new Map();
+const inflightGuruSync = new Map();
+const guruCacheKey = (guruId) => `sipkl_guru_siswa_${guruId}`;
+
+const isDbGuru = (guruId) =>
+  Boolean(guruId && !MOCK_GURU_IDS.has(guruId) && getToken() && !getToken().endsWith(".dev"));
+
+function readGuruCache(guruId) {
+  if (liveGuruSiswa.has(guruId)) return liveGuruSiswa.get(guruId);
+  try {
+    const raw = sessionStorage.getItem(guruCacheKey(guruId));
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        liveGuruSiswa.set(guruId, parsed);
+        return parsed;
+      }
+    }
+  } catch {
+    /* abaikan */
+  }
+  return null;
+}
+
+function writeGuruCache(guruId, list) {
+  liveGuruSiswa.set(guruId, list);
+  try {
+    sessionStorage.setItem(guruCacheKey(guruId), JSON.stringify(list));
+  } catch {
+    /* abaikan */
+  }
+}
+
+export const isGuruInitialLoading = (guruId) =>
+  isDbGuru(guruId) && readGuruCache(guruId) === null;
+
+const mapPlacementStatusGuru = (st) => {
+  const s = String(st || "").toLowerCase();
+  if (s === "completed" || s === "selesai") return "Selesai";
+  if (s === "terminated" || s === "dihentikan") return "Dihentikan";
+  return "Aktif";
+};
+
+function mapGuruPlacements(guruId, rawPlacements, rawJournals = [], rawAttendance = []) {
+  return rawPlacements.map((p) => {
+    const status = mapPlacementStatusGuru(p.status);
+    const periode = {
+      mulai: p.start_date || p.pkl_period?.start_date || "2026-07-01",
+      selesai: p.end_date || p.pkl_period?.end_date || "2026-12-31",
+    };
+
+    const sum = p.attendance_summary || {};
+    const riwayatAbsen = rawAttendance
+      .filter((a) => String(a.placement_id) === String(p.id))
+      .map((a) => {
+        const ds = String(a.daily_status || "").toLowerCase();
+        const label =
+          ds === "present"
+            ? a.is_late
+              ? "Terlambat"
+              : "Tepat Waktu"
+            : ds === "sick"
+            ? "Sakit (Sah)"
+            : ds === "leave"
+            ? "Izin (Sah)"
+            : "Alpa";
+        return {
+          tanggal: a.local_date || a.attendance_date || a.date || "-",
+          masuk: a.check_in?.timestamp ? String(a.check_in.timestamp).slice(11, 16) : "-",
+          pulang: a.check_out?.timestamp ? String(a.check_out.timestamp).slice(11, 16) : "-",
+          status: label,
+        };
+      });
+
+    const jurnalSiswa = rawJournals.filter(
+      (j) => String(j.placement_id) === String(p.id)
+    );
+    const disetujuiCount = jurnalSiswa.length
+      ? jurnalSiswa.filter((j) => j.status === "approved").length
+      : Math.max(0, (p.total_journals_count ?? 0) - (p.pending_journals_count ?? 0));
+    const menungguCount = jurnalSiswa.length
+      ? jurnalSiswa.filter((j) => j.status === "pending").length
+      : p.pending_journals_count ?? 0;
+
+    const absensi = {
+      riwayat: riwayatAbsen,
+      ringkasan: {
+        hadir: sum.hadir ?? 0,
+        terlambat: riwayatAbsen.filter((r) => r.status === "Terlambat").length,
+        sakit: sum.sakit ?? 0,
+        izin: sum.izin ?? 0,
+        alpa: sum.alpha ?? 0,
+      },
+    };
+
+    const perhatian = [];
+    if (status === "Aktif") {
+      if (absensi.ringkasan.alpa > 0) perhatian.push(`${absensi.ringkasan.alpa}x alpa`);
+      if (absensi.ringkasan.terlambat >= 2) perhatian.push(`${absensi.ringkasan.terlambat}x terlambat`);
+      if (menungguCount >= 3) perhatian.push(`${menungguCount} jurnal belum diverifikasi`);
+    }
+
+    return {
+      id: String(p.id),
+      placementId: p.id,
+      siswaId: p.siswa_id,
+      nama: p.siswa?.nama || "Siswa PKL",
+      nisn: p.siswa?.nis || "-",
+      kelas: p.siswa?.jurusan || "XII",
+      guruId,
+      perusahaan: {
+        nama: p.perusahaan?.nama || "-",
+        alamat: p.perusahaan?.alamat || "-",
+        kota: "",
+      },
+      mentor: {
+        nama: p.mentor?.nama || "-",
+        telp: p.mentor?.no_telp || "-",
+      },
+      periode,
+      status,
+      absensi,
+      jurnal: {
+        disetujui: disetujuiCount,
+        menunggu: menungguCount,
+        terbaru: jurnalSiswa.slice(0, 5).map((j) => ({
+          tanggal: j.local_date || j.journal_date || j.date || "-",
+          kegiatan: j.description || j.activity || j.title || "-",
+          status: j.status === "approved" ? "Disetujui" : "Menunggu",
+        })),
+      },
+      nilai: { status: "Belum Diisi", aspek: [], revisi: 0 },
+      perhatian,
+      progress: progressPkl(periode, status),
+    };
+  });
+}
+
+export async function syncGuruFromApi(guruId) {
+  if (!isDbGuru(guruId)) return false;
+  if (inflightGuruSync.has(guruId)) return inflightGuruSync.get(guruId);
+
+  const task = (async () => {
+    // Tahap 1: Ambil placements dulu agar dashboard & daftar siswa langsung muncul seketika
+    const pRes = await api("/api/teacher/placements");
+    if (!pRes.ok) return false;
+
+    const rawPlacements = Array.isArray(pRes.data?.data)
+      ? pRes.data.data
+      : Array.isArray(pRes.data)
+      ? pRes.data
+      : [];
+
+    writeGuruCache(guruId, mapGuruPlacements(guruId, rawPlacements));
+    notify();
+
+    // Tahap 2: Lengkapi detail jurnal & absensi di latar belakang
+    const [jRes, aRes] = await Promise.all([
+      api("/api/teacher/journals").catch(() => ({ ok: false })),
+      api("/api/teacher/attendance").catch(() => ({ ok: false })),
+    ]);
+
+    const rawJournals = Array.isArray(jRes?.data?.data)
+      ? jRes.data.data
+      : Array.isArray(jRes?.data)
+      ? jRes.data
+      : [];
+    const rawAttendance = Array.isArray(aRes?.data?.data)
+      ? aRes.data.data
+      : Array.isArray(aRes?.data)
+      ? aRes.data
+      : [];
+
+    writeGuruCache(guruId, mapGuruPlacements(guruId, rawPlacements, rawJournals, rawAttendance));
+    notify();
+    return true;
+  })().finally(() => {
+    inflightGuruSync.delete(guruId);
+  });
+
+  inflightGuruSync.set(guruId, task);
+  return task;
+}
+
+export const getSiswaGuru = (guruId) => {
+  if (isDbGuru(guruId)) return readGuruCache(guruId) || [];
+  return SISWA.filter((s) => s.guruId === guruId).map(perkaya);
+};
+
 export const getSiswaById = (guruId, siswaId) => {
+  if (isDbGuru(guruId)) {
+    return (readGuruCache(guruId) || []).find((x) => String(x.id) === String(siswaId)) || null;
+  }
   const s = SISWA.find((x) => x.id === siswaId && x.guruId === guruId);
   return s ? perkaya(s) : null;
 };
@@ -419,6 +613,7 @@ const LAPORAN_SEED = [
 const loadLaporan = () => read(K_LAPORAN, LAPORAN_SEED);
 
 export function getLaporanGuru(guruId) {
+  if (isDbGuru(guruId)) return [];
   const milik = new Set(
     SISWA.filter((s) => s.guruId === guruId).map((s) => s.id),
   );

@@ -22,6 +22,7 @@ use App\Http\Controllers\Api\Mentor\AttendanceController as MentorAttendanceCont
 use App\Http\Controllers\Api\Mentor\DashboardController as MentorDashboardController;
 use App\Http\Controllers\Api\Mentor\JournalController as MentorJournalController;
 use App\Http\Controllers\Api\Mentor\LeaveController as MentorLeaveController;
+use App\Http\Controllers\Api\Mentor\PlacementController as MentorPlacementController;
 use App\Http\Controllers\Api\Mentor\ProjectController as MentorProjectController;
 use App\Http\Controllers\Api\Mentor\ScheduleController as MentorScheduleController;
 use App\Http\Controllers\Api\Student\AssessmentController as StudentAssessmentController;
@@ -35,6 +36,7 @@ use App\Http\Controllers\Api\Teacher\AssessmentController as TeacherAssessmentCo
 use App\Http\Controllers\Api\Teacher\AttendanceController as TeacherAttendanceController;
 use App\Http\Controllers\Api\Teacher\DashboardController as TeacherDashboardController;
 use App\Http\Controllers\Api\Teacher\JournalController as TeacherJournalController;
+use App\Http\Controllers\Api\Teacher\PlacementController as TeacherPlacementController;
 use App\Http\Controllers\Api\Teacher\ProjectController as TeacherProjectController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -49,6 +51,7 @@ Route::post('/v1/activate', [AuthController::class, 'activate'])->middleware('th
 Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::post('/v1/logout', [AuthController::class, 'logout']);
     Route::get('/v1/me', [AuthController::class, 'me']);
+    Route::patch('/v1/profile', [AuthController::class, 'updateProfile']);
     Route::post('/v1/change-password', [AuthController::class, 'changePassword']);
     Route::get('/files/{attachment}', [FileController::class, 'show']);
 });
@@ -131,6 +134,7 @@ Route::middleware(['auth:sanctum', 'active', 'role:siswa'])->prefix('student')->
 });
 
 Route::middleware(['auth:sanctum', 'active', 'role:mentor'])->prefix('mentor')->group(function () {
+    Route::get('placements', [MentorPlacementController::class, 'index']);
     Route::get('attendance', [MentorAttendanceController::class, 'index']);
     Route::patch('attendance/{attendanceDay}/validate', [MentorAttendanceController::class, 'validate']);
     Route::patch('attendance/{attendanceDay}/correct', [MentorAttendanceController::class, 'correct']);
@@ -164,6 +168,7 @@ Route::middleware(['auth:sanctum', 'active', 'role:mentor'])->prefix('mentor')->
 });
 
 Route::middleware(['auth:sanctum', 'active', 'role:guru'])->prefix('teacher')->group(function () {
+    Route::get('placements', [TeacherPlacementController::class, 'index']);
     Route::get('assessments', [TeacherAssessmentController::class, 'index']);
     Route::get('placements/{placement}/assessment', [TeacherAssessmentController::class, 'showByPlacement']);
     Route::put('assessments/{assessment}/scores/academic', [TeacherAssessmentController::class, 'submitAcademicScores']);

@@ -21,11 +21,22 @@ class PlacementResource extends JsonResource
             'status' => $this->status,
             'reason' => $this->reason,
             'created_at' => $this->created_at?->toIso8601String(),
-            'siswa' => $this->whenLoaded('siswa', fn() => new SiswaResource($this->siswa)),
-            'pkl_period' => $this->whenLoaded('pkl_period', fn() => new PklPeriodResource($this->pkl_period)),
-            'perusahaan' => $this->whenLoaded('perusahaan', fn() => new PerusahaanResource($this->perusahaan)),
-            'teacher' => $this->whenLoaded('teacher', fn() => new GuruResource($this->teacher)),
-            'mentor' => $this->whenLoaded('mentor', fn() => new MentorResource($this->mentor)),
+            'siswa' => $this->whenLoaded('siswa', fn () => new SiswaResource($this->siswa)),
+            'pkl_period' => $this->whenLoaded('pklPeriod', fn () => new PklPeriodResource($this->pklPeriod)),
+            'perusahaan' => $this->whenLoaded('perusahaan', fn () => new PerusahaanResource($this->perusahaan)),
+            'teacher' => $this->whenLoaded('teacher', fn () => new GuruResource($this->teacher)),
+            'mentor' => $this->whenLoaded('mentor', fn () => new MentorResource($this->mentor)),
+            'attendance_summary' => $this->whenLoaded('attendanceDays', function () {
+                return [
+                    'hadir' => $this->attendanceDays->where('daily_status', 'present')->count(),
+                    'izin' => $this->attendanceDays->where('daily_status', 'leave')->count(),
+                    'sakit' => $this->attendanceDays->where('daily_status', 'sick')->count(),
+                    'alpha' => $this->attendanceDays->where('daily_status', 'absent')->count(),
+                    'total' => $this->attendanceDays->count(),
+                ];
+            }),
+            'pending_journals_count' => $this->whenLoaded('journals', fn () => $this->journals->where('status', 'pending')->count()),
+            'total_journals_count' => $this->whenLoaded('journals', fn () => $this->journals->count()),
         ];
     }
 }

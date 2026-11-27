@@ -10,10 +10,6 @@ use App\Models\User;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\UserResource;
-use App\ModelsUser;
-use App\ServicesAuditLogger;
-use Illuminate\HttpRequest;
-use Illuminate\Support\FacadesHash;
 
 class AuthController extends Controller
 {
@@ -62,7 +58,7 @@ class AuthController extends Controller
             'success' => true,
             'message' => 'Login berhasil',
             'data' => [
-                'user' => new UserResource($user->load('siswa', 'guru', 'mentor', 'admin')),
+                'user' => new UserResource($user->load('siswa', 'guru.sekolah', 'mentor.perusahaan', 'admin')),
                 'token' => $token,
             ],
         ], 200);
@@ -173,7 +169,7 @@ class AuthController extends Controller
             'success' => true,
             'message' => 'Aktivasi akun berhasil. Selamat datang di SIPKL!',
             'data' => [
-                'user' => new UserResource($user->fresh()->load('siswa', 'guru', 'mentor', 'admin')),
+                'user' => new UserResource($user->fresh()->load('siswa', 'guru.sekolah', 'mentor.perusahaan', 'admin')),
                 'token' => $token,
             ],
         ], 200);
@@ -219,7 +215,7 @@ class AuthController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Kata sandi berhasil diperbarui.',
-            'data' => new UserResource($user->fresh()->load('siswa', 'guru', 'mentor', 'admin')),
+            'data' => new UserResource($user->fresh()->load('siswa', 'guru.sekolah', 'mentor.perusahaan', 'admin')),
         ], 200);
     }
 
@@ -233,11 +229,33 @@ class AuthController extends Controller
         ], 200);
     }
 
+    public function updateProfile(Request $request)
+    {
+        $validated = $request->validate([
+            'no_telp' => ['required', 'string', 'max:25'],
+        ]);
+
+        $user = $request->user();
+        if ($user->role === 'guru' && $user->guru) {
+            $user->guru->update(['no_telp' => trim($validated['no_telp'])]);
+        } elseif ($user->role === 'mentor' && $user->mentor) {
+            $user->mentor->update(['no_telp' => trim($validated['no_telp'])]);
+        } elseif ($user->role === 'siswa' && $user->siswa) {
+            $user->siswa->update(['no_telp' => trim($validated['no_telp'])]);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Profil berhasil diperbarui.',
+            'data' => new UserResource($user->fresh()->load('siswa', 'guru.sekolah', 'mentor.perusahaan', 'admin')),
+        ], 200);
+    }
+
     public function me(Request $request)
     {
         return response()->json([
             'success' => true,
-            'data' => new UserResource($request->user()->load('siswa', 'guru', 'mentor', 'admin')),
+            'data' => new UserResource($request->user()->load('siswa', 'guru.sekolah', 'mentor.perusahaan', 'admin')),
         ], 200);
     }
 }
