@@ -63,15 +63,68 @@ class AttendanceController extends Controller
             'note' => ['nullable', 'string', 'max:500'],
         ]);
 
+        $note = trim((string) ($request->note ?? ''));
+        if ($request->decision === 'rejected') {
+            $reason = $note !== '' ? $note : 'Bukti kehadiran ditolak mentor.';
+            $note = str_starts_with($reason, '[Ditolak]') ? $reason : "[Ditolak] {$reason}";
+        }
+
         $attendanceDay->update([
             'review_status' => $request->decision === 'validated' ? 'validated' : 'pending',
-            'mentor_note' => $request->note,
+            'mentor_note' => $note !== '' ? $note : null,
             'reviewed_at' => now(),
         ]);
 
         return response()->json([
             'message' => 'Attendance review submitted',
             'data' => new AttendanceDayResource($attendanceDay->fresh()),
+        ], 200);
+    }
+
+    public function bulkValidate(Request $request)
+    {
+        $user = $request->user();
+        $mentor = $user->mentor;
+
+        if (!$mentor) {
+            return response()->json(['message' => 'Mentor profile not found'], 404);
+        }
+
+        $request->validate([
+            'placement_id' => ['nullable', 'integer'],
+            'note' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $query = AttendanceDay::query()
+            ->whereHas('placement', function ($q) use ($mentor) {
+                $q->where('mentor_id', $mentor->id)
+                    ->where('status', 'active');
+            })
+            ->where('review_status', 'pending')
+            ->where(function ($q) {
+                $q->whereNull('mentor_note')
+                    ->orWhere('mentor_note', 'not like', '[Ditolak]%');
+            });
+
+        if ($request->filled('placement_id')) {
+            $query->where('placement_id', $request->integer('placement_id'));
+        }
+
+        $note = trim((string) ($request->input('note') ?? ''));
+        $records = $query->get();
+        $count = $records->count();
+
+        foreach ($records as $record) {
+            $record->update([
+                'review_status' => 'validated',
+                'mentor_note' => $note !== '' ? $note : $record->mentor_note,
+                'reviewed_at' => now(),
+            ]);
+        }
+
+        return response()->json([
+            'message' => "{$count} attendance records validated",
+            'validated_count' => $count,
         ], 200);
     }
 

@@ -127,6 +127,24 @@ const normalizeAttendancePayload = (payload) => {
       row.foto ||
       undefined;
 
+    const outLat = row.check_out?.latitude ?? row.check_out_lat;
+    const outLng = row.check_out?.longitude ?? row.check_out_lng;
+    const outJarakM = row.check_out?.distance_meters ?? row.check_out_distance;
+    const checkOutLocation =
+      outLat != null && outLng != null && Number.isFinite(Number(outLat)) && Number.isFinite(Number(outLng))
+        ? {
+            lat: Number(outLat),
+            lng: Number(outLng),
+            jarakM: outJarakM != null ? Number(outJarakM) : undefined,
+          }
+        : undefined;
+
+    const checkOutPhoto =
+      row.checkout_photo_url ||
+      (row.checkout_evidence_id ? `/api/files/${row.checkout_evidence_id}` : undefined) ||
+      row.pulang?.photo ||
+      undefined;
+
     mapped[key] = {
       id: row.id,
       status,
@@ -142,6 +160,8 @@ const normalizeAttendancePayload = (payload) => {
             time: checkOutTime,
             cepat: Boolean(row.early_leave_requested || row.pulang?.cepat),
             alasan: row.early_leave_reason || row.pulang?.alasan || "",
+            photo: checkOutPhoto,
+            location: checkOutLocation,
           }
         : undefined,
     };

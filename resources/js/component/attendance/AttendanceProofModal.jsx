@@ -39,6 +39,14 @@ function AttendanceProofModal({ open, onClose, dateKey, record }) {
     ? `https://www.google.com/maps?q=${Number(loc.lat)},${Number(loc.lng)}`
     : null;
 
+  const outPhoto = record.pulang?.photo || null;
+  const outLoc = record.pulang?.location;
+  const hasOutCoords =
+    outLoc && Number.isFinite(Number(outLoc.lat)) && Number.isFinite(Number(outLoc.lng));
+  const outMapUrl = hasOutCoords
+    ? `https://www.google.com/maps?q=${Number(outLoc.lat)},${Number(outLoc.lng)}`
+    : null;
+
   const content = (
     <div
       className="fixed inset-0 z-[75] bg-slate-900/65 backdrop-blur-[1px] flex items-center justify-center p-4"
@@ -72,32 +80,44 @@ function AttendanceProofModal({ open, onClose, dateKey, record }) {
           </button>
         </div>
 
-        {/* Foto Bukti */}
-        <div className="rounded-2xl overflow-hidden border border-slate-200 bg-slate-950 aspect-[4/3] flex items-center justify-center relative">
-          {record.photo ? (
-            <>
+        {/* Foto Bukti Masuk & Pulang */}
+        <div className={outPhoto ? "grid grid-cols-1 sm:grid-cols-2 gap-2.5" : ""}>
+          <div className="rounded-2xl overflow-hidden border border-slate-200 bg-slate-950 aspect-[4/3] flex items-center justify-center relative">
+            {record.photo ? (
+              <>
+                <AuthImage
+                  src={record.photo}
+                  alt={`Bukti ${record.status}`}
+                  className="w-full h-full object-cover"
+                />
+                <span className="absolute bottom-2.5 left-2.5 bg-slate-900/80 text-white text-[10px] font-semibold px-2.5 py-1 rounded-lg backdrop-blur-xs">
+                  {isHadir ? "Selfie Masuk" : "Dokumen Bukti"} • {record.time || "-"} WIB
+                </span>
+              </>
+            ) : (
+              <div className="text-center px-6 py-8 text-slate-400 space-y-1.5">
+                <ImageOff className="w-8 h-8 mx-auto text-slate-500" />
+                <p className="text-xs font-semibold text-slate-300">
+                  {isAlpa
+                    ? "Tidak ada foto bukti (Tidak hadir)"
+                    : record.adaFoto
+                    ? "Foto tersimpan sebelum pratinjau lokal diaktifkan"
+                    : "Foto bukti belum tersedia"}
+                </p>
+              </div>
+            )}
+          </div>
+
+          {outPhoto && (
+            <div className="rounded-2xl overflow-hidden border border-slate-200 bg-slate-950 aspect-[4/3] flex items-center justify-center relative">
               <AuthImage
-                src={record.photo}
-                alt={`Bukti ${record.status}`}
+                src={outPhoto}
+                alt="Bukti Absen Pulang"
                 className="w-full h-full object-cover"
               />
-              <span className="absolute bottom-2.5 left-2.5 bg-slate-900/75 text-white text-[10px] font-semibold px-2.5 py-1 rounded-lg backdrop-blur-xs">
-                {isHadir ? "Foto Selfie Kehadiran" : "Foto Dokumen Bukti"} • {record.time || "-"} WIB
+              <span className="absolute bottom-2.5 left-2.5 bg-emerald-950/85 text-emerald-100 text-[10px] font-semibold px-2.5 py-1 rounded-lg backdrop-blur-xs">
+                Selfie Pulang • {record.pulang?.time || "-"} WIB
               </span>
-            </>
-          ) : (
-            <div className="text-center px-6 py-8 text-slate-400 space-y-1.5">
-              <ImageOff className="w-8 h-8 mx-auto text-slate-500" />
-              <p className="text-xs font-semibold text-slate-300">
-                {isAlpa
-                  ? "Tidak ada foto bukti (Tidak hadir)"
-                  : record.adaFoto
-                  ? "Foto tersimpan sebelum pratinjau lokal diaktifkan"
-                  : "Foto bukti belum tersedia"}
-              </p>
-              <p className="text-[11px] text-slate-500">
-                Absensi baru otomatis menampilkan foto bukti di sini.
-              </p>
             </div>
           )}
         </div>
@@ -152,7 +172,7 @@ function AttendanceProofModal({ open, onClose, dateKey, record }) {
           {isHadir && (
             <div className="flex items-start justify-between gap-3 border-t border-slate-200/70 pt-2.5">
               <span className="text-slate-500 font-medium flex items-center gap-1.5 shrink-0">
-                <MapPin className="w-3.5 h-3.5 text-emerald-600" /> Titik Lokasi
+                <MapPin className="w-3.5 h-3.5 text-emerald-600" /> Lokasi Masuk
               </span>
               <div className="text-right">
                 {hasCoords ? (
@@ -184,6 +204,34 @@ function AttendanceProofModal({ open, onClose, dateKey, record }) {
                 ) : (
                   <span className="text-slate-500 font-medium">Tercatat saat absen</span>
                 )}
+              </div>
+            </div>
+          )}
+
+          {isHadir && hasOutCoords && (
+            <div className="flex items-start justify-between gap-3 border-t border-slate-200/70 pt-2.5">
+              <span className="text-slate-500 font-medium flex items-center gap-1.5 shrink-0">
+                <MapPin className="w-3.5 h-3.5 text-sky-600" /> Lokasi Pulang
+              </span>
+              <div className="text-right">
+                <p className="font-semibold text-slate-800 tabular-nums">
+                  {Number(outLoc.lat).toFixed(5)}, {Number(outLoc.lng).toFixed(5)}
+                </p>
+                <div className="flex items-center justify-end gap-2 mt-0.5">
+                  {outLoc.jarakM != null && (
+                    <span className="text-[11px] text-slate-400">
+                      Jarak {outLoc.jarakM} m
+                    </span>
+                  )}
+                  <a
+                    href={outMapUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 hover:underline"
+                  >
+                    Buka Peta <ExternalLink className="w-3 h-3" />
+                  </a>
+                </div>
               </div>
             </div>
           )}

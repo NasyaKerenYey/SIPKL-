@@ -14,6 +14,7 @@ import {
   REKOMENDASI,
   simulasiMentorKirimData,
   STATUS_KEPUTUSAN,
+  syncGuruFromApi,
   teruskanKeAdmin,
 } from "../../../utils/guruData";
 import {
@@ -239,9 +240,10 @@ export default function GuruLapor() {
 
   const muat = useCallback(() => setDaftar(getLaporanGuru(akun.id)), [akun.id]);
   useEffect(() => {
+    if (akun?.id) syncGuruFromApi(akun.id);
     window.addEventListener("guru-data-changed", muat);
     return () => window.removeEventListener("guru-data-changed", muat);
-  }, [muat]);
+  }, [akun?.id, muat]);
 
   const siswaId = params.get("siswa");
   const dasar = siswaId ? daftar.filter((l) => l.siswaId === siswaId) : daftar;
@@ -297,12 +299,12 @@ export default function GuruLapor() {
     show(r.ok ? "Simulasi: mentor mengirim data." : r.error, r.ok ? "success" : "error");
   };
 
-  const kirim = (e) => {
+  const kirim = async (e) => {
     e.preventDefault();
     if (!terpilih) return;
 
     if (mode === "minta") {
-      const r = mintaDataTambahan(akun.id, terpilih.id, teks);
+      const r = await mintaDataTambahan(akun.id, terpilih.id, teks);
       if (!r.ok) return setError(r.error);
       show("Permintaan bukti tambahan dikirim ke mentor.");
       tutup();
@@ -313,10 +315,10 @@ export default function GuruLapor() {
       if (!rekom) return setError("Pilih rekomendasi tindak lanjut terlebih dahulu.");
       const sudahHubungi = terpilih.timeline.some((t) => t.tipe === "hubungi_siswa");
       if (!sudahHubungi) {
-        const rCatat = catatHubungiSiswa(akun.id, terpilih.id, teks);
+        const rCatat = await catatHubungiSiswa(akun.id, terpilih.id, teks);
         if (!rCatat.ok) return setError(rCatat.error);
       }
-      const rTerus = teruskanKeAdmin(akun.id, terpilih.id, {
+      const rTerus = await teruskanKeAdmin(akun.id, terpilih.id, {
         rekomendasi: rekom,
         catatan: teks,
       });

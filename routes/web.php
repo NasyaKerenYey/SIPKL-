@@ -18,6 +18,7 @@ Route::inertia('/info', 'Info');
 
 // Mentor
 Route::inertia('/mentor', 'mentor/MentorSiswa');
+Route::inertia('/mentor/absensi', 'mentor/MentorAbsensi');
 Route::inertia('/mentor/jurnal', 'mentor/MentorJurnal');
 Route::inertia('/mentor/nilai', 'mentor/MentorNilai');
 Route::inertia('/mentor/lapor', 'mentor/MentorLapor');

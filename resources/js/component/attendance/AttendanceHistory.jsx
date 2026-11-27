@@ -45,7 +45,8 @@ function AttendanceHistory({ history, limit }) {
                       {rec.status === "ALPA" ? "Tidak Hadir - ALPA" : `Absen Masuk - ${rec.status}`}
                     </h4>
                     <p className="text-[10px] sm:text-xs text-slate-400 truncate">
-                      {formatLongDate(key)} • {rec.time ? `${rec.time} WIB` : "Tidak absen"}
+                      {formatLongDate(key)} • {rec.time ? `Masuk ${rec.time} WIB` : "Tidak absen"}
+                      {rec.pulang?.time ? ` • Pulang ${rec.pulang.time} WIB` : ""}
                     </p>
                     {rec.menitTerlambat > 0 && (
                       <p className="mt-1 text-[11px] font-semibold text-amber-700">
@@ -93,7 +94,18 @@ function AttendanceHistory({ history, limit }) {
                       {formatLongDate(key)}
                     </td>
                     <td className="py-3 px-4 text-slate-500 whitespace-nowrap font-medium">
-                      {rec.time ? `${rec.time} WIB` : "Tidak absen"}
+                      {rec.time ? (
+                        <div className="space-y-0.5">
+                          <p>Masuk: {rec.time} WIB</p>
+                          {rec.pulang?.time && (
+                            <p className="text-[11px] text-emerald-700 font-semibold">
+                              Pulang: {rec.pulang.time} WIB
+                            </p>
+                          )}
+                        </div>
+                      ) : (
+                        "Tidak absen"
+                      )}
                     </td>
                     <td className="py-3 px-4 whitespace-nowrap">
                       <span className={`px-2.5 py-1 font-bold text-[11px] rounded-lg inline-block ${STATUS[rec.status]?.badge || "bg-slate-100 text-slate-600"}`}>

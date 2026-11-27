@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\Admin\MentorController;
 use App\Http\Controllers\Api\Admin\PerusahaanController;
 use App\Http\Controllers\Api\Admin\PklPeriodController;
 use App\Http\Controllers\Api\Admin\PlacementController;
+use App\Http\Controllers\Api\Admin\ReportController as AdminReportController;
 use App\Http\Controllers\Api\Admin\ProjectController as AdminProjectController;
 use App\Http\Controllers\Api\Admin\ScheduleController as AdminScheduleController;
 use App\Http\Controllers\Api\Admin\SekolahController;
@@ -23,6 +24,7 @@ use App\Http\Controllers\Api\Mentor\DashboardController as MentorDashboardContro
 use App\Http\Controllers\Api\Mentor\JournalController as MentorJournalController;
 use App\Http\Controllers\Api\Mentor\LeaveController as MentorLeaveController;
 use App\Http\Controllers\Api\Mentor\PlacementController as MentorPlacementController;
+use App\Http\Controllers\Api\Mentor\ReportController as MentorReportController;
 use App\Http\Controllers\Api\Mentor\ProjectController as MentorProjectController;
 use App\Http\Controllers\Api\Mentor\ScheduleController as MentorScheduleController;
 use App\Http\Controllers\Api\Student\AssessmentController as StudentAssessmentController;
@@ -37,6 +39,7 @@ use App\Http\Controllers\Api\Teacher\AttendanceController as TeacherAttendanceCo
 use App\Http\Controllers\Api\Teacher\DashboardController as TeacherDashboardController;
 use App\Http\Controllers\Api\Teacher\JournalController as TeacherJournalController;
 use App\Http\Controllers\Api\Teacher\PlacementController as TeacherPlacementController;
+use App\Http\Controllers\Api\Teacher\ReportController as TeacherReportController;
 use App\Http\Controllers\Api\Teacher\ProjectController as TeacherProjectController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -100,6 +103,9 @@ Route::middleware(['auth:sanctum', 'active', 'role:admin'])->prefix('admin')->gr
     Route::get('projects/{project}', [AdminProjectController::class, 'show']);
 
     Route::get('audit-logs', [AdminAuditLogController::class, 'index']);
+    Route::get('reports', [AdminReportController::class, 'index']);
+    Route::post('reports/{report}/decide', [AdminReportController::class, 'decide']);
+
     Route::get('dashboard', [AdminDashboardController::class, 'index']);
 });
 
@@ -137,6 +143,7 @@ Route::middleware(['auth:sanctum', 'active', 'role:mentor'])->prefix('mentor')->
     Route::get('placements', [MentorPlacementController::class, 'index']);
     Route::get('attendance', [MentorAttendanceController::class, 'index']);
     Route::patch('attendance/{attendanceDay}/validate', [MentorAttendanceController::class, 'validate']);
+    Route::post('attendance/bulk-validate', [MentorAttendanceController::class, 'bulkValidate']);
     Route::patch('attendance/{attendanceDay}/correct', [MentorAttendanceController::class, 'correct']);
 
     Route::get('leave-requests', [MentorLeaveController::class, 'index']);
@@ -164,6 +171,10 @@ Route::middleware(['auth:sanctum', 'active', 'role:mentor'])->prefix('mentor')->
     Route::get('projects', [MentorProjectController::class, 'index']);
     Route::get('projects/{project}', [MentorProjectController::class, 'show']);
 
+    Route::get('reports', [MentorReportController::class, 'index']);
+    Route::post('reports', [MentorReportController::class, 'store']);
+    Route::post('reports/{report}/additional-data', [MentorReportController::class, 'sendAdditionalData']);
+
     Route::get('dashboard', [MentorDashboardController::class, 'index']);
 });
 
@@ -180,6 +191,10 @@ Route::middleware(['auth:sanctum', 'active', 'role:guru'])->prefix('teacher')->g
 
     Route::get('projects', [TeacherProjectController::class, 'index']);
     Route::get('projects/{project}', [TeacherProjectController::class, 'show']);
+
+    Route::get('reports', [TeacherReportController::class, 'index']);
+    Route::post('reports/{report}/request-data', [TeacherReportController::class, 'requestAdditionalData']);
+    Route::post('reports/{report}/forward', [TeacherReportController::class, 'forwardToAdmin']);
 
     Route::get('dashboard', [TeacherDashboardController::class, 'index']);
 });

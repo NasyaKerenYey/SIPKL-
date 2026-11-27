@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { Link } from '../../../utils/router';
-import { FileText, Lock, MapPin, Users } from "lucide-react";
+import { Link } from "../../../utils/router";
+import { CheckCheck, FileText, Lock, MapPin, Users } from "lucide-react";
 import MentorLayout from "../../layout/MentorLayout";
-import { Badge, EmptyState, Modal, formatTanggalPendek } from "../../mentor/ui";
-import { STATUS, formatLongDate } from "../../../utils/attendance";
+import { Badge, EmptyState, formatTanggalPendek } from "../../mentor/ui";
+import useToast from "../../../hooks/useToast";
+import { STATUS } from "../../../utils/attendance";
 import { getCurrentMentor } from "../../../utils/mentorAuth";
 import {
   countJurnalMenunggu,
@@ -11,6 +12,7 @@ import {
   listPenempatan,
   statistikAbsensi,
   useMentorLiveSync,
+  verifyAllAbsensi,
 } from "../../../utils/mentorData";
 
 const statusPenempatan = (p) => {
@@ -21,9 +23,18 @@ const statusPenempatan = (p) => {
   return { tone: "rose", label: p.status };
 };
 
-function SiswaCard({ p, mentorId, onAbsensi }) {
-  const stats = statistikAbsensi(listAbsensi(mentorId, p.id));
-  const pending = countJurnalMenunggu(mentorId, p.id);
+const isItemPendingVerify = (a) =>
+  a.status !== "ALPA" &&
+  (a.verifikasi === "Menunggu Verifikasi" ||
+    a.verifikasi === "Menunggu Persetujuan" ||
+    a.leaveRequest?.status === "pending" ||
+    a.earlyLeaveRequest?.status === "pending");
+
+function SiswaCard({ p, mentorId }) {
+  const absensiList = listAbsensi(mentorId, p.id);
+  const stats = statistikAbsensi(absensiList);
+  const pendingAbsen = absensiList.filter(isItemPendingVerify).length;
+  const pendingJurnal = countJurnalMenunggu(mentorId, p.id);
   const st = statusPenempatan(p);
 
   return (
@@ -58,21 +69,25 @@ function SiswaCard({ p, mentorId, onAbsensi }) {
       </div>
 
       <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 pt-1">
-        <button
-          type="button"
-          onClick={() => onAbsensi(p)}
-          className="w-full sm:w-auto px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer text-center"
+        <Link
+          to={`/mentor/absensi?siswa=${p.id}`}
+          className="w-full sm:w-auto px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-50 inline-flex items-center justify-center gap-1.5"
         >
-          Lihat absensi
-        </button>
+          <span>Lihat & Verifikasi Absensi</span>
+          {pendingAbsen > 0 && (
+            <span className="bg-amber-400 text-slate-900 rounded-full px-1.5 py-0.5 text-[10px] font-extrabold">
+              {pendingAbsen} perlu cek
+            </span>
+          )}
+        </Link>
         <Link
           to={`/mentor/jurnal?siswa=${p.id}`}
           className="w-full sm:w-auto px-3.5 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5"
         >
           <FileText className="w-3.5 h-3.5" /> Jurnal
-          {pending > 0 && (
+          {pendingJurnal > 0 && (
             <span className="bg-yellow-400 text-slate-900 rounded-full px-1.5 text-[10px]">
-              {pending} menunggu
+              {pendingJurnal} menunggu
             </span>
           )}
         </Link>
@@ -89,17 +104,41 @@ function SiswaCard({ p, mentorId, onAbsensi }) {
 export default function MentorSiswa() {
   const mentor = getCurrentMentor();
   useMentorLiveSync(mentor?.id);
+  const { toastEl, showToast } = useToast();
   const daftar = listPenempatan(mentor.id);
   const aktif = daftar.filter((p) => !p.terkunci);
   const riwayat = daftar.filter((p) => p.terkunci);
 
-  const [absensiOf, setAbsensiOf] = useState(null);
-  const [foto, setFoto] = useState(null);
+  const [submittingBulk, setSubmittingBulk] = useState(false);
+
+  const totalPendingAll = aktif.reduce(
+    (sum, p) => sum + listAbsensi(mentor.id, p.id).filter(isItemPendingVerify).length,
+    0
+  );
+
+  const handleBulkVerifyAll = async () => {
+    setSubmittingBulk(true);
+    try {
+      const res = await verifyAllAbsensi(mentor.id, null);
+      if (res.ok) {
+        showToast(
+          res.count > 0
+            ? `Berhasil memverifikasi ${res.count} data absensi.`
+            : "Semua absensi sudah terverifikasi."
+        );
+      } else {
+        showToast(res.message || "Gagal memverifikasi semua absensi.", "error");
+      }
+    } finally {
+      setSubmittingBulk(false);
+    }
+  };
 
   return (
     <MentorLayout
       title="Siswa PKL"
-      subtitle="Hanya siswa yang ditempatkan admin di perusahaanmu yang tampil di sini."
+      subtitle="Periksa bukti foto selfie, koordinat GPS, jarak dari lokasi perusahaan, dan verifikasi kehadiran siswa."
+      toastEl={toastEl}
     >
       <section className="bg-white p-4 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-100 shadow-xs flex items-start gap-3">
         <MapPin className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
@@ -112,9 +151,26 @@ export default function MentorSiswa() {
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-sm sm:text-base font-bold text-slate-900">
-          Siswa aktif ({aktif.length})
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm sm:text-base font-bold text-slate-900">
+            Siswa aktif ({aktif.length})
+          </h2>
+          {totalPendingAll > 0 && (
+            <button
+              type="button"
+              disabled={submittingBulk}
+              onClick={handleBulkVerifyAll}
+              className="px-3.5 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50"
+            >
+              <CheckCheck className="w-4 h-4" />
+              <span>
+                {submittingBulk
+                  ? "Memverifikasi..."
+                  : `Verifikasi Semua (${totalPendingAll})`}
+              </span>
+            </button>
+          )}
+        </div>
         {aktif.length === 0 ? (
           <EmptyState
             icon={Users}
@@ -124,12 +180,7 @@ export default function MentorSiswa() {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {aktif.map((p) => (
-              <SiswaCard
-                key={p.id}
-                p={p}
-                mentorId={mentor.id}
-                onAbsensi={setAbsensiOf}
-              />
+              <SiswaCard key={p.id} p={p} mentorId={mentor.id} />
             ))}
           </div>
         )}
@@ -142,91 +193,10 @@ export default function MentorSiswa() {
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {riwayat.map((p) => (
-              <SiswaCard
-                key={p.id}
-                p={p}
-                mentorId={mentor.id}
-                onAbsensi={setAbsensiOf}
-              />
+              <SiswaCard key={p.id} p={p} mentorId={mentor.id} />
             ))}
           </div>
         </section>
-      )}
-
-      {absensiOf && (
-        <Modal
-          title={`Absensi - ${absensiOf.siswa.nama}`}
-          onClose={() => setAbsensiOf(null)}
-          wide
-        >
-          <p className="text-[11px] text-slate-500 mb-4">
-            Hanya untuk dilihat. Absensi diisi siswa sendiri (hadir wajib
-            selfie, sakit/izin wajib keterangan), dan status alpa diisi otomatis
-            oleh sistem.
-          </p>
-          {(() => {
-            const list = listAbsensi(mentor.id, absensiOf.id);
-            if (!list.length)
-              return (
-                <p className="text-xs text-slate-500">
-                  Belum ada data absensi.
-                </p>
-              );
-            return (
-              <ul className="space-y-2">
-                {list.map((a) => (
-                  <li
-                    key={a.tanggal}
-                    className="flex items-start sm:items-center justify-between gap-2.5 sm:gap-3 border border-slate-100 rounded-2xl p-3"
-                  >
-                    <div className="flex-1 min-w-0">
-                      <p className="text-xs font-bold text-slate-800">
-                        {formatLongDate(a.tanggal)}
-                      </p>
-                      {a.status !== "ALPA" && (
-                        <p className="text-[11px] text-slate-500">
-                          Pukul {a.time}
-                        </p>
-                      )}
-                      {a.note && (
-                        <p className="text-[11px] text-slate-600 mt-1 break-words">
-                          {a.note}
-                        </p>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span
-                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap ${STATUS[a.status].badge}`}
-                      >
-                        {a.status}
-                      </span>
-                      {a.photo && (
-                        <button
-                          type="button"
-                          onClick={() => setFoto(a.photo)}
-                          aria-label="Lihat foto selfie"
-                          className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl overflow-hidden border border-slate-200 cursor-pointer shrink-0"
-                        >
-                          <img
-                            src={a.photo}
-                            alt="Selfie absensi"
-                            className="w-full h-full object-cover"
-                          />
-                        </button>
-                      )}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            );
-          })()}
-        </Modal>
-      )}
-
-      {foto && (
-        <Modal title="Foto selfie absensi" onClose={() => setFoto(null)}>
-          <img src={foto} alt="Selfie absensi" className="w-full rounded-2xl" />
-        </Modal>
       )}
     </MentorLayout>
   );

@@ -15,6 +15,7 @@ import {
   LAPORAN_ERRORS,
   createLaporan,
   devSetStatusLaporan,
+  isDbMentor,
   kirimDataTambahan,
   listLaporan,
   listPenempatan,
@@ -60,33 +61,44 @@ export default function MentorLapor() {
   });
   const [tambah, setTambah] = useState(null); // laporan yang akan ditambah datanya
   const [teks, setTeks] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  const kirim = (e) => {
+  const kirim = async (e) => {
     e.preventDefault();
     if (!form.penempatanId)
       return showToast("Pilih siswa yang dilaporkan.", "error");
-    const res = createLaporan(mentor.id, form);
-    if (!res.ok)
-      return showToast(
-        LAPORAN_ERRORS[res.reason] ?? "Gagal mengirim laporan.",
-        "error",
-      );
-    setForm({ penempatanId: "", jenis: "Masalah", uraian: "" });
-    showToast("Laporan terkirim ke guru pembimbing.");
-    refresh();
+    setSubmitting(true);
+    try {
+      const res = await createLaporan(mentor.id, form);
+      if (!res.ok)
+        return showToast(
+          res.message ?? LAPORAN_ERRORS[res.reason] ?? "Gagal mengirim laporan.",
+          "error",
+        );
+      setForm({ penempatanId: "", jenis: "Masalah", uraian: "" });
+      showToast("Laporan terkirim ke guru pembimbing.");
+      refresh();
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const kirimTambahan = () => {
-    const res = kirimDataTambahan(mentor.id, tambah.id, teks);
-    if (res.ok) showToast("Data tambahan terkirim ke guru.");
-    else
-      showToast(
-        LAPORAN_ERRORS[res.reason] ?? "Gagal mengirim data tambahan.",
-        "error",
-      );
-    setTambah(null);
-    setTeks("");
-    refresh();
+  const kirimTambahan = async () => {
+    setSubmitting(true);
+    try {
+      const res = await kirimDataTambahan(mentor.id, tambah.id, teks);
+      if (res.ok) showToast("Data tambahan terkirim ke guru.");
+      else
+        showToast(
+          res.message ?? LAPORAN_ERRORS[res.reason] ?? "Gagal mengirim data tambahan.",
+          "error",
+        );
+      setTambah(null);
+      setTeks("");
+      refresh();
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -177,9 +189,10 @@ export default function MentorLapor() {
             <div className="flex justify-end">
               <button
                 type="submit"
-                className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold active:scale-95 transition-transform cursor-pointer"
+                disabled={submitting}
+                className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold active:scale-95 transition-transform cursor-pointer disabled:opacity-50"
               >
-                Kirim ke guru
+                {submitting ? "Mengirim..." : "Kirim ke guru"}
               </button>
             </div>
           </form>
@@ -239,7 +252,7 @@ export default function MentorLapor() {
             )}
 
             {/* Hanya saat development: meniru tindakan guru/admin untuk mencoba tampilan tiap status */}
-            {import.meta.env.DEV && (
+            {import.meta.env.DEV && !isDbMentor(mentor.id) && (
               <div className="border-t border-dashed border-slate-200 pt-3 flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
                 <span>Simulasi guru/admin (dev):</span>
                 <SelectField

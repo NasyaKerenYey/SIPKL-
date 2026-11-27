@@ -31,6 +31,7 @@ const JUDUL_HALAMAN = {
     Nilai: "Penilaian & Sertifikat",
     Info: "Informasi & Pedoman PKL",
     "mentor/MentorSiswa": "Daftar Siswa Bimbingan (Mentor)",
+    "mentor/MentorAbsensi": "Bukti & Verifikasi Absensi",
     "mentor/MentorJurnal": "Validasi Jurnal Siswa",
     "mentor/MentorNilai": "Input Penilaian Industri",
     "mentor/MentorLapor": "Laporan Kendala Siswa",

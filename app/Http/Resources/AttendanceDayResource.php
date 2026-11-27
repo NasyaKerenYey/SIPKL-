@@ -2,6 +2,8 @@
 
 namespace App\Http\Resources;
 
+use App\Models\Attachment;
+use App\Models\AttendanceDay;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -10,6 +12,16 @@ class AttendanceDayResource extends JsonResource
     public function toArray(Request $request): array
     {
         $photoUrl = $this->evidence_id ? "/api/files/{$this->evidence_id}" : null;
+
+        $checkoutAttachment = null;
+        if ($this->check_out_at) {
+            $checkoutAttachment = Attachment::where("ownable_type", AttendanceDay::class)
+                ->where("ownable_id", $this->id)
+                ->when($this->evidence_id, fn ($q) => $q->where("id", "!=", $this->evidence_id))
+                ->orderByDesc("id")
+                ->first();
+        }
+        $checkoutPhotoUrl = $checkoutAttachment ? "/api/files/{$checkoutAttachment->id}" : null;
 
         return [
             'id' => $this->id,
@@ -39,6 +51,8 @@ class AttendanceDayResource extends JsonResource
             'evidence_id' => $this->evidence_id,
             'photo_url' => $photoUrl,
             'evidence_url' => $photoUrl,
+            'checkout_evidence_id' => $checkoutAttachment?->id,
+            'checkout_photo_url' => $checkoutPhotoUrl,
             'created_at' => $this->created_at->toIso8601String(),
             'updated_at' => $this->updated_at->toIso8601String(),
         ];

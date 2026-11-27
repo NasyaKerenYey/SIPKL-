@@ -1,7 +1,8 @@
 import GuruLayout from "../../layout/GuruLayout";
 import { useState } from "react";
 import { Link, useParams } from "../../../utils/router";
-import { ArrowLeft, BarChart3, History, Info, Lock } from "lucide-react";
+import { ArrowLeft, BarChart3, ExternalLink, Eye, History, Info, Lock, MapPin, X } from "lucide-react";
+import AuthImage from "../../attendance/AuthImage";
 import { getGuruSession } from "../../../utils/guruAuth";
 import {
     fmtTanggal,
@@ -34,6 +35,7 @@ export default function GuruSiswaDetail() {
     const akun = getGuruSession();
     const siswa = getSiswaById(akun.id, id); // null jika bukan siswa bimbingan guru ini
     const [tab, setTab] = useState("absensi");
+    const [buktiModal, setBuktiModal] = useState(null);
 
     if (!siswa) {
         return (
@@ -49,7 +51,7 @@ export default function GuruSiswaDetail() {
                         </Link>
                     </p>
                 </Card>
-            </GuruLayout>
+                        </GuruLayout>
         );
     }
 
@@ -189,18 +191,56 @@ export default function GuruSiswaDetail() {
                                         {absensi.riwayat.map((a) => (
                                             <li
                                                 key={a.tanggal}
-                                                className="flex items-start sm:items-center justify-between gap-3 border border-slate-100 rounded-2xl p-3"
+                                                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border border-slate-100 rounded-2xl p-3"
                                             >
                                                 <div className="min-w-0 flex-1">
                                                     <p className="text-xs font-bold text-slate-800">
                                                         {fmtTanggal(a.tanggal)}
                                                     </p>
                                                     <p className="text-[11px] font-medium text-slate-500">
-                                                        Masuk {a.masuk} &bull;
-                                                        Pulang {a.pulang}
+                                                        Masuk {a.masuk} &bull; Pulang {a.pulang}
                                                     </p>
+                                                    {a.note && (
+                                                        <p className="mt-0.5 text-[11px] text-slate-400 italic">
+                                                            “{a.note}”
+                                                        </p>
+                                                    )}
                                                 </div>
-                                                <div className="shrink-0">
+                                                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                                    {a.photo && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                setBuktiModal({
+                                                                    title: `Bukti Masuk - ${fmtTanggal(a.tanggal)}`,
+                                                                    jam: a.masuk,
+                                                                    src: a.photo,
+                                                                    gps: a.checkInGps,
+                                                                })
+                                                            }
+                                                            className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:border-emerald-400 hover:text-emerald-700 cursor-pointer"
+                                                        >
+                                                            <Eye className="h-3 w-3 text-emerald-600" />
+                                                            Bukti Masuk
+                                                        </button>
+                                                    )}
+                                                    {a.checkOutPhoto && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                setBuktiModal({
+                                                                    title: `Bukti Pulang - ${fmtTanggal(a.tanggal)}`,
+                                                                    jam: a.pulang,
+                                                                    src: a.checkOutPhoto,
+                                                                    gps: a.checkOutGps,
+                                                                })
+                                                            }
+                                                            className="inline-flex items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 hover:bg-emerald-100 cursor-pointer"
+                                                        >
+                                                            <Eye className="h-3 w-3 text-emerald-700" />
+                                                            Bukti Pulang
+                                                        </button>
+                                                    )}
                                                     <StatusBadge
                                                         status={a.status}
                                                     />
@@ -365,6 +405,55 @@ export default function GuruSiswaDetail() {
                     </div>
                 </Card>
             </div>
+            {buktiModal && (
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4"
+                    onClick={() => setBuktiModal(null)}
+                >
+                    <div
+                        className="w-full max-w-md rounded-3xl bg-white p-5 shadow-2xl border border-slate-100 space-y-4"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                            <div>
+                                <h3 className="text-sm font-bold text-slate-900">{buktiModal.title}</h3>
+                                <p className="text-xs text-slate-500">Waktu tercatat: {buktiModal.jam} WIB</p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setBuktiModal(null)}
+                                className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                            >
+                                <X className="h-4 w-4" />
+                            </button>
+                        </div>
+                        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-950 aspect-[4/3]">
+                            <AuthImage
+                                src={buktiModal.src}
+                                alt={buktiModal.title}
+                                className="h-full w-full object-cover"
+                            />
+                        </div>
+                        {buktiModal.gps && Number.isFinite(Number(buktiModal.gps.lat)) && (
+                            <div className="flex items-center justify-between rounded-2xl bg-slate-50 px-3.5 py-2.5 text-xs border border-slate-100">
+                                <span className="inline-flex items-center gap-1.5 font-medium text-slate-600">
+                                    <MapPin className="h-3.5 w-3.5 text-emerald-600" />
+                                    {Number(buktiModal.gps.lat).toFixed(5)}, {Number(buktiModal.gps.lng).toFixed(5)}
+                                    {buktiModal.gps.distanceMeters != null ? ` (${buktiModal.gps.distanceMeters} m)` : ""}
+                                </span>
+                                <a
+                                    href={`https://www.google.com/maps?q=${Number(buktiModal.gps.lat)},${Number(buktiModal.gps.lng)}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 font-bold text-emerald-700 hover:underline"
+                                >
+                                    Peta <ExternalLink className="h-3 w-3" />
+                                </a>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            )}
         </GuruLayout>
     );
 }
