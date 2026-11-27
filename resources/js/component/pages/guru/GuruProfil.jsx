@@ -52,6 +52,19 @@ const persen = (periode) => {
   return Math.round(Math.min(1, Math.max(0, (Date.now() - a) / (b - a))) * 100);
 };
 
+const formatWaOtomatis = (nilai) => {
+  let digits = String(nilai || "").replace(/\D/g, "");
+  if (digits.startsWith("62")) digits = digits.slice(2);
+  if (digits.startsWith("0")) digits = digits.slice(1);
+  digits = digits.slice(0, 13);
+  if (!digits) return "+62 ";
+  const p1 = digits.slice(0, 3);
+  const p2 = digits.slice(3, 7);
+  const p3 = digits.slice(7, 11);
+  const p4 = digits.slice(11);
+  return "+62 " + [p1, p2, p3, p4].filter(Boolean).join("-");
+};
+
 const linkWa = (telp) => "https://wa.me/" + String(telp).replace(/\D/g, "").replace(/^0/, "62");
 const kunci = (id) => "guru_profil_ubah_" + id;
 const baca = (id) => {
@@ -228,16 +241,19 @@ export default function GuruProfil() {
   };
 
   const bukaEdit = () => {
-    setTelp(akun.telp || "");
+    setTelp(akun.telp ? formatWaOtomatis(akun.telp) : "+62 ");
     setGalat("");
     setEdit(true);
   };
 
   const simpanEdit = (e) => {
     e.preventDefault();
-    const digit = telp.replace(/\D/g, "");
-    if (!telp.trim() || digit.length < 9 || digit.length > 15) return setGalat("Nomor WhatsApp harus 9-15 angka.");
-    if (simpan({ telp: telp.trim() })) {
+    const formatted = formatWaOtomatis(telp).trim();
+    const localDigits = formatted.replace(/\D/g, "").replace(/^62/, "");
+    if (localDigits.length < 8 || localDigits.length > 13) {
+      return setGalat("Masukkan nomor WhatsApp yang valid (8-13 digit setelah +62).");
+    }
+    if (simpan({ telp: formatted })) {
       setEdit(false);
       show("Nomor WhatsApp diperbarui.");
     }
@@ -509,8 +525,22 @@ export default function GuruProfil() {
         }
       >
         <form id="form-profil-guru" onSubmit={simpanEdit} className="space-y-4">
-          <Field label="No. WhatsApp" error={galat} hint="Contoh: 0812-3456-7890">
-            <input inputMode="tel" className={inputCls} value={telp} onChange={(e) => setTelp(e.target.value)} />
+          <Field
+            label="No. WhatsApp"
+            error={galat}
+>
+            <input
+              type="tel"
+              inputMode="numeric"
+              className={inputCls}
+              value={telp}
+              onChange={(e) => setTelp(formatWaOtomatis(e.target.value))}
+              onKeyDown={(e) => {
+                if (e.key === "Backspace" && telp.trim() === "+62") {
+                  e.preventDefault();
+                }
+              }}
+            />
           </Field>
         </form>
       </Modal>
