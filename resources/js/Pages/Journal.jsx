@@ -114,7 +114,7 @@ const normalizeJournalItem = (row) => {
     tanggal: String(row.local_date || row.tanggal || row.created_at || "").slice(0, 10),
     uraian: desc,
     kegiatan: desc,
-    status: mapStatusFromApi(row.status),
+    status: mapStatusFromApi(row.review_status === "approved" ? "approved" : row.status),
     komentarMentor: row.latest_review?.comment || row.review_comment || row.mentor_comment || row.komentarMentor || "",
   };
 };
@@ -131,7 +131,7 @@ const normalizeProjectItem = (row) => {
     deskripsi: desc,
     progress: Number(row.progress ?? (mapStatusFromApi(row.status) === STATUS.DISETUJUI ? 100 : 50)),
     fotos: Array.isArray(row.photos) ? row.photos : Array.isArray(row.fotos) ? row.fotos : [],
-    status: mapStatusFromApi(row.status),
+    status: mapStatusFromApi(row.review_status === "approved" ? "approved" : row.status),
     komentarMentor: row.latest_review?.comment || row.review_comment || row.mentor_comment || row.komentarMentor || "",
   };
 };

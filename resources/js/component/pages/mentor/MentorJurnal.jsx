@@ -1,6 +1,6 @@
 import { useReducer, useState } from "react";
 import { useSearchParams } from '../../../utils/router';
-import { Calendar, CheckCircle2, FileText, Info, Lock } from "lucide-react";
+import { Calendar, CheckCheck, CheckCircle2, FileText, Info, Lock } from "lucide-react";
 import MentorLayout from "../../layout/MentorLayout";
 import {
   Badge,
@@ -16,6 +16,7 @@ import { getCurrentMentor } from "../../../utils/mentorAuth";
 import {
   JURNAL_ERRORS,
   approveJurnal,
+  bulkApproveJurnal,
   listJurnal,
   listPenempatan,
   useMentorLiveSync,
@@ -55,6 +56,7 @@ export default function MentorJurnal() {
   const [target, setTarget] = useState(null);
   const [catatan, setCatatan] = useState("");
   const [galeri, setGaleri] = useState(null);
+  const [submittingBulk, setSubmittingBulk] = useState(false);
 
   const siswaFilter = params.get("siswa") ?? "";
   const penempatan = listPenempatan(mentor.id);
@@ -69,6 +71,33 @@ export default function MentorJurnal() {
       (status === "semua" || j.status === status),
   );
   const jumlahMenunggu = diSiswa.filter((j) => j.status === "Menunggu").length;
+  const pendingFiltered = filtered.filter(
+    (j) => j.status === "Menunggu" && !j.penempatan.terkunci,
+  );
+
+  const handleBulkVerify = async () => {
+    if (pendingFiltered.length === 0 || submittingBulk) return;
+    setSubmittingBulk(true);
+    try {
+      const { berhasil, gagal } = await bulkApproveJurnal(
+        mentor.id,
+        pendingFiltered,
+      );
+      if (berhasil > 0 && gagal === 0) {
+        showToast(`${berhasil} jurnal berhasil diverifikasi dan dikunci.`);
+      } else if (berhasil > 0 && gagal > 0) {
+        showToast(
+          `${berhasil} jurnal diverifikasi, ${gagal} gagal diproses.`,
+          "error",
+        );
+      } else {
+        showToast("Gagal memverifikasi jurnal.", "error");
+      }
+      refresh();
+    } finally {
+      setSubmittingBulk(false);
+    }
+  };
 
   const closeApprove = () => {
     setTarget(null);
@@ -167,6 +196,22 @@ export default function MentorJurnal() {
             Semua status
           </button>
         </div>
+
+        {pendingFiltered.length > 0 && (
+          <button
+            type="button"
+            disabled={submittingBulk}
+            onClick={handleBulkVerify}
+            className="w-full sm:w-auto lg:ml-auto px-3.5 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50 shrink-0"
+          >
+            <CheckCheck className="w-4 h-4" />
+            <span>
+              {submittingBulk
+                ? "Memverifikasi..."
+                : `Verifikasi Semua (${pendingFiltered.length})`}
+            </span>
+          </button>
+        )}
       </section>
 
       {/* DAFTAR JURNAL */}

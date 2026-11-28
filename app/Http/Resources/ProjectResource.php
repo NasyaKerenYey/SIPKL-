@@ -16,6 +16,8 @@ class ProjectResource extends JsonResource
             'title' => $this->title,
             'description' => $this->description,
             'status' => $this->status,
+            'review_status' => $this->status === 'completed' ? 'approved' : 'pending',
+            'reviewed_at' => $this->completed_at?->toIso8601String() ?? ($this->status === 'completed' ? $this->updated_at?->toIso8601String() : null),
             'started_at' => $this->started_at?->format('Y-m-d'),
             'completed_at' => $this->completed_at?->format('Y-m-d'),
             'created_by' => $this->created_by,

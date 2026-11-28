@@ -171,6 +171,7 @@ Route::middleware(['auth:sanctum', 'active', 'role:mentor'])->prefix('mentor')->
 
     Route::get('projects', [MentorProjectController::class, 'index']);
     Route::get('projects/{project}', [MentorProjectController::class, 'show']);
+    Route::post('projects/{project}/review', [MentorProjectController::class, 'review']);
 
     Route::get('reports', [MentorReportController::class, 'index']);
     Route::post('reports', [MentorReportController::class, 'store']);
