@@ -99,7 +99,7 @@ export default function MentorJurnal() {
       toastEl={toastEl}
     >
       {/* FILTER */}
-      <section className="flex flex-col lg:flex-row lg:flex-wrap lg:items-center lg:justify-start gap-3">
+      <section className="flex flex-col lg:flex-row lg:flex-wrap lg:items-center gap-3.5 pt-1">
         <SelectField
           value={siswaFilter}
           onChange={(val) =>
@@ -116,7 +116,9 @@ export default function MentorJurnal() {
           className="w-full sm:max-w-sm lg:w-auto lg:max-w-[220px]"
         />
 
-        <div className="flex flex-wrap gap-2">
+        <span className="hidden lg:block h-6 w-px bg-slate-200/80" aria-hidden="true" />
+
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             className={SEGMENT(tipe === "semua")}
@@ -140,7 +142,9 @@ export default function MentorJurnal() {
           </button>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <span className="hidden lg:block h-6 w-px bg-slate-200/80" aria-hidden="true" />
+
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             className={SEGMENT(status === "Menunggu")}
@@ -166,7 +170,7 @@ export default function MentorJurnal() {
       </section>
 
       {/* DAFTAR JURNAL */}
-      <section className="space-y-4">
+      <section className="mt-6 sm:mt-7 pt-5 border-t border-slate-200/70 space-y-5">
         {filtered.length === 0 && (
           <EmptyState
             icon={FileText}
