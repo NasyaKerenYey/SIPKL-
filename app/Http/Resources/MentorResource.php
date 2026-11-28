@@ -16,6 +16,7 @@ class MentorResource extends JsonResource
             'email' => $this->whenLoaded('user', fn () => $this->user?->email),
             'perusahaan_id' => $this->perusahaan_id,
             'perusahaan' => $this->whenLoaded('perusahaan', fn () => new PerusahaanResource($this->perusahaan)),
+            'nomor_surat_balasan' => $this->nomor_surat_balasan,
             'jabatan' => $this->jabatan,
             'no_telp' => $this->no_telp,
             'created_at' => $this->created_at?->toIso8601String(),

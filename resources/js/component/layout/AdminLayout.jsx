@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { Outlet } from "../../utils/router";
 import { getAdminSession, logoutAdmin } from "../../utils/adminAuth";
+import { isLoggedIn, onAuthChange } from "../../utils/auth";
 import {
   loadAdminState,
   onAdminDataChange,
@@ -79,7 +80,14 @@ export default function AdminLayout() {
   const { url } = usePage();
   const cleanUrl = url.split("?")[0];
   const isProfilPage = cleanUrl === "/admin/profil" || cleanUrl.startsWith("/admin/profil/");
-  const [admin] = useState(() => getAdminSession());
+  const [admin, setAdmin] = useState(() => getAdminSession());
+  useEffect(() => onAuthChange(() => {
+    if (!isLoggedIn()) {
+      window.location.replace("/login");
+      return;
+    }
+    setAdmin(getAdminSession());
+  }), []);
   const [buka, setBuka] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchFocused, setSearchFocused] = useState(false);

@@ -12,7 +12,7 @@ import {
   User,
   Users,
 } from "lucide-react";
-import { clearSession } from "../../utils/auth";
+import { clearSession, isLoggedIn, onAuthChange } from "../../utils/auth";
 import { getCurrentMentor } from "../../utils/mentorAuth";
 import { countJurnalMenunggu } from "../../utils/mentorData";
 import MentorSidebar from "./MentorSidebar";
@@ -74,6 +74,14 @@ export default function MentorLayout({
   const [internalSearch, setInternalSearch] = useState("");
   const [notifOpen, setNotifOpen] = useState(false);
   const searchInputRef = useRef(null);
+  const [, setAuthTick] = useState(0);
+  useEffect(() => onAuthChange(() => {
+    if (!isLoggedIn()) {
+      window.location.replace("/login");
+      return;
+    }
+    setAuthTick((t) => t + 1);
+  }), []);
   const mentor = getCurrentMentor();
   const pending = mentor ? countJurnalMenunggu(mentor.id) : 0;
 
