@@ -150,8 +150,8 @@ export default function MentorSiswa() {
         </div>
       </section>
 
-      <section className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      <section className="mt-6 sm:mt-7 pt-5 border-t border-slate-200/70 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-sm sm:text-base font-bold text-slate-900">
             Siswa aktif ({aktif.length})
           </h2>
