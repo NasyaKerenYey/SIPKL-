@@ -286,11 +286,11 @@ export default function GuruDashboard() {
                 Guru Pembimbing · TA Tahun Ajaran {tahunAjaranSekarang()}
               </span>
 
-              <h2 className="mt-3 text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+              <h2 className="mt-3 text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
                 {sapaanWaktu()}, {sapaanNama(akun.nama)}
               </h2>
 
-              <p className="mt-1 text-xs font-medium text-slate-600 sm:text-sm">
+              <p className="mt-1 text-xs leading-relaxed text-slate-500 sm:text-sm">
                 Ada{" "}
                 <span className="font-bold text-rose-600">
                   {jumlahLaporanBaru} laporan baru

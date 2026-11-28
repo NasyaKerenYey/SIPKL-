@@ -292,7 +292,7 @@ export default function MentorDashboard() {
               {totalSiswa}
             </p>
             <p className="mt-1 text-xs font-bold text-slate-800">Siswa aktif</p>
-            <p className="text-[11px] text-slate-400">
+            <p className="mt-0.5 text-[11px] font-medium text-slate-500">
               dari {Math.max(totalSiswa, penempatan.length)} siswa bimbingan
             </p>
           </Link>
@@ -311,7 +311,7 @@ export default function MentorDashboard() {
               {pendingJurnal}
             </p>
             <p className="mt-1 text-xs font-bold text-slate-800">Jurnal baru</p>
-            <p className="text-[11px] text-slate-400">perlu divalidasi</p>
+            <p className="mt-0.5 text-[11px] font-medium text-slate-500">perlu divalidasi</p>
           </Link>
 
           <Link
@@ -330,7 +330,7 @@ export default function MentorDashboard() {
             <p className="mt-1 text-xs font-bold text-slate-800">
               Hadir hari ini
             </p>
-            <p className="text-[11px] text-slate-400">
+            <p className="mt-0.5 text-[11px] font-medium text-slate-500">
               dari {siswaAktifList.length} siswa aktif
             </p>
           </Link>
@@ -351,7 +351,7 @@ export default function MentorDashboard() {
             <p className="mt-1 text-xs font-bold text-slate-800">
               Jurnal disetujui
             </p>
-            <p className="text-[11px] text-slate-400">sudah diverifikasi</p>
+            <p className="mt-0.5 text-[11px] font-medium text-slate-500">sudah diverifikasi</p>
           </Link>
         </section>
 

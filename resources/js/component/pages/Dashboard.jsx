@@ -28,6 +28,13 @@ function Donut({ percent, label, color }) {
   );
 }
 
+const getInitials = (name) => {
+  const parts = String(name || "Siswa").trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return "SP";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[1][0]).toUpperCase();
+};
+
 function Dashboard() {
   const navigate = useNavigate();
   const { profile } = useProfile();
@@ -112,16 +119,21 @@ function Dashboard() {
               </button>
 
               <button
-                onClick={() => navigate("/profile")}
-                aria-label="Buka profil"
-                className="w-9 h-9 sm:w-11 sm:h-11 rounded-full overflow-hidden border-2 border-emerald-600 shadow-sm cursor-pointer hover:opacity-90 transition-opacity"
-              >
-                <img
-                  src={profile.avatar}
-                  alt="Foto profil"
-                  className="w-full h-full object-cover"
-                />
-              </button>
+            type="button"
+            onClick={() => navigate("/profile")}
+            aria-label="Buka profil"
+            className="w-9 h-9 sm:w-11 sm:h-11 rounded-full overflow-hidden border-2 border-emerald-600 shadow-sm cursor-pointer hover:opacity-90 transition-opacity flex items-center justify-center bg-emerald-700 text-white text-xs sm:text-sm font-bold shrink-0"
+          >
+            {profile?.avatar ? (
+              <img
+                src={profile.avatar}
+                alt="Foto profil"
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <span>{getInitials(profile?.name)}</span>
+            )}
+          </button>
             </div>
           </header>
 

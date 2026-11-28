@@ -252,7 +252,7 @@ export default function MentorProfil() {
 
   const [pw, setPw] = useState({ old: "", next: "", confirm: "" });
   const [pwErrors, setPwErrors] = useState({});
-  const [showPw, setShowPw] = useState(false);
+  const [showPw, setShowPw] = useState({ old: false, next: false, confirm: false });
   const strength = getStrength(pw.next);
 
   const updatePw = (field) => (e) => {
@@ -260,41 +260,41 @@ export default function MentorProfil() {
     setPwErrors((er) => ({ ...er, [field]: undefined }));
   };
 
-  const submitPassword = (e) => {
+  const submitPassword = async (e) => {
     e.preventDefault();
     const er = {};
     if (!pw.old) er.old = "Password lama wajib diisi.";
-    if (pw.next.length < 6) er.next = "Minimal 6 karakter.";
+    if (pw.next.length < 8) er.next = "Minimal 8 karakter.";
     else if (pw.next === pw.old)
       er.next = "Password baru tidak boleh sama dengan password lama.";
     if (pw.confirm !== pw.next) er.confirm = "Konfirmasi password tidak cocok.";
     setPwErrors(er);
     if (Object.keys(er).some((k) => er[k])) return;
 
-    const res = ubahPasswordMentor(mentor.id, pw.old, pw.next);
+    const res = await ubahPasswordMentor(mentor.id, pw.old, pw.next);
     if (!res.ok) {
       if (res.reason === "wrong_old") {
-        setPwErrors({ old: "Password lama tidak sesuai." });
-        return showToast("Password lama tidak sesuai.", "error");
+        setPwErrors({ old: res.message || "Password lama tidak sesuai." });
+        return showToast(res.message || "Password lama tidak sesuai.", "error");
       }
       if (res.reason === "short") {
-        setPwErrors({ next: "Minimal 6 karakter." });
-        return showToast("Password baru minimal 6 karakter.", "error");
+        setPwErrors({ next: res.message || "Minimal 8 karakter." });
+        return showToast(res.message || "Password baru minimal 8 karakter.", "error");
       }
       if (res.reason === "same") {
         setPwErrors({
-          next: "Password baru tidak boleh sama dengan password lama.",
+          next: res.message || "Password baru tidak boleh sama dengan password lama.",
         });
         return showToast(
-          "Password baru tidak boleh sama dengan password lama.",
+          res.message || "Password baru tidak boleh sama dengan password lama.",
           "error"
         );
       }
-      return showToast("Gagal mengubah password.", "error");
+      return showToast(res.message || "Gagal mengubah password.", "error");
     }
 
     setPw({ old: "", next: "", confirm: "" });
-    setShowPw(false);
+    setShowPw({ old: false, next: false, confirm: false });
     showToast("Password berhasil diubah.");
   };
 
@@ -822,8 +822,8 @@ export default function MentorProfil() {
                         <PasswordInput
                           value={pw.old}
                           onChange={updatePw("old")}
-                          show={showPw}
-                          onToggle={() => setShowPw((v) => !v)}
+                          show={showPw.old}
+                          onToggle={() => setShowPw((v) => ({ ...v, old: !v.old }))}
                           hasError={!!pwErrors.old}
                           autoComplete="current-password"
                         />
@@ -841,8 +841,8 @@ export default function MentorProfil() {
                         <PasswordInput
                           value={pw.next}
                           onChange={updatePw("next")}
-                          show={showPw}
-                          onToggle={() => setShowPw((v) => !v)}
+                          show={showPw.next}
+                          onToggle={() => setShowPw((v) => ({ ...v, next: !v.next }))}
                           hasError={!!pwErrors.next}
                           autoComplete="new-password"
                         />
@@ -880,8 +880,8 @@ export default function MentorProfil() {
                         <PasswordInput
                           value={pw.confirm}
                           onChange={updatePw("confirm")}
-                          show={showPw}
-                          onToggle={() => setShowPw((v) => !v)}
+                          show={showPw.confirm}
+                          onToggle={() => setShowPw((v) => ({ ...v, confirm: !v.confirm }))}
                           hasError={!!pwErrors.confirm}
                           autoComplete="new-password"
                         />

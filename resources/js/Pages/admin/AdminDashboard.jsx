@@ -238,7 +238,7 @@ export default function AdminDashboard() {
               <p className="mt-1 text-xs font-bold text-slate-800">
                 {card.label}
               </p>
-              <p className="mt-0.5 text-[11px] text-slate-500">{card.sub}</p>
+              <p className="mt-0.5 text-[11px] font-medium text-slate-500">{card.sub}</p>
             </Link>
           );
         })}

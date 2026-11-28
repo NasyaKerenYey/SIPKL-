@@ -242,7 +242,7 @@ export default function ProfileSiswa() {
 
   const [pw, setPw] = useState({ old: "", next: "", confirm: "" });
   const [pwErrors, setPwErrors] = useState({});
-  const [showPw, setShowPw] = useState(false);
+  const [showPw, setShowPw] = useState({ old: false, next: false, confirm: false });
   const [pwSaving, setPwSaving] = useState(false);
   const strength = getStrength(pw.next);
 
@@ -280,7 +280,7 @@ export default function ProfileSiswa() {
         return;
       }
       setPw({ old: "", next: "", confirm: "" });
-      setShowPw(false);
+      setShowPw({ old: false, next: false, confirm: false });
       await refreshProfile();
       showToast("Password berhasil diperbarui.");
     } finally {
@@ -740,8 +740,8 @@ export default function ProfileSiswa() {
                       <PasswordInput
                         value={pw.old}
                         onChange={updatePw("old")}
-                        show={showPw}
-                        onToggle={() => setShowPw((v) => !v)}
+                        show={showPw.old}
+                        onToggle={() => setShowPw((v) => ({ ...v, old: !v.old }))}
                         hasError={!!pwErrors.old}
                         autoComplete="current-password"
                       />
@@ -751,8 +751,8 @@ export default function ProfileSiswa() {
                       <PasswordInput
                         value={pw.next}
                         onChange={updatePw("next")}
-                        show={showPw}
-                        onToggle={() => setShowPw((v) => !v)}
+                        show={showPw.next}
+                        onToggle={() => setShowPw((v) => ({ ...v, next: !v.next }))}
                         hasError={!!pwErrors.next}
                         autoComplete="new-password"
                       />
@@ -780,8 +780,8 @@ export default function ProfileSiswa() {
                       <PasswordInput
                         value={pw.confirm}
                         onChange={updatePw("confirm")}
-                        show={showPw}
-                        onToggle={() => setShowPw((v) => !v)}
+                        show={showPw.confirm}
+                        onToggle={() => setShowPw((v) => ({ ...v, confirm: !v.confirm }))}
                         hasError={!!pwErrors.confirm}
                         autoComplete="new-password"
                       />

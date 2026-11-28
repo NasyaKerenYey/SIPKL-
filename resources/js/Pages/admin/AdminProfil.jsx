@@ -1,25 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@inertiajs/react";
-import {
-  ArrowRight,
-  Briefcase,
-  Building2,
-  Camera,
-  CheckCircle2,
-  ExternalLink,
-  GitBranch,
-  Lock,
-  Mail,
-  MapPin,
-  Palette,
-  Phone,
-  ShieldCheck,
-  SquarePen,
-  Trash2,
-  User,
-  Users,
-  X,
-} from "lucide-react";
+import { ArrowRight, Briefcase, Building2, Camera, CheckCircle2, ExternalLink, Eye, EyeOff, GitBranch, Lock, Mail, MapPin, Palette, Phone, ShieldCheck, SquarePen, Trash2, User, Users, X } from "lucide-react";
 import { getAdminSession } from "../../utils/adminAuth";
 import { getToken } from "../../utils/auth";
 import {
@@ -315,6 +296,7 @@ function FormGantiPasswordAdmin({ onDone }) {
   const [lama, setLama] = useState("");
   const [baru, setBaru] = useState("");
   const [konfirmasi, setKonfirmasi] = useState("");
+  const [show, setShow] = useState({ lama: false, baru: false, konfirmasi: false });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -361,6 +343,7 @@ function FormGantiPasswordAdmin({ onDone }) {
       setLama("");
       setBaru("");
       setKonfirmasi("");
+      setShow({ lama: false, baru: false, konfirmasi: false });
       onDone?.();
     } catch {
       setError("Terjadi gangguan koneksi ke server.");
@@ -375,27 +358,47 @@ function FormGantiPasswordAdmin({ onDone }) {
         <label className="mb-1.5 block text-xs font-semibold text-slate-700">
           Password lama
         </label>
-        <input
-          type="password"
-          className={inputCls}
-          value={lama}
-          onChange={(e) => setLama(e.target.value)}
-          autoComplete="current-password"
-          required
-        />
+        <div className="relative">
+          <input
+            type={show.lama ? "text" : "password"}
+            className={`${inputCls} pr-10`}
+            value={lama}
+            onChange={(e) => setLama(e.target.value)}
+            autoComplete="current-password"
+            required
+          />
+          <button
+            type="button"
+            onClick={() => setShow((s) => ({ ...s, lama: !s.lama }))}
+            aria-label={show.lama ? "Sembunyikan password" : "Tampilkan password"}
+            className="absolute inset-y-0 right-0 flex cursor-pointer items-center px-3 text-slate-400 hover:text-slate-700"
+          >
+            {show.lama ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+          </button>
+        </div>
       </div>
       <div>
         <label className="mb-1.5 block text-xs font-semibold text-slate-700">
           Password baru
         </label>
-        <input
-          type="password"
-          className={inputCls}
-          value={baru}
-          onChange={(e) => setBaru(e.target.value)}
-          autoComplete="new-password"
-          required
-        />
+        <div className="relative">
+          <input
+            type={show.baru ? "text" : "password"}
+            className={`${inputCls} pr-10`}
+            value={baru}
+            onChange={(e) => setBaru(e.target.value)}
+            autoComplete="new-password"
+            required
+          />
+          <button
+            type="button"
+            onClick={() => setShow((s) => ({ ...s, baru: !s.baru }))}
+            aria-label={show.baru ? "Sembunyikan password" : "Tampilkan password"}
+            className="absolute inset-y-0 right-0 flex cursor-pointer items-center px-3 text-slate-400 hover:text-slate-700"
+          >
+            {show.baru ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+          </button>
+        </div>
         <p className="mt-1 text-[11px] font-medium text-slate-400">
           Minimal 8 karakter dan berbeda dari password lama.
         </p>
@@ -404,14 +407,24 @@ function FormGantiPasswordAdmin({ onDone }) {
         <label className="mb-1.5 block text-xs font-semibold text-slate-700">
           Ulangi password baru
         </label>
-        <input
-          type="password"
-          className={inputCls}
-          value={konfirmasi}
-          onChange={(e) => setKonfirmasi(e.target.value)}
-          autoComplete="new-password"
-          required
-        />
+        <div className="relative">
+          <input
+            type={show.konfirmasi ? "text" : "password"}
+            className={`${inputCls} pr-10`}
+            value={konfirmasi}
+            onChange={(e) => setKonfirmasi(e.target.value)}
+            autoComplete="new-password"
+            required
+          />
+          <button
+            type="button"
+            onClick={() => setShow((s) => ({ ...s, konfirmasi: !s.konfirmasi }))}
+            aria-label={show.konfirmasi ? "Sembunyikan password" : "Tampilkan password"}
+            className="absolute inset-y-0 right-0 flex cursor-pointer items-center px-3 text-slate-400 hover:text-slate-700"
+          >
+            {show.konfirmasi ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+          </button>
+        </div>
       </div>
       {error && (
         <p className="text-xs font-semibold text-rose-600" role="alert">

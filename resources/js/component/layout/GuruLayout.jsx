@@ -410,7 +410,7 @@ function GuruShell({ title, subtitle, toastEl, hideProfile, children }) {
 
   return (
     <ShellContext.Provider value={shell}>
-      <div className="min-h-screen w-full bg-slate-50 font-poppins text-slate-800">
+      <div className="min-h-screen w-full bg-slate-50 text-slate-800">
         {buka && (
           <div
             className="fixed inset-0 z-30 bg-slate-900/40 backdrop-blur-xs lg:hidden"
