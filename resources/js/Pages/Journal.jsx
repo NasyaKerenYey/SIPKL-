@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PKL } from "../utils/profile";
+import { SelectField } from "../component/mentor/ui";
 import useProfile from "../hooks/useProfile";
 import { api } from "../utils/api";
 import { getToken } from "../utils/auth";
@@ -979,15 +980,16 @@ function JurnalPage() {
               </div>
             </div>
 
-            <select
+            <SelectField
               value={viewMode}
-              onChange={(e) => handleSwitch(e.target.value)}
+              onChange={(val) => handleSwitch(val)}
+              options={[
+                { value: "harian", label: "Jurnal Kegiatan PKL (Harian)" },
+                { value: "project", label: "Catatan Kegiatan PKL (Project)" },
+              ]}
               aria-label="Pilih jenis catatan"
-              className="w-full sm:w-auto px-4 py-2.5 min-h-[44px] bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-700 shadow-xs focus:outline-emerald-500 cursor-pointer"
-            >
-              <option value="harian">Jurnal Kegiatan PKL (Harian)</option>
-              <option value="project">Catatan Kegiatan PKL (Project)</option>
-            </select>
+              className="w-full sm:w-auto sm:min-w-[245px]"
+            />
           </header>
 
           {/* RIWAYAT */}
@@ -998,33 +1000,27 @@ function JurnalPage() {
               </h2>
 
               <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
-                <select
+                <SelectField
                   value={selectedStatus}
-                  onChange={(e) => setSelectedStatus(e.target.value)}
+                  onChange={(val) => setSelectedStatus(val)}
+                  options={[
+                    { value: "ALL", label: "Semua status" },
+                    ...Object.values(STATUS).map((s) => ({ value: s, label: s })),
+                  ]}
                   aria-label="Filter status"
-                  className="w-full sm:w-auto px-3 py-2 min-h-[44px] bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-600 shadow-xs focus:outline-emerald-500 cursor-pointer"
-                >
-                  <option value="ALL">Semua status</option>
-                  {Object.values(STATUS).map((s) => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  ))}
-                </select>
+                  className="w-full sm:w-auto sm:min-w-[155px]"
+                />
 
-                <select
+                <SelectField
                   value={selectedMonth}
-                  onChange={(e) => setSelectedMonth(e.target.value)}
+                  onChange={(val) => setSelectedMonth(val)}
+                  options={[
+                    { value: "ALL", label: "Semua bulan" },
+                    ...monthOptions.map((key) => ({ value: key, label: monthLabel(key) })),
+                  ]}
                   aria-label="Filter bulan"
-                  className="w-full sm:w-auto px-3 py-2 min-h-[44px] bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-600 shadow-xs focus:outline-emerald-500 cursor-pointer"
-                >
-                  <option value="ALL">Semua bulan</option>
-                  {monthOptions.map((key) => (
-                    <option key={key} value={key}>
-                      {monthLabel(key)}
-                    </option>
-                  ))}
-                </select>
+                  className="w-full sm:w-auto sm:min-w-[175px]"
+                />
               </div>
             </div>
 
