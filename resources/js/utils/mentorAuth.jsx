@@ -28,7 +28,7 @@ export const getCurrentMentor = () => {
       email: user.email ?? p.email ?? "",
       telepon: p.no_telp ?? "",
       jabatan: p.jabatan ?? "Mentor Industri",
-      foto: "",
+      foto: p.foto ?? "",
       perusahaan,
       passwordSementara: Boolean(user.must_change_password),
     };

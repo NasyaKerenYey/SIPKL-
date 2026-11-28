@@ -38,8 +38,12 @@ function MentorProfileCard({ mentor }) {
       to="/mentor/profil"
       className="flex items-center gap-2.5 rounded-xl border border-slate-200/80 bg-white px-2.5 py-1.5 transition hover:border-emerald-300 hover:bg-slate-50"
     >
-      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-xs font-bold text-emerald-700">
-        {inisial(mentor?.nama)}
+      <div className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-emerald-50 text-xs font-bold text-emerald-700">
+        {mentor?.foto ? (
+          <img src={mentor.foto} alt={mentor?.nama || "Mentor"} className="h-full w-full object-cover" />
+        ) : (
+          inisial(mentor?.nama)
+        )}
       </div>
       <div className="hidden text-left sm:block">
         <p className="text-xs font-bold leading-tight text-slate-900">
@@ -73,6 +77,12 @@ export default function MentorLayout({
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [internalSearch, setInternalSearch] = useState("");
   const [notifOpen, setNotifOpen] = useState(false);
+  const [, setSyncTick] = useState(0);
+  useEffect(() => {
+    const onSync = () => setSyncTick((t) => t + 1);
+    window.addEventListener("mentor-data-changed", onSync);
+    return () => window.removeEventListener("mentor-data-changed", onSync);
+  }, []);
   const searchInputRef = useRef(null);
   const mentor = getCurrentMentor();
   const pending = mentor ? countJurnalMenunggu(mentor.id) : 0;

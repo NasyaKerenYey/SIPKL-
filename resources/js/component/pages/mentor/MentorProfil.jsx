@@ -207,7 +207,7 @@ export default function MentorProfil() {
 
     try {
       const dataUrl = await fileToCompressedDataUrl(file);
-      const res = updateMentorFoto(mentor.id, dataUrl);
+      const res = await updateMentorFoto(mentor.id, dataUrl);
       if (!res.ok) {
         return showToast("Gagal menyimpan foto profil.", "error");
       }
@@ -218,8 +218,8 @@ export default function MentorProfil() {
     }
   };
 
-  const hapusFoto = () => {
-    const res = updateMentorFoto(mentor.id, "");
+  const hapusFoto = async () => {
+    const res = await updateMentorFoto(mentor.id, "");
     if (!res.ok) {
       return showToast("Gagal menghapus foto profil.", "error");
     }
@@ -233,14 +233,14 @@ export default function MentorProfil() {
     setEdit(true);
   };
 
-  const simpanEdit = (e) => {
+  const simpanEdit = async (e) => {
     e.preventDefault();
     const formatted = formatWaOtomatis(telp).trim();
     const localDigits = formatted.replace(/\D/g, "").replace(/^62/, "");
     if (localDigits.length < 8 || localDigits.length > 13) {
       return setGalat("Nomor WhatsApp harus 8-13 angka setelah +62.");
     }
-    const res = updateMentorKontak(mentor.id, formatted);
+    const res = await updateMentorKontak(mentor.id, formatted);
     if (!res.ok) {
       return showToast("Gagal memperbarui nomor WhatsApp.", "error");
     }
@@ -260,7 +260,7 @@ export default function MentorProfil() {
     setPwErrors((er) => ({ ...er, [field]: undefined }));
   };
 
-  const submitPassword = (e) => {
+  const submitPassword = async (e) => {
     e.preventDefault();
     const er = {};
     if (!pw.old) er.old = "Password lama wajib diisi.";
@@ -271,7 +271,7 @@ export default function MentorProfil() {
     setPwErrors(er);
     if (Object.keys(er).some((k) => er[k])) return;
 
-    const res = ubahPasswordMentor(mentor.id, pw.old, pw.next);
+    const res = await ubahPasswordMentor(mentor.id, pw.old, pw.next);
     if (!res.ok) {
       if (res.reason === "wrong_old") {
         setPwErrors({ old: "Password lama tidak sesuai." });

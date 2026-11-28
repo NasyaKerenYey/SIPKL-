@@ -148,8 +148,12 @@ export default function MentorSidebar({
             onClick={onClose}
             className="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/80 p-3 transition hover:border-emerald-200 hover:bg-emerald-50/40"
           >
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-xs font-bold text-white">
-              {inisial(mentor?.nama)}
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-emerald-700 text-xs font-bold text-white">
+              {mentor?.foto ? (
+                <img src={mentor.foto} alt={mentor?.nama || "Mentor"} className="h-full w-full object-cover" />
+              ) : (
+                inisial(mentor?.nama)
+              )}
             </div>
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs font-bold text-slate-900">

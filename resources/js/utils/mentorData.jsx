@@ -438,12 +438,25 @@ export async function updateMentorKontak(mentorId, telepon) {
   return { ok: true };
 }
 
-export function updateMentorFoto(mentorId, dataUrl) {
+export async function updateMentorFoto(mentorId, dataUrl) {
+  const isClear = dataUrl === "" || dataUrl === null;
+  if (!isClear && (typeof dataUrl !== "string" || !dataUrl.startsWith("data:image/"))) {
+    return { ok: false, reason: "invalid" };
+  }
+  if (isDbMentor(mentorId) || getToken()) {
+    const res = await api("/api/v1/profile", {
+      method: "PATCH",
+      body: { foto: isClear ? null : dataUrl },
+    });
+    if (!res.ok) return { ok: false, reason: "storage" };
+    const token = getToken();
+    if (token && res.data?.data) setSession(token, res.data.data);
+    notifyMentor();
+    return { ok: true };
+  }
   const m = db().mentors.find((x) => x.id === mentorId);
   if (!m || m.aktif === false) return { ok: false, reason: "notfound" };
-  if (typeof dataUrl !== "string" || !dataUrl.startsWith("data:image/"))
-    return { ok: false, reason: "invalid" };
-  m.foto = dataUrl;
+  m.foto = isClear ? "" : dataUrl;
   if (!commit()) return { ok: false, reason: "storage" };
   return { ok: true };
 }
