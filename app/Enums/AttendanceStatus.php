@@ -13,11 +13,11 @@ namespace App\Enums;
 enum AttendanceStatus: string
 {
     // Check-in arrival status
-    case CheckInOnTime = 'on_time';
+    case CheckInOnTime = 'check_in_on_time';
     case CheckInLate = 'late';
 
     // Checkout status
-    case CheckoutOnTime = 'on_time';
+    case CheckoutOnTime = 'check_out_on_time';
     case CheckoutLateAttend = 'late_attend';
     case CheckoutPending = 'pending';
     case CheckoutMissed = 'missed';
