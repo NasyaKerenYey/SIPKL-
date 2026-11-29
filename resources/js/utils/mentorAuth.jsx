@@ -1,5 +1,4 @@
 import { getUser, isLoggedIn } from "./auth";
-import { getMentor } from "./mentorData";
 
 export const getRole = () => {
   if (!isLoggedIn()) return null;
@@ -34,12 +33,15 @@ export const getCurrentMentor = () => {
     };
   }
 
-  const mentorMock = getMentor(user.id) || getMentor("m1");
   return {
-    ...mentorMock,
     id: user.id,
-    nama: user.name ?? mentorMock?.nama ?? "Mentor Industri",
-    email: user.email ?? mentorMock?.email ?? "",
-    passwordSementara: Boolean(user.must_change_password ?? mentorMock?.mustChange),
+    mentorProfileId: null,
+    nama: user.name ?? "Mentor Industri",
+    email: user.email ?? "",
+    telepon: "",
+    jabatan: "Mentor Industri",
+    foto: "",
+    perusahaan: { id: "", nama: "Perusahaan Mitra", alamat: "", status: "aktif" },
+    passwordSementara: Boolean(user.must_change_password),
   };
 };

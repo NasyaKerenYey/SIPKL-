@@ -443,6 +443,6 @@ class UserController extends BaseController
 
     private function generateTemporaryPassword(): string
     {
-        return 'PKL-' . Str::upper(Str::random(4)) . random_int(1000, 9999);
+        $letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; $digits = '23456789'; $p = ''; $d = ''; for ($i = 0; $i < 4; $i++) { $p .= $letters[random_int(0, 23)]; $d .= $digits[random_int(0, 7)]; } return 'PKL-' . $p . $d;
     }
 }

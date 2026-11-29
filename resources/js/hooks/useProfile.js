@@ -4,9 +4,9 @@ import { getToken, getUser, onAuthChange, setSession } from "../utils/auth";
 
 export const PROFILE_KEY = "sipkl_profile";
 const STUDENT_CACHE_KEY = "sipkl_student_dashboard_v1";
+const PROFILE_CHANGE_EVENT = "sipkl:profile-change";
 
-export const DEFAULT_AVATAR =
-  "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=200";
+export const DEFAULT_AVATAR = "";
 
 function readExtraPrefs() {
   try {
@@ -46,6 +46,12 @@ function buildProfileState() {
     penempatan: cached?.penempatan ?? null,
     dashboardStats: cached ?? null,
   };
+}
+
+function emitProfileChange() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(PROFILE_CHANGE_EVENT));
+  }
 }
 
 export default function useProfile() {
@@ -105,19 +111,35 @@ export default function useProfile() {
 
   useEffect(() => {
     refreshFromApi();
-    return onAuthChange(() => {
+
+    const syncProfile = () => {
       setProfile(buildProfileState());
-    });
+    };
+
+    const unsubscribeAuth = onAuthChange(syncProfile);
+    window.addEventListener(PROFILE_CHANGE_EVENT, syncProfile);
+    window.addEventListener("storage", syncProfile);
+
+    return () => {
+      unsubscribeAuth();
+      window.removeEventListener(PROFILE_CHANGE_EVENT, syncProfile);
+      window.removeEventListener("storage", syncProfile);
+    };
   }, [refreshFromApi]);
 
   const updateProfile = useCallback((changes) => {
-    const nextExtra = { ...readExtraPrefs(), ...changes };
+    const currentExtra = readExtraPrefs();
+    const nextExtra = { ...currentExtra, ...changes };
+    if (changes && Object.prototype.hasOwnProperty.call(changes, "avatar") && !changes.avatar) {
+      delete nextExtra.avatar;
+    }
     try {
       localStorage.setItem(PROFILE_KEY, JSON.stringify(nextExtra));
     } catch {
       return false;
     }
     setProfile(buildProfileState());
+    emitProfileChange();
     return true;
   }, []);
 

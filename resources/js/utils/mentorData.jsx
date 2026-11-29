@@ -670,10 +670,10 @@ export async function syncMentorFromApi(mentorId, force = false) {
         tipe: "harian",
         tanggal: j.local_date || j.journal_date || todayISO(),
         uraian: j.description || "",
-        status: j.review_status === "approved" ? "Disetujui" : "Menunggu",
-        catatanMentor: j.review_comment || "",
+        status: (j.status || j.review_status || j.latest_review?.decision) === "approved" ? "Disetujui" : "Menunggu",
+        catatanMentor: j.latest_review?.comment || j.review_comment || "",
         updatedAt: j.updated_at || nowStamp(),
-        disetujuiPada: j.reviewed_at || null,
+        disetujuiPada: j.verified_at || j.latest_review?.reviewed_at || j.reviewed_at || null,
         penempatan: pMap.get(String(j.placement_id)),
       }));
 
@@ -684,6 +684,7 @@ export async function syncMentorFromApi(mentorId, force = false) {
         return updates.map((u, idx) => ({
           id: String(u.id ?? `${pr.id}-${idx}`),
           rawId: u.id ?? pr.id,
+        projectId: pr.id,
           penempatanId: String(pr.placement_id),
           tipe: "project",
           tanggal: u.local_date || pr.start_date || todayISO(),
@@ -697,10 +698,10 @@ export async function syncMentorFromApi(mentorId, force = false) {
                 url: att.url || `/api/files/${att.id}`,
               }))
             : [],
-          status: (u.review_status || pr.review_status) === "approved" ? "Disetujui" : "Menunggu",
-          catatanMentor: u.review_comment || "",
+          status: (u.status || u.review_status || u.latest_review?.decision || pr.review_status || pr.status) === "approved" || pr.status === "completed" ? "Disetujui" : "Menunggu",
+          catatanMentor: u.latest_review?.comment || u.review_comment || "",
           updatedAt: u.updated_at || pr.updated_at || nowStamp(),
-          disetujuiPada: u.reviewed_at || null,
+          disetujuiPada: u.verified_at || u.latest_review?.reviewed_at || u.reviewed_at || null,
           penempatan: pMap.get(String(pr.placement_id)),
         }));
       });
@@ -985,6 +986,94 @@ export function countJurnalMenunggu(mentorId, penempatanId) {
 
 // Aturan: hanya bisa DISETUJUI (tidak ada penolakan). Begitu disetujui, jurnal terkunci permanen.
 // `versi` = updatedAt yang dilihat mentor; kalau siswa baru saja mengubah jurnal, persetujuan ditolak.
+export async function bulkApproveJurnal(mentorId, items) {
+  if (!Array.isArray(items) || items.length === 0) {
+    return { ok: true, berhasil: 0, gagal: 0 };
+  }
+  if (isDbMentor(mentorId)) {
+    const store = getMentorStore(mentorId);
+    let berhasil = 0;
+    let gagal = 0;
+    const harianItems = items.filter((x) => x.tipe === "harian");
+    const projectItems = items.filter((x) => x.tipe !== "harian");
+
+    if (harianItems.length > 0) {
+      const journalIds = harianItems
+        .map((x) => Number(x.rawId || x.id))
+        .filter((n) => Number.isInteger(n) && n > 0);
+
+      const res = await api("/api/mentor/journals/bulk-review", {
+        method: "POST",
+        body: {
+          journal_ids: journalIds,
+          decision: "approved",
+          comment: null,
+        },
+      });
+
+      if (res.ok && Array.isArray(res.data?.data?.results)) {
+        for (const r of res.data.data.results) {
+          const target = store?.jurnal.find(
+            (j) => j.tipe === "harian" && Number(j.rawId || j.id) === Number(r.journal_id),
+          );
+          if (r.success || r.message === "Already approved") {
+            if (target && target.status !== "Disetujui") {
+              target.status = "Disetujui";
+              target.disetujuiPada = nowStamp();
+              if (target.penempatan && target.penempatan.pendingJournalsCount > 0) {
+                target.penempatan.pendingJournalsCount -= 1;
+              }
+            }
+            if (r.success) berhasil += 1;
+          } else {
+            gagal += 1;
+          }
+        }
+      } else {
+        for (const item of harianItems) {
+          const single = await approveJurnal(mentorId, {
+            tipe: item.tipe,
+            id: item.id,
+            catatan: "",
+            versi: item.updatedAt,
+          });
+          if (single.ok) berhasil += 1;
+          else gagal += 1;
+        }
+      }
+    }
+
+    for (const item of projectItems) {
+      const single = await approveJurnal(mentorId, {
+        tipe: item.tipe,
+        id: item.id,
+        catatan: "",
+        versi: item.updatedAt,
+      });
+      if (single.ok) berhasil += 1;
+      else gagal += 1;
+    }
+
+    if (store) setMentorStore(mentorId, store);
+    notifyMentor();
+    return { ok: gagal === 0, berhasil, gagal };
+  }
+
+  let berhasil = 0;
+  let gagal = 0;
+  for (const item of items) {
+    const res = await approveJurnal(mentorId, {
+      tipe: item.tipe,
+      id: item.id,
+      catatan: "",
+      versi: item.updatedAt,
+    });
+    if (res.ok) berhasil += 1;
+    else gagal += 1;
+  }
+  return { ok: gagal === 0, berhasil, gagal };
+}
+
 export async function approveJurnal(mentorId, { tipe, id, catatan, versi }) {
   if (isDbMentor(mentorId)) {
     const store = getMentorStore(mentorId);
@@ -993,7 +1082,11 @@ export async function approveJurnal(mentorId, { tipe, id, catatan, versi }) {
     if (j.status === "Disetujui") return { ok: false, reason: "already" };
     if (j.penempatan?.terkunci) return { ok: false, reason: "locked" };
 
-    const res = await api(`/api/mentor/journals/${j.rawId || id}/review`, {
+    const endpoint =
+      tipe === "project"
+        ? `/api/mentor/projects/${j.projectId || j.rawId || id}/review`
+        : `/api/mentor/journals/${j.rawId || id}/review`;
+    const res = await api(endpoint, {
       method: "POST",
       body: {
         decision: "approved",
@@ -1002,9 +1095,21 @@ export async function approveJurnal(mentorId, { tipe, id, catatan, versi }) {
     });
     if (!res.ok) return { ok: false, reason: res.status === 409 ? "already" : "forbidden" };
 
+    if (tipe === "project") {
+      const targetProjId = j.projectId || j.rawId || id;
+      store?.jurnal
+        .filter((x) => x.tipe === "project" && String(x.projectId || x.rawId || x.id) === String(targetProjId))
+        .forEach((x) => {
+          x.status = "Disetujui";
+          x.catatanMentor = String(catatan || "").trim();
+          x.disetujuiPada = nowStamp();
+        });
+    }
     j.status = "Disetujui";
     j.catatanMentor = String(catatan || "").trim();
     j.disetujuiPada = nowStamp();
+    if (j.penempatan && j.penempatan.pendingJournalsCount > 0) j.penempatan.pendingJournalsCount -= 1;
+    setMentorStore(mentorId, store);
     notifyMentor();
     return { ok: true };
   }

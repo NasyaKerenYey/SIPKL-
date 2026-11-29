@@ -129,6 +129,13 @@ function PenempatanCard({ penempatan }) {
 }
 
 /* ---------- Dashboard ---------- */
+const getInitials = (name) => {
+  const parts = String(name || "Siswa").trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return "SP";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[1][0]).toUpperCase();
+};
+
 function Dashboard() {
   const { profile } = useProfile();
   const { toast, showToast } = useToast();
@@ -235,11 +242,7 @@ function Dashboard() {
                 aria-label="Buka profil"
                 className="w-10 h-10 sm:w-11 sm:h-11 rounded-full overflow-hidden border-2 border-emerald-600 shadow-sm cursor-pointer hover:opacity-90 transition-opacity shrink-0 min-h-[44px] min-w-[44px]"
               >
-                <img
-                  src={profile?.avatar || DEFAULT_AVATAR}
-                  alt=""
-                  className="w-full h-full object-cover"
-                />
+                {profile?.avatar ? <img src={profile.avatar} alt="Foto profil" className="w-full h-full object-cover" /> : <span>{getInitials(profile?.name)}</span>}
               </button>
             </div>
           </header>

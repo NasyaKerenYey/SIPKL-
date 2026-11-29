@@ -198,7 +198,7 @@ function ProfileSiswa() {
   }, [userKey]);
 
   const tema = pref.tema || TEMA[0];
-  const fotoAktif = pref.noPhoto ? "" : profile?.avatar || "";
+  const fotoAktif = profile?.avatar || "";
 
   const simpanPref = (patch) => {
     const next = { ...pref, ...patch };
@@ -266,10 +266,10 @@ function ProfileSiswa() {
   };
 
   const handleAvatarRemove = () => {
-    simpanPref({ noPhoto: true });
-    updateProfile({ avatar: "" });
-    showToast("Foto profil dihapus.");
-  };
+simpanPref({ noPhoto: false });
+updateProfile({ avatar: "" });
+showToast("Foto profil dihapus.");
+};
 
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState({ whatsapp: "" });
@@ -303,7 +303,7 @@ function ProfileSiswa() {
 
   const [pw, setPw] = useState({ old: "", next: "", confirm: "" });
   const [pwErrors, setPwErrors] = useState({});
-  const [showPw, setShowPw] = useState(false);
+  const [showPw, setShowPw] = useState({ old: false, next: false, confirm: false });
   const [savingPw, setSavingPw] = useState(false);
   const strength = getStrength(pw.next);
 
@@ -355,7 +355,7 @@ function ProfileSiswa() {
       }
       await refreshProfile();
       setPw({ old: "", next: "", confirm: "" });
-      setShowPw(false);
+      setShowPw({ old: false, next: false, confirm: false });
       showToast("Password berhasil diperbarui.");
     } finally {
       setSavingPw(false);
@@ -873,8 +873,8 @@ function ProfileSiswa() {
                       <PasswordInput
                         value={pw.old}
                         onChange={updatePw("old")}
-                        show={showPw}
-                        onToggle={() => setShowPw((v) => !v)}
+                        show={showPw.old}
+                        onToggle={() => setShowPw((v) => ({ ...v, old: !v.old }))}
                         hasError={!!pwErrors.old}
                         autoComplete="current-password"
                       />
@@ -888,8 +888,8 @@ function ProfileSiswa() {
                       <PasswordInput
                         value={pw.next}
                         onChange={updatePw("next")}
-                        show={showPw}
-                        onToggle={() => setShowPw((v) => !v)}
+                        show={showPw.next}
+                        onToggle={() => setShowPw((v) => ({ ...v, next: !v.next }))}
                         hasError={!!pwErrors.next}
                         autoComplete="new-password"
                       />
@@ -920,8 +920,8 @@ function ProfileSiswa() {
                       <PasswordInput
                         value={pw.confirm}
                         onChange={updatePw("confirm")}
-                        show={showPw}
-                        onToggle={() => setShowPw((v) => !v)}
+                        show={showPw.confirm}
+                        onToggle={() => setShowPw((v) => ({ ...v, confirm: !v.confirm }))}
                         hasError={!!pwErrors.confirm}
                         autoComplete="new-password"
                       />
