@@ -15,6 +15,7 @@ class AssessmentScoreResource extends JsonResource
             'category' => $this->category,
             'score' => $this->score,
             'evaluator_id' => $this->evaluator_id,
+            'evaluator_role' => $this->evaluator_role ?? $this->evaluator?->role ?? 'mentor',
             'evaluator' => $this->whenLoaded('evaluator', function () {
                 return [
                     'id' => $this->evaluator->id,

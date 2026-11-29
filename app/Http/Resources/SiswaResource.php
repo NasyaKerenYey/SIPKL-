@@ -21,6 +21,7 @@ class SiswaResource extends JsonResource
             'jurusan' => $this->jurusan,
             'no_telp' => $this->no_telp,
             'alamat' => $this->alamat,
+            'foto' => $this->foto,
             'created_at' => $this->created_at?->toIso8601String(),
         ];
     }

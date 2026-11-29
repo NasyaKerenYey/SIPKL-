@@ -54,7 +54,7 @@ Route::post('/v1/activate', [AuthController::class, 'activate'])->middleware('th
 Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::post('/v1/logout', [AuthController::class, 'logout']);
     Route::get('/v1/me', [AuthController::class, 'me']);
-    Route::patch('/v1/profile', [AuthController::class, 'updateProfile']);
+    Route::match(['put', 'patch'], '/v1/profile', [AuthController::class, 'updateProfile']);
     Route::post('/v1/profile/avatar', [AuthController::class, 'uploadAvatar']);
     Route::delete('/v1/profile/avatar', [AuthController::class, 'deleteAvatar']);
     Route::post('/v1/change-password', [AuthController::class, 'changePassword']);

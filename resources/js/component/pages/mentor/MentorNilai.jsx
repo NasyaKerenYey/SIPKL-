@@ -1,32 +1,38 @@
 import { useEffect, useReducer, useState } from "react";
-import { BarChart3, Info, Lock, Pencil, History, Check } from "lucide-react";
+import { BarChart3, Check, History, Info, Lock, Pencil } from "lucide-react";
 import MentorLayout from "../../layout/MentorLayout";
+import AvatarSiswa from "../../ui/AvatarSiswa";
+import { Badge, btnCls, Card, EmptyState } from "../../guru/ui";
 import {
-  EmptyState,
   formatTanggalPendek,
-  formatWaktu,
   formatWaktuIndo,
-  inputClass,
   Modal,
 } from "../../mentor/ui";
 import useToast from "../../../hooks/useToast";
 import { getCurrentMentor } from "../../../utils/mentorAuth";
 import {
-  ASPEK_NILAI,
   NILAI_ERRORS,
   getNilai,
   listPenempatan,
   saveNilai,
   useMentorLiveSync,
 } from "../../../utils/mentorData";
+import {
+  SKALA_SKOR,
+  TUJUAN_PEMBELAJARAN,
+  getPredikatPkl,
+  hitungRataTp,
+  hitungRekapKeseluruhan,
+} from "../../../utils/assessmentConfig";
 
-const rataRata = (nilai) => {
-  const angka = ASPEK_NILAI.map(({ key }) => nilai[key]);
-  if (angka.some((n) => n === "" || n == null)) return null;
-  return (
-    Math.round((angka.reduce((a, b) => a + b, 0) / angka.length) * 10) / 10
-  );
-};
+function buildInitialFormRow(n) {
+  const row = {};
+  TUJUAN_PEMBELAJARAN.forEach(({ key }) => {
+    row[key] = n[key] !== null && n[key] !== undefined ? String(n[key]) : "";
+    row[`desc_${key}`] = n[`desc_${key}`] ?? "";
+  });
+  return row;
+}
 
 export default function MentorNilai() {
   const mentor = getCurrentMentor();
@@ -34,15 +40,23 @@ export default function MentorNilai() {
   const [, refresh] = useReducer((x) => x + 1, 0);
   const { toastEl, showToast } = useToast();
   const [confirmTarget, setConfirmTarget] = useState(null);
-  const daftar = listPenempatan(mentor.id);
+  const [savingId, setSavingId] = useState(null);
+  const [cari, setCari] = useState("");
+  const semua = listPenempatan(mentor.id);
+
+  const q = cari.trim().toLowerCase();
+  const daftar = semua.filter(
+    (p) =>
+      !q ||
+      [p.siswa?.nama, p.siswa?.kelas, p.siswa?.nisn]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(q))
+  );
 
   const [form, setForm] = useState(() => {
     const awal = {};
-    daftar.forEach((p) => {
-      const n = getNilai(mentor.id, p.id);
-      awal[p.id] = Object.fromEntries(
-        ASPEK_NILAI.map(({ key }) => [key, String(n[key] ?? "")]),
-      );
+    semua.forEach((p) => {
+      awal[p.id] = buildInitialFormRow(getNilai(mentor.id, p.id));
     });
     return awal;
   });
@@ -52,26 +66,32 @@ export default function MentorNilai() {
     setForm((prev) => {
       const next = { ...prev };
       latest.forEach((p) => {
-        if (!next[p.id]) {
-          const n = getNilai(mentor.id, p.id);
-          next[p.id] = Object.fromEntries(
-            ASPEK_NILAI.map(({ key }) => [key, String(n[key] ?? "")]),
+        const n = getNilai(mentor.id, p.id);
+        const existing = next[p.id];
+        const hasLocalInput =
+          existing &&
+          TUJUAN_PEMBELAJARAN.some(
+            ({ key }) => String(existing[key] ?? "").trim() !== ""
           );
+        if (!existing || (!hasLocalInput && n.dinilaiPada)) {
+          next[p.id] = buildInitialFormRow(n);
         }
       });
       return next;
     });
   }, [mentor.id, syncRev]);
 
-  const setNilai = (pid, key, value) =>
-    setForm((f) => ({ ...f, [pid]: { ...f[pid], [key]: value } }));
+  const setField = (pid, field, value) =>
+    setForm((f) => ({
+      ...f,
+      [pid]: { ...(f[pid] || {}), [field]: value },
+    }));
 
   const handleSimpan = (p) => {
-    const values = form[p.id];
+    const values = form[p.id] || {};
     const n = getNilai(mentor.id, p.id);
 
-    // Validasi range sebelum modal
-    for (const { key } of ASPEK_NILAI) {
+    for (const { key } of TUJUAN_PEMBELAJARAN) {
       const val = String(values[key] ?? "").trim();
       const num = Number(val);
       if (val === "" || !Number.isInteger(num) || num < 0 || num > 100) {
@@ -80,222 +100,395 @@ export default function MentorNilai() {
     }
 
     if (n.dinilaiPada) {
-      // Ini revisi, butuh konfirmasi
       setConfirmTarget(p);
     } else {
-      // Ini pengisian pertama
       simpanData(p);
     }
   };
 
   const simpanData = async (p) => {
-    const res = await saveNilai(mentor.id, p.id, form[p.id]);
-    if (res.ok) {
-      showToast(`Nilai ${p.siswa.nama} berhasil disimpan.`);
-      setConfirmTarget(null);
-      refresh();
-    } else {
-      showToast(NILAI_ERRORS[res.reason] ?? "Gagal menyimpan nilai.", "error");
+    setSavingId(p.id);
+    try {
+      const res = await saveNilai(mentor.id, p.id, form[p.id] || {});
+      if (res.ok) {
+        showToast(`Nilai IDUKA (4 Tujuan Pembelajaran) untuk ${p.siswa.nama} berhasil disimpan.`);
+        setConfirmTarget(null);
+        refresh();
+      } else {
+        showToast(NILAI_ERRORS[res.reason] ?? "Gagal menyimpan nilai.", "error");
+      }
+    } finally {
+      setSavingId(null);
     }
   };
 
   return (
     <MentorLayout
-      title="Penilaian Siswa"
-      subtitle="Beri nilai untuk siswa di perusahaanmu. Nilai hanya bisa direvisi satu kali."
+      title="Penilaian Siswa (4 Tujuan Pembelajaran)"
+      subtitle="Input skor IDUKA dan deskripsi capaian untuk 4 Tujuan Pembelajaran PKL. Nilai dapat direvisi maksimal 1 kali."
+      searchValue={cari}
+      onSearchChange={setCari}
       toastEl={toastEl}
     >
-      <div className="flex items-start gap-2 bg-amber-50 border border-amber-100 rounded-2xl p-3 text-[11px] text-amber-900">
-        <Info className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
-        <p>
-          Aturan revisi: Mentor mengisi nilai pertama kali, lalu boleh merevisi{" "}
-          <strong>satu kali</strong> saja. Setelah revisi disimpan, nilai
-          langsung <strong>terkunci</strong> dan tidak bisa diubah lagi.
-        </p>
-      </div>
+      <div className="space-y-5">
+        <div
+          role="status"
+          className="flex items-start gap-3 rounded-2xl border border-amber-200/80 bg-amber-50/80 px-4 py-3 text-xs text-amber-950 shadow-2xs"
+        >
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+          <p className="font-medium leading-relaxed">
+            <span className="font-bold">Rekap Daftar Nilai PKL (IDUKA &amp; Guru):</span>{" "}
+            Mentor mengisi skor <span className="font-bold">IDUKA (0–100)</span> dan{" "}
+            <span className="font-bold">Deskripsi</span> untuk 4 Tujuan Pembelajaran. Kolom{" "}
+            <span className="font-bold">Rata-Rata</span> dihitung otomatis dari gabungan skor IDUKA dan Guru Pembimbing. Revisi hanya dapat dilakukan{" "}
+            <span className="font-bold">satu kali</span>.
+          </p>
+        </div>
 
-      {daftar.length === 0 && (
-        <EmptyState
-          icon={BarChart3}
-          title="Belum ada siswa"
-          text="Siswa muncul setelah admin menempatkannya."
-        />
-      )}
+        {semua.length === 0 ? (
+          <Card className="p-6 sm:p-8">
+            <EmptyState
+              icon={BarChart3}
+              title="Belum ada siswa"
+              desc="Siswa muncul setelah admin menempatkannya."
+            />
+          </Card>
+        ) : daftar.length === 0 ? (
+          <Card className="p-6 sm:p-8">
+            <EmptyState
+              title="Siswa tidak ditemukan"
+              desc="Ubah kata kunci pencarian Anda."
+            />
+          </Card>
+        ) : (
+          <div className="space-y-5">
+            {daftar.map((p) => {
+              const n = getNilai(mentor.id, p.id);
+              const fRow = form[p.id] || buildInitialFormRow(n);
+              const isBelum = !n.dinilaiPada;
+              const isRevisi = !!n.direvisiPada;
+              const isLocked = p.terkunci || isRevisi;
 
-      <div className="space-y-4">
-        {daftar.map((p) => {
-          const n = getNilai(mentor.id, p.id);
-          const rata = rataRata(n);
-          const isBelum = !n.dinilaiPada;
-          const isRevisi = !!n.direvisiPada;
-          const isLocked = p.terkunci || isRevisi;
+              const tpRows = TUJUAN_PEMBELAJARAN.map((tp) => {
+                const rawIduka = isLocked ? n[tp.key] : fRow[tp.key];
+                const idukaVal =
+                  rawIduka !== "" && rawIduka !== null && rawIduka !== undefined
+                    ? Number(rawIduka)
+                    : null;
+                const guruVal =
+                  n[`guru_${tp.key}`] !== null && n[`guru_${tp.key}`] !== undefined
+                    ? Number(n[`guru_${tp.key}`])
+                    : null;
+                return {
+                  ...tp,
+                  iduka: idukaVal,
+                  guru: guruVal,
+                  rata: hitungRataTp(idukaVal, guruVal),
+                  deskripsiGuru: n[`guru_desc_${tp.key}`] || "",
+                };
+              });
 
-          return (
-            <article
-              key={p.id}
-              className="bg-white p-4 sm:p-6 rounded-2xl sm:rounded-3xl shadow-xs border border-slate-100 space-y-4"
-            >
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <h3 className="text-base font-bold text-slate-900 break-words">
-                    {p.siswa.nama}
-                  </h3>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    {p.siswa.kelas} &bull; {formatTanggalPendek(p.mulai)} -{" "}
-                    {formatTanggalPendek(p.selesai)}
-                  </p>
-                </div>
+              const rekap = hitungRekapKeseluruhan(tpRows);
+              const predikatAkhir = getPredikatPkl(rekap.rataAkhir);
 
-                <div className="flex items-center gap-2">
-                  {isLocked ? (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 uppercase tracking-wide">
-                      <Lock className="w-3 h-3 shrink-0" />
-                      Terkunci
-                    </span>
-                  ) : isBelum ? (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 uppercase tracking-wide">
-                      Belum dinilai
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 uppercase tracking-wide">
-                      Sudah dinilai
-                    </span>
-                  )}
-                </div>
-              </div>
+              return (
+                <article
+                  key={p.id}
+                  className="space-y-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs transition hover:border-slate-300/90 sm:p-5"
+                >
+                  {/* HEADER SISWA */}
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <AvatarSiswa
+                        nama={p.siswa.nama}
+                        foto={p.siswa.foto}
+                        className="h-10 w-10 rounded-full bg-emerald-50 text-xs font-extrabold text-emerald-700"
+                      />
+                      <div className="min-w-0">
+                        <h3 className="truncate text-sm font-bold text-slate-900">
+                          {p.siswa.nama}
+                        </h3>
+                        <p className="mt-0.5 truncate text-xs font-medium text-slate-500">
+                          {p.siswa.kelas} &bull; NISN {p.siswa.nisn || "-"} &bull;{" "}
+                          {formatTanggalPendek(p.mulai)} - {formatTanggalPendek(p.selesai)}
+                        </p>
+                      </div>
+                    </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="bg-slate-50 rounded-2xl p-3 flex flex-col justify-center">
-                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                    Rata-rata
-                  </p>
-                  <p className="text-xl font-black text-slate-800 mt-0.5">
-                    {rata !== null ? rata : "-"}
-                  </p>
-                </div>
-                {ASPEK_NILAI.map(({ key, label }) => (
-                  <div key={key} className="space-y-1.5 min-w-0">
-                    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
-                      <label
-                        htmlFor={`${p.id}-${key}`}
-                        className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider"
-                      >
-                        {label}
-                      </label>
-                      {isRevisi && n.nilaiAwal && n.nilaiAwal[key] != null && (
-                        <span className="text-[10px] text-slate-400 line-through font-medium">
-                          sebelumnya {n.nilaiAwal[key]}
+                    <div className="flex shrink-0 flex-wrap items-center gap-2">
+                      {predikatAkhir && (
+                        <span
+                          className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${predikatAkhir.warna}`}
+                        >
+                          Predikat {predikatAkhir.huruf} &bull; {predikatAkhir.label}
                         </span>
                       )}
+                      {isLocked ? (
+                        <Badge tone="slate" upper>
+                          <Lock className="mr-1 h-3 w-3 shrink-0" />
+                          Terkunci
+                        </Badge>
+                      ) : isBelum ? (
+                        <Badge tone="amber" upper>
+                          Belum dinilai
+                        </Badge>
+                      ) : (
+                        <Badge tone="green" upper>
+                          Sudah dinilai (1x revisi tersisa)
+                        </Badge>
+                      )}
                     </div>
-                    <input
-                      id={`${p.id}-${key}`}
-                      type="number"
-                      min="0"
-                      max="100"
-                      inputMode="numeric"
-                      value={form[p.id]?.[key] ?? ""}
-                      disabled={isLocked}
-                      onChange={(e) => setNilai(p.id, key, e.target.value)}
-                      className={inputClass(false)}
-                    />
                   </div>
-                ))}
-              </div>
 
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-                <div className="text-[11px] text-slate-500 space-y-0.5">
-                  {isBelum ? (
-                    <p>Silakan isi nilai untuk semua aspek.</p>
-                  ) : isRevisi ? (
-                    <>
-                      <p>Diisi pertama: {formatWaktuIndo(n.dinilaiPada)}</p>
-                      <p>Direvisi pada: {formatWaktuIndo(n.direvisiPada)}</p>
-                    </>
-                  ) : (
-                    <>
-                      <p>Diisi pada: {formatWaktuIndo(n.dinilaiPada)}</p>
-                      <p className="text-emerald-600 font-semibold">
-                        Sisa revisi: 1x
-                      </p>
-                    </>
-                  )}
-                </div>
+                  {/* TABEL REKAP 4 TUJUAN PEMBELAJARAN */}
+                  <div className="overflow-x-auto rounded-2xl border border-slate-200">
+                    <table className="w-full min-w-[760px] border-collapse text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold tracking-wider text-slate-600 uppercase">
+                          <th className="w-12 px-3 py-3 text-center">No</th>
+                          <th className="w-[34%] px-3 py-3">Tujuan Pembelajaran</th>
+                          <th className="w-28 px-3 py-3 text-center">Iduka</th>
+                          <th className="w-24 px-3 py-3 text-center">Guru</th>
+                          <th className="w-24 px-3 py-3 text-center">Rata-Rata</th>
+                          <th className="px-3 py-3">Deskripsi Capaian</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {tpRows.map((row) => (
+                          <tr key={row.key} className="align-top hover:bg-slate-50/60">
+                            <td className="px-3 py-3 text-center font-bold text-slate-600">
+                              {row.no}
+                            </td>
+                            <td className="px-3 py-3">
+                              <span className="inline-block rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                                {row.kode}
+                              </span>
+                              <p className="mt-1 font-semibold leading-relaxed text-slate-800">
+                                {row.label}
+                              </p>
+                            </td>
+                            <td className="px-3 py-3 text-center">
+                              {isLocked ? (
+                                <span className="inline-block rounded-xl bg-slate-100 px-3 py-1.5 text-sm font-extrabold text-slate-900">
+                                  {row.iduka ?? "-"}
+                                </span>
+                              ) : (
+                                <input
+                                  type="number"
+                                  min={0}
+                                  max={100}
+                                  inputMode="numeric"
+                                  placeholder="0-100"
+                                  value={fRow[row.key] ?? ""}
+                                  onChange={(e) => setField(p.id, row.key, e.target.value)}
+                                  className="w-20 rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-center text-sm font-bold text-slate-900 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 focus:outline-none"
+                                />
+                              )}
+                            </td>
+                            <td className="px-3 py-3 text-center">
+                              {row.guru !== null ? (
+                                <span className="inline-block rounded-xl bg-sky-50 px-2.5 py-1.5 text-xs font-bold text-sky-800">
+                                  {row.guru}
+                                </span>
+                              ) : (
+                                <span className="text-[11px] font-medium text-slate-400">
+                                  Belum
+                                </span>
+                              )}
+                            </td>
+                            <td className="px-3 py-3 text-center">
+                              <span className="inline-block rounded-xl bg-emerald-50/80 px-2.5 py-1.5 text-xs font-extrabold text-emerald-800">
+                                {row.rata !== null ? row.rata : "-"}
+                              </span>
+                            </td>
+                            <td className="px-3 py-3 space-y-1.5">
+                              {isLocked ? (
+                                <p className="leading-relaxed text-slate-700">
+                                  {fRow[`desc_${row.key}`] || (
+                                    <span className="italic text-slate-400">
+                                      Tidak ada catatan deskripsi.
+                                    </span>
+                                  )}
+                                </p>
+                              ) : (
+                                <textarea
+                                  rows={2}
+                                  value={fRow[`desc_${row.key}`] ?? ""}
+                                  onChange={(e) =>
+                                    setField(p.id, `desc_${row.key}`, e.target.value)
+                                  }
+                                  placeholder={row.placeholderDeskripsi}
+                                  className="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-2.5 py-1.5 text-xs text-slate-800 placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white focus:outline-none"
+                                />
+                              )}
+                              {row.deskripsiGuru && (
+                                <p className="rounded-lg bg-sky-50/70 px-2 py-1 text-[11px] text-sky-800">
+                                  <span className="font-bold">Catatan Guru:</span>{" "}
+                                  {row.deskripsiGuru}
+                                </p>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                      <tfoot>
+                        <tr className="border-t-2 border-slate-200 bg-emerald-50/70 font-bold text-slate-900">
+                          <td colSpan={2} className="px-3 py-3 text-right uppercase tracking-wide text-[11px] text-emerald-950">
+                            Nilai Rata-Rata Keseluruhan
+                          </td>
+                          <td className="px-3 py-3 text-center text-sm font-extrabold text-emerald-800">
+                            {rekap.rataIduka !== null ? rekap.rataIduka : "-"}
+                          </td>
+                          <td className="px-3 py-3 text-center text-sm font-extrabold text-sky-800">
+                            {rekap.rataGuru !== null ? rekap.rataGuru : "-"}
+                          </td>
+                          <td className="px-3 py-3 text-center text-sm font-extrabold text-emerald-900">
+                            {rekap.rataAkhir !== null ? rekap.rataAkhir : "-"}
+                          </td>
+                          <td className="px-3 py-3 text-xs font-semibold text-emerald-900">
+                            {predikatAkhir
+                              ? `${predikatAkhir.label} (${predikatAkhir.huruf})`
+                              : "Lengkapi 4 skor TP"}
+                          </td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
 
-                {!isLocked && (
-                  <button
-                    type="button"
-                    onClick={() => handleSimpan(p)}
-                    className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer shadow-sm"
-                  >
-                    {isBelum ? (
-                      <>Isi nilai</>
-                    ) : (
-                      <>
-                        <Pencil className="w-3.5 h-3.5" /> Revisi nilai
-                      </>
+                  {/* FOOTER AKSI */}
+                  <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                    <div className="text-[11px] font-medium text-slate-500">
+                      {n.dinilaiPada ? (
+                        <>
+                          Diisi pada{" "}
+                          <span className="font-semibold text-slate-700">
+                            {formatWaktuIndo(n.dinilaiPada)}
+                          </span>
+                          {n.direvisiPada && (
+                            <>
+                              {" "}
+                              &bull; Direvisi pada{" "}
+                              <span className="font-semibold text-slate-700">
+                                {formatWaktuIndo(n.direvisiPada)}
+                              </span>
+                            </>
+                          )}
+                        </>
+                      ) : (
+                        "Isi keempat skor Tujuan Pembelajaran (0–100) lalu klik Simpan."
+                      )}
+                    </div>
+
+                    {!isLocked && (
+                      <button
+                        type="button"
+                        disabled={savingId === p.id}
+                        onClick={() => handleSimpan(p)}
+                        className={btnCls(
+                          "primary",
+                          "h-9 w-full sm:w-auto px-4 inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        )}
+                      >
+                        {isBelum ? (
+                          <span>{savingId === p.id ? "Menyimpan..." : "Simpan nilai IDUKA"}</span>
+                        ) : (
+                          <>
+                            <Pencil className="h-3.5 w-3.5" />
+                            <span>{savingId === p.id ? "Menyimpan..." : "Revisi nilai (1x)"}</span>
+                          </>
+                        )}
+                      </button>
                     )}
-                  </button>
-                )}
-              </div>
+                  </div>
 
-              {n.log.length > 0 && (
-                <details className="group">
-                  <summary className="text-[11px] font-bold text-slate-400 cursor-pointer hover:text-slate-600 transition-colors list-none flex items-center gap-1.5">
-                    <History className="w-3.5 h-3.5" />
-                    Riwayat perubahan ({n.log.length})
-                  </summary>
-                  <ul className="mt-3 space-y-2 border-l-2 border-slate-100 ml-1.5 pl-4">
-                    {n.log.map((l) => (
-                      <li key={l.id} className="relative">
-                        <div className="absolute -left-[21px] top-1.5 w-2 h-2 rounded-full bg-slate-200" />
-                        <p className="text-[11px] font-bold text-slate-700">
-                          {l.oleh} &bull; {formatWaktuIndo(l.waktu)}
-                        </p>
-                        <div className="text-[10px] text-slate-500 mt-0.5 space-y-0.5">
-                          {l.perubahan.map((c, i) => (
-                            <p key={i}>{c}</p>
-                          ))}
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              )}
-            </article>
-          );
-        })}
+                  {Array.isArray(n.log) && n.log.length > 0 && (
+                    <details className="group border-t border-slate-100 pt-3">
+                      <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-xs font-semibold text-slate-500 transition hover:text-slate-800">
+                        <History className="h-3.5 w-3.5" />
+                        <span>Riwayat penilaian ({n.log.length})</span>
+                      </summary>
+                      <ul className="mt-3 ml-1.5 space-y-2.5 border-l-2 border-slate-200/80 pl-4">
+                        {n.log.map((l) => (
+                          <li key={l.id} className="relative">
+                            <div className="absolute -left-[21px] top-1.5 h-2 w-2 rounded-full bg-emerald-600" />
+                            <p className="text-xs font-bold text-slate-800">
+                              {l.oleh} &bull;{" "}
+                              <span className="font-medium text-slate-500">
+                                {formatWaktuIndo(l.waktu)}
+                              </span>
+                            </p>
+                            <div className="mt-0.5 space-y-0.5 text-xs font-medium text-slate-600">
+                              {l.perubahan.map((c, i) => (
+                                <p key={i}>{c}</p>
+                              ))}
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        )}
+
+        {/* TABEL REFERENSI SKALA SKOR */}
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs sm:p-5">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+            Skala Skor &amp; Keterangan Predikat (SMK Negeri 2 Pekanbaru)
+          </h2>
+          <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            {SKALA_SKOR.map((s) => (
+              <div
+                key={s.rentang}
+                className="flex items-center justify-between rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2.5 text-xs"
+              >
+                <span className="font-extrabold text-slate-900">{s.rentang}</span>
+                <span className={`rounded-full border px-2 py-0.5 text-[11px] font-bold ${s.warna}`}>
+                  {s.keterangan}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
 
       {confirmTarget && (
         <Modal
-          title="Konfirmasi revisi nilai"
+          title="Konfirmasi revisi nilai IDUKA"
           onClose={() => setConfirmTarget(null)}
         >
           <div className="space-y-4">
-            <div className="flex items-start gap-3 bg-amber-50 border border-amber-100 rounded-2xl p-4 text-xs text-amber-900">
-              <Info className="w-5 h-5 shrink-0 mt-0.5 text-amber-600" />
-              <p className="leading-relaxed">
-                Nilai hanya bisa direvisi <strong>satu kali</strong>. Setelah
-                disimpan, nilai akan <strong>terkunci</strong> dan tidak bisa
-                diubah lagi oleh siapa pun.
+            <div className="flex items-start gap-2.5 rounded-2xl border border-amber-200/80 bg-amber-50/70 p-3.5 text-xs text-amber-900">
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+              <p className="font-medium leading-relaxed">
+                Nilai IDUKA hanya bisa direvisi{" "}
+                <span className="font-bold">satu kali</span>. Setelah disimpan,
+                nilai IDUKA akan <span className="font-bold">terkunci</span> dan tidak
+                bisa diubah lagi.
               </p>
             </div>
 
-            <div className="flex flex-col-reverse sm:flex-row gap-2.5 pt-2">
+            <div className="flex gap-2.5 pt-1">
               <button
                 type="button"
                 onClick={() => setConfirmTarget(null)}
-                className="w-full sm:w-1/2 py-3 px-4 rounded-xl border border-slate-300 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                className={btnCls("secondary", "h-10 flex-1 cursor-pointer")}
               >
                 Batal
               </button>
               <button
                 type="button"
+                disabled={savingId === confirmTarget.id}
                 onClick={() => simpanData(confirmTarget)}
-                className="w-full sm:w-1/2 py-3 px-4 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer shadow-sm"
+                className={btnCls(
+                  "primary",
+                  "h-10 flex-1 inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                )}
               >
-                <Check className="w-4 h-4" /> Ya, simpan revisi
+                <Check className="h-4 w-4" />
+                <span>{savingId === confirmTarget.id ? "Menyimpan..." : "Ya, simpan revisi"}</span>
               </button>
             </div>
           </div>
@@ -304,4 +497,3 @@ export default function MentorNilai() {
     </MentorLayout>
   );
 }
-

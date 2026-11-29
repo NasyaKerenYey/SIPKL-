@@ -209,7 +209,8 @@ export default function ProfileSiswa() {
       if (uploaded?.ok) return showToast("Foto profil diperbarui.");
       if (uploaded && !uploaded.fallback) return showToast(uploaded.message || "Gagal mengunggah foto.", "error");
       const avatar = await fileToCompressedDataUrl(file);
-      updateProfile({ avatar });
+      const ok = await updateProfile({ avatar });
+      if (!ok) return showToast("Gagal menyimpan foto ke server.", "error");
       showToast("Foto profil diperbarui.");
     } catch {
       showToast("Gagal memproses foto.", "error");

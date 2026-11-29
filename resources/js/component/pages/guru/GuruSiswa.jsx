@@ -16,6 +16,7 @@ import {
   StatusBadge,
 } from "../../guru/ui";
 import GuruLayout from "../../layout/GuruLayout";
+import AvatarSiswa from "../../ui/AvatarSiswa";
 
 const ABSEN_STYLE = {
   green: "bg-emerald-50/90 text-emerald-700 border-emerald-200/60",
@@ -56,9 +57,7 @@ function KartuSiswa({ s, jumlahLaporan }) {
       <div className="space-y-4">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-xs font-extrabold text-emerald-700">
-              {inisial(s.nama)}
-            </span>
+            <AvatarSiswa nama={s.nama} foto={s.foto} className="h-10 w-10 rounded-full bg-emerald-50 text-xs font-extrabold text-emerald-700" />
             <div className="min-w-0">
               <h3 className="truncate text-sm font-bold text-slate-900">
                 {s.nama}

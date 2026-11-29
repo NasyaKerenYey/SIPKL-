@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['user_id', 'nis', 'nisn', 'sekolah_id', 'jurusan', 'kelas', 'no_telp', 'alamat'])]
+#[Fillable(['user_id', 'nis', 'nisn', 'sekolah_id', 'jurusan', 'kelas', 'no_telp', 'alamat', 'foto'])]
 class Siswa extends Model
 {
     public function user(): BelongsTo

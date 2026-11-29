@@ -233,16 +233,35 @@ class AuthController extends Controller
     public function updateProfile(Request $request)
     {
         $validated = $request->validate([
-            'no_telp' => ['required', 'string', 'max:25'],
+            'no_telp' => ['sometimes', 'required', 'string', 'max:25'],
+            'foto' => ['sometimes', 'nullable', 'string', 'max:5000000'],
         ]);
 
         $user = $request->user();
-        if ($user->role === 'guru' && $user->guru) {
-            $user->guru->update(['no_telp' => trim($validated['no_telp'])]);
-        } elseif ($user->role === 'mentor' && $user->mentor) {
-            $user->mentor->update(['no_telp' => trim($validated['no_telp'])]);
-        } elseif ($user->role === 'siswa' && $user->siswa) {
-            $user->siswa->update(['no_telp' => trim($validated['no_telp'])]);
+        if (array_key_exists('no_telp', $validated)) {
+            if ($user->role === 'guru' && $user->guru) {
+                $user->guru->update(['no_telp' => trim($validated['no_telp'])]);
+            } elseif ($user->role === 'mentor' && $user->mentor) {
+                $user->mentor->update(['no_telp' => trim($validated['no_telp'])]);
+            } elseif ($user->role === 'siswa' && $user->siswa) {
+                $user->siswa->update(['no_telp' => trim($validated['no_telp'])]);
+            }
+        }
+
+        if (array_key_exists('foto', $validated)) {
+            $foto = $validated['foto'];
+            if ($foto !== null && $foto !== '' && !str_starts_with($foto, 'data:image/')) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Format foto tidak valid.',
+                ], 422);
+            }
+            $cleanFoto = ($foto === '' ? null : $foto);
+            if ($user->role === 'mentor' && $user->mentor) {
+                $user->mentor->update(['foto' => $cleanFoto]);
+            } elseif ($user->role === 'siswa' && $user->siswa) {
+                $user->siswa->update(['foto' => $cleanFoto]);
+            }
         }
 
         return response()->json([

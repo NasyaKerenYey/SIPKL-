@@ -27,9 +27,9 @@ class AssessmentController extends Controller
         $assessments = Assessment::whereHas('placement', function ($q) use ($guru) {
             $q->where('teacher_id', $guru->id);
         })
-            ->with(['placement.siswa.user', 'placement.perusahaan', 'scheme', 'scores.evaluator', 'finalizer'])
+            ->with(['placement.siswa.user', 'placement.perusahaan', 'placement.pklPeriod', 'scheme', 'scores.evaluator', 'finalizer'])
             ->orderByDesc('id')
-            ->paginate(15);
+            ->paginate(50);
 
         return AssessmentResource::collection($assessments);
     }
@@ -47,7 +47,7 @@ class AssessmentController extends Controller
         }
 
         $assessment = $this->assessmentService->getOrCreateForPlacement($placement);
-        $assessment->load(['placement.siswa.user', 'scheme', 'scores.evaluator', 'finalizer']);
+        $assessment->load(['placement.siswa.user', 'placement.perusahaan', 'placement.pklPeriod', 'scheme', 'scores.evaluator', 'finalizer']);
 
         return response()->json([
             'data' => new AssessmentResource($assessment),
@@ -67,16 +67,17 @@ class AssessmentController extends Controller
             return response()->json(['message' => 'Unauthorized'], 403);
         }
 
-        $scores = $request->only(['academic', 'report']);
+        $scores = $request->only(['tp1', 'tp2', 'tp3', 'tp4', 'academic', 'report']);
 
         $updated = $this->assessmentService->submitScores(
             $assessment,
             $request->user(),
-            $scores
+            $scores,
+            'guru'
         );
 
         return response()->json([
-            'message' => 'Academic scores submitted successfully',
+            'message' => 'Nilai Guru Pembimbing berhasil disimpan.',
             'data' => new AssessmentResource($updated),
         ]);
     }
@@ -97,7 +98,7 @@ class AssessmentController extends Controller
         $finalized = $this->assessmentService->finalizeNormal($assessment, $request->user());
 
         return response()->json([
-            'message' => 'Assessment finalized successfully',
+            'message' => 'Penilaian berhasil difinalisasi.',
             'data' => new AssessmentResource($finalized),
         ]);
     }

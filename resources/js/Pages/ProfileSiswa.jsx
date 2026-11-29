@@ -261,7 +261,8 @@ function ProfileSiswa() {
       if (uploaded && !uploaded.fallback) return showToast(uploaded.message || "Gagal mengunggah foto.", "error");
       const avatar = await fileToCompressedDataUrl(file);
       simpanPref({ noPhoto: false });
-      updateProfile({ avatar });
+      const ok = await updateProfile({ avatar });
+      if (!ok) return showToast("Gagal menyimpan foto ke server.", "error");
       showToast("Foto profil diperbarui.");
     } catch {
       showToast("Gagal memproses foto.", "error");
@@ -290,7 +291,7 @@ function ProfileSiswa() {
     setErrors({});
   };
 
-  const saveEdit = (e) => {
+  const saveEdit = async (e) => {
     e.preventDefault();
     const next = {};
     const whatsapp = formatWhatsappId(draft.whatsapp.trim());
@@ -300,7 +301,8 @@ function ProfileSiswa() {
     setErrors(next);
     if (Object.keys(next).length) return;
 
-    updateProfile({ whatsapp });
+    const ok = await updateProfile({ whatsapp });
+    if (!ok) return showToast("Gagal menyimpan nomor WhatsApp ke server.", "error");
     setIsEditing(false);
     showToast("Nomor WhatsApp berhasil diperbarui.");
   };

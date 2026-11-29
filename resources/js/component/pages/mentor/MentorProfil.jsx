@@ -30,8 +30,15 @@ import {
   updateMentorKontak,
 } from "../../../utils/mentorData";
 import { Link } from "../../../utils/router";
+import {
+  Button,
+  Card,
+  Field,
+  inputCls,
+  Modal,
+  StatusBadge,
+} from "../../guru/ui";
 import MentorLayout from "../../layout/MentorLayout";
-import { Badge, Modal } from "../../mentor/ui";
 
 const SAMPUL_SMK = new URL("../../../assets/footersmk.png", import.meta.url).href;
 const MAX_AVATAR_MB = 5;
@@ -43,17 +50,18 @@ const TABS = [
 ];
 
 const TEMA = [
-  { nama: "Emerald", a: "#065f46", b: "#047857" },
-  { nama: "Teal", a: "#0f766e", b: "#115e59" },
+  { nama: "Hijau", a: "#047857", b: "#064e3b" },
   { nama: "Biru", a: "#0369a1", b: "#0c4a6e" },
-  { nama: "Slate", a: "#334155", b: "#1e293b" },
   { nama: "Ungu", a: "#6d28d9", b: "#4c1d95" },
+  { nama: "Slate", a: "#475569", b: "#1e293b" },
+  { nama: "Terakota", a: "#c2410c", b: "#7c2d12" },
+  { nama: "Mawar", a: "#be123c", b: "#881337" },
 ];
 
 const IKON = {
-  emerald: "bg-emerald-50 text-[#065f46]",
+  emerald: "bg-emerald-50 text-emerald-700",
   sky: "bg-sky-50 text-sky-700",
-  amber: "bg-amber-50 text-amber-600",
+  amber: "bg-amber-50 text-amber-700",
   rose: "bg-rose-50 text-rose-600",
   slate: "bg-slate-100 text-slate-500",
 };
@@ -63,7 +71,7 @@ const STRENGTH = [
   { label: "Lemah", bar: "bg-rose-500" },
   { label: "Cukup", bar: "bg-amber-500" },
   { label: "Kuat", bar: "bg-emerald-500" },
-  { label: "Sangat kuat", bar: "bg-[#065f46]" },
+  { label: "Sangat kuat", bar: "bg-emerald-800" },
 ];
 
 const inisial = (nama) =>
@@ -73,7 +81,7 @@ const inisial = (nama) =>
     .slice(0, 2)
     .map((k) => k[0])
     .join("")
-    .toUpperCase() || "AF";
+    .toUpperCase() || "MT";
 
 const formatWaOtomatis = (nilai) => {
   let digits = String(nilai || "").replace(/\D/g, "");
@@ -108,7 +116,7 @@ const bacaTema = (id) => {
 
 function Kotak({ icon: Icon, label, warna = "emerald", aksi, children }) {
   return (
-    <div className="flex min-w-0 items-center gap-3 rounded-2xl border border-slate-100 bg-[#f8fafc] p-3.5">
+    <div className="flex min-w-0 items-center gap-3 rounded-2xl bg-slate-50 p-3.5">
       <span
         className={
           "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl " +
@@ -119,7 +127,7 @@ function Kotak({ icon: Icon, label, warna = "emerald", aksi, children }) {
       </span>
       <div className="min-w-0 flex-1">
         <p className="text-[11px] font-medium text-slate-400">{label}</p>
-        <div className="mt-0.5 break-words text-xs font-bold text-slate-800">
+        <div className="mt-0.5 break-words text-xs font-semibold text-slate-800">
           {children || "-"}
         </div>
       </div>
@@ -143,10 +151,10 @@ function PasswordInput({
         value={value}
         onChange={onChange}
         autoComplete={autoComplete}
-        className={`w-full rounded-xl border bg-white px-3.5 py-2.5 pr-10 text-xs font-normal text-slate-800 outline-none transition ${
+        className={`${inputCls} pr-10 ${
           hasError
-            ? "border-rose-400 focus:ring-2 focus:ring-rose-200"
-            : "border-slate-200 focus:border-[#065f46] focus:ring-2 focus:ring-emerald-500/15"
+            ? "border-rose-400 focus:border-rose-500 focus:ring-rose-200"
+            : ""
         }`}
       />
       <button
@@ -248,14 +256,14 @@ export default function MentorProfil() {
     setEdit(true);
   };
 
-  const simpanEdit = (e) => {
+  const simpanEdit = async (e) => {
     e.preventDefault();
     const formatted = formatWaOtomatis(telp).trim();
     const localDigits = formatted.replace(/\D/g, "").replace(/^62/, "");
     if (localDigits.length < 8 || localDigits.length > 13) {
-      return setGalat("Nomor WhatsApp harus 8-13 angka setelah +62.");
+      return setGalat("Masukkan nomor WhatsApp yang valid (8-13 digit setelah +62).");
     }
-    const res = updateMentorKontak(mentor.id, formatted);
+    const res = await updateMentorKontak(mentor.id, formatted);
     if (!res.ok) {
       return showToast("Gagal memperbarui nomor WhatsApp.", "error");
     }
@@ -267,7 +275,11 @@ export default function MentorProfil() {
 
   const [pw, setPw] = useState({ old: "", next: "", confirm: "" });
   const [pwErrors, setPwErrors] = useState({});
-  const [showPw, setShowPw] = useState({ old: false, next: false, confirm: false });
+  const [showPw, setShowPw] = useState({
+    old: false,
+    next: false,
+    confirm: false,
+  });
   const strength = getStrength(pw.next);
 
   const updatePw = (field) => (e) => {
@@ -294,11 +306,16 @@ export default function MentorProfil() {
       }
       if (res.reason === "short") {
         setPwErrors({ next: res.message || "Minimal 8 karakter." });
-        return showToast(res.message || "Password baru minimal 8 karakter.", "error");
+        return showToast(
+          res.message || "Password baru minimal 8 karakter.",
+          "error"
+        );
       }
       if (res.reason === "same") {
         setPwErrors({
-          next: res.message || "Password baru tidak boleh sama dengan password lama.",
+          next:
+            res.message ||
+            "Password baru tidak boleh sama dengan password lama.",
         });
         return showToast(
           res.message || "Password baru tidak boleh sama dengan password lama.",
@@ -329,6 +346,11 @@ export default function MentorProfil() {
       ? mentor?.perusahaan?.status ?? "aktif"
       : "aktif";
   const jabatanMentor = mentor.jabatan || "Pembimbing Lapangan";
+  const telpTampil = String(mentor?.telepon || "")
+    .replace(/\D/g, "")
+    .replace(/^(62|0)/, "")
+    ? formatWaOtomatis(mentor.telepon).trim()
+    : "";
   const rataBiodata = tab === "biodata";
 
   return (
@@ -340,8 +362,8 @@ export default function MentorProfil() {
       hideSearch
     >
       <div className="space-y-4 sm:space-y-6">
-        {/* Banner Atas Ilustrasi Sekolah (persis konsep Profil Admin) */}
-        <div className="relative min-h-[120px] overflow-hidden rounded-2xl border border-slate-200/80 bg-gradient-to-r from-[#f2fbf6] via-[#f7fcfa] to-[#e6f5ed] shadow-2xs sm:min-h-[130px] sm:rounded-3xl">
+        {/* Banner Atas Ilustrasi Sekolah */}
+        <div className="relative min-h-[120px] overflow-hidden rounded-2xl border border-slate-200/80 bg-gradient-to-r from-white via-emerald-50/50 to-emerald-100/60 shadow-2xs sm:min-h-[126px] sm:rounded-3xl">
           <img
             src={SAMPUL_SMK}
             alt="Ilustrasi SMK Negeri 2 Pekanbaru dan siswa"
@@ -353,20 +375,20 @@ export default function MentorProfil() {
             }}
             className="pointer-events-none absolute bottom-0 right-0 h-24 w-auto max-w-[44%] object-contain object-right-bottom opacity-90 sm:h-36 sm:max-w-[52%] sm:opacity-100"
           />
-          <div className="pointer-events-none absolute inset-y-0 left-0 w-[64%] bg-gradient-to-r from-[#f2fbf6] via-[#f4fbf8]/95 to-transparent sm:w-3/5" />
+          <div className="pointer-events-none absolute inset-y-0 left-0 w-[64%] bg-gradient-to-r from-white via-white/95 to-transparent sm:w-3/5 sm:from-white sm:via-emerald-50/40" />
 
           <div className="relative px-4 py-4 sm:px-7 sm:py-6">
-            <div className="min-w-0 max-w-[62%] sm:max-w-xl">
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-[#dff2e8] px-3 py-1 text-[10px] font-semibold text-[#065f46] sm:text-[11px]">
-                <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+            <div className="min-w-0 max-w-[58%] sm:max-w-xl">
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100/90 px-2.5 py-1 text-[10px] font-semibold text-emerald-800 sm:gap-2 sm:px-3 sm:text-[11px]">
+                <User className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" />
                 <span className="truncate">
-                  Pembimbing Lapangan · {namaPerusahaan}
+                  Pembimbing Lapangan &middot; {namaPerusahaan}
                 </span>
               </div>
-              <h2 className="mt-2 text-lg font-extrabold tracking-tight text-slate-900 sm:mt-2.5 sm:text-2xl">
+              <h1 className="mt-2 text-lg font-extrabold tracking-tight text-slate-900 sm:mt-2.5 sm:text-2xl">
                 Akun &amp; Profil Mentor
-              </h2>
-              <p className="mt-1 text-[11px] font-normal leading-snug text-slate-600 sm:text-xs">
+              </h1>
+              <p className="mt-1 text-[11px] font-medium leading-snug text-slate-600 sm:text-sm">
                 Kelola identitas, kontak, ringkasan bimbingan lapangan, dan
                 keamanan akun.
               </p>
@@ -377,11 +399,11 @@ export default function MentorProfil() {
         {/* Grid Utama: Kartu Profil Kiri & Kartu Tab Kanan */}
         <div
           style={tinggiKiri ? { "--tinggi-kiri": tinggiKiri + "px" } : undefined}
-          className="grid gap-4 sm:gap-6 lg:grid-cols-[310px_minmax(0,1fr)] lg:items-start"
+          className="grid gap-4 sm:gap-6 lg:grid-cols-[320px_minmax(0,1fr)] lg:items-stretch"
         >
           {/* Kartu Kiri */}
-          <div ref={kiriRef}>
-            <div className="relative flex flex-col rounded-2xl border border-slate-200/80 bg-white shadow-2xs sm:rounded-3xl">
+          <div ref={kiriRef} className="flex flex-col">
+            <div className="relative flex flex-1 flex-col rounded-2xl border border-slate-200/80 bg-white shadow-2xs sm:rounded-3xl">
               <div
                 className="relative h-28 overflow-hidden rounded-t-2xl sm:rounded-t-3xl"
                 style={{
@@ -393,8 +415,8 @@ export default function MentorProfil() {
                   className="absolute inset-0"
                   style={{
                     backgroundImage:
-                      "radial-gradient(rgba(255,255,255,.16) 1px, transparent 1px)",
-                    backgroundSize: "14px 14px",
+                      "radial-gradient(rgba(255,255,255,.18) 1px, transparent 1px)",
+                    backgroundSize: "16px 16px",
                   }}
                 />
               </div>
@@ -404,13 +426,13 @@ export default function MentorProfil() {
                 onClick={() => setPalet((v) => !v)}
                 aria-label="Ganti warna sampul"
                 title="Ganti warna sampul"
-                className="absolute right-3 top-3 z-20 flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl bg-white/95 text-slate-700 shadow-2xs transition hover:bg-white"
+                className="absolute right-3 top-3 z-20 flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg bg-white/90 text-slate-700 transition hover:bg-white"
               >
                 <Palette className="h-4 w-4" />
               </button>
 
               {palet && (
-                <div className="absolute right-3 top-13 z-30 w-56 rounded-2xl border border-slate-200 bg-white p-3 shadow-md">
+                <div className="absolute right-3 top-14 z-30 w-60 rounded-2xl border border-slate-200 bg-white p-3">
                   <p className="mb-2 text-[11px] font-semibold text-slate-500">
                     Warna sampul
                   </p>
@@ -425,7 +447,7 @@ export default function MentorProfil() {
                           aria-label={"Warna " + t.nama}
                           onClick={() => simpanTema({ a: t.a, b: t.b })}
                           className={
-                            "h-7 w-7 cursor-pointer rounded-full transition " +
+                            "h-8 w-8 cursor-pointer rounded-full transition " +
                             (dipakai
                               ? "ring-2 ring-slate-800 ring-offset-2"
                               : "hover:scale-110")
@@ -443,16 +465,19 @@ export default function MentorProfil() {
                     })}
                     <label
                       title="Warna sendiri"
-                      className="relative h-7 w-7 cursor-pointer overflow-hidden rounded-full border border-dashed border-slate-300 bg-slate-50 text-center text-xs leading-7 text-slate-500"
+                      className="relative h-8 w-8 cursor-pointer overflow-hidden rounded-full border border-dashed border-slate-300 bg-slate-50 text-center text-xs leading-8 text-slate-500"
                     >
                       +
                       <input
                         type="color"
                         value={
-                          /^#[0-9a-f]{6}$/i.test(tema.a) ? tema.a : "#065f46"
+                          /^#[0-9a-f]{6}$/i.test(tema.a) ? tema.a : "#047857"
                         }
                         onChange={(e) =>
-                          simpanTema({ a: e.target.value, b: e.target.value })
+                          simpanTema({
+                            a: e.target.value,
+                            b: e.target.value,
+                          })
                         }
                         className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
                       />
@@ -468,145 +493,135 @@ export default function MentorProfil() {
                 </div>
               )}
 
-              <div className="flex flex-col px-4 pb-5 text-center sm:px-6">
-                <div className="relative z-10 -mt-14 flex justify-center">
-                  <div className="relative">
-                    <div className="flex h-26 w-26 items-center justify-center overflow-hidden rounded-full bg-[#e6f5ed] text-2xl font-extrabold text-[#065f46] ring-4 ring-white shadow-2xs">
-                      {mentor.foto ? (
-                        <img
-                          src={mentor.foto}
-                          alt={mentor.nama}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        inisial(mentor.nama)
-                      )}
+              <div className="flex flex-1 flex-col justify-between px-4 pb-5 text-center sm:px-6 sm:pb-6">
+                <div>
+                  <div className="relative z-10 -mt-14 flex justify-center">
+                    <div className="relative">
+                      <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-full bg-emerald-50 text-3xl font-bold text-emerald-700 ring-4 ring-white">
+                        {mentor.foto ? (
+                          <img
+                            src={mentor.foto}
+                            alt={mentor.nama}
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          inisial(mentor.nama)
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => fileRef.current && fileRef.current.click()}
+                        aria-label="Ubah foto profil"
+                        className="absolute bottom-1 right-1 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-emerald-700 text-white ring-2 ring-white transition hover:bg-emerald-800"
+                      >
+                        <Camera className="h-4 w-4" />
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => fileRef.current?.click()}
-                      aria-label="Ubah foto profil"
-                      className="absolute bottom-0.5 right-0.5 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[#065f46] text-white ring-2 ring-white transition hover:bg-[#044e3a]"
-                    >
-                      <Camera className="h-3.5 w-3.5" />
-                    </button>
                   </div>
+
+                  <h2 className="mt-3 break-words text-base font-bold text-slate-900">
+                    {mentor.nama}
+                  </h2>
+                  <p className="mt-2 inline-block self-center rounded-full bg-emerald-50 px-3.5 py-1 text-xs font-semibold text-emerald-700">
+                    {jabatanMentor}
+                  </p>
+                  <p className="mt-2 text-xs font-medium text-slate-500">
+                    Tahun Ajaran 2026/2027
+                  </p>
+
+                  <ul className="mt-4 space-y-2 border-t border-slate-100 pt-4 text-left">
+                    {[
+                      [Building2, namaPerusahaan],
+                      [Phone, telpTampil],
+                      [Mail, mentor.email],
+                    ].map(([Icon, nilai], i) => (
+                      <li
+                        key={i}
+                        className="flex items-start gap-2.5 text-xs font-medium text-slate-600"
+                      >
+                        <Icon className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+                        <span className="min-w-0 break-words">
+                          {nilai || "-"}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
-
-                <h3 className="mt-3 break-words text-base font-extrabold text-slate-900">
-                  {mentor.nama || "Bpk. Ahmad Fauzi, S.T."}
-                </h3>
-                <p className="mt-1.5 inline-block self-center rounded-full bg-[#e6f5ed] px-3.5 py-1 text-[11px] font-semibold text-[#065f46]">
-                  {jabatanMentor}
-                </p>
-                <p className="mt-2 text-[11px] font-medium text-slate-400">
-                  Periode Aktif: Tahun Ajaran 2026/2027
-                </p>
-
-                <ul className="mt-4 space-y-2.5 border-t border-slate-100 pt-4 text-left">
-                  {[
-                    [Building2, namaPerusahaan],
-                    [Phone, mentor.telepon || "-"],
-                    [Mail, mentor.email || "-"],
-                  ].map(([Icon, nilai], i) => (
-                    <li
-                      key={i}
-                      className="flex items-center gap-2.5 text-xs font-medium text-slate-600"
-                    >
-                      <Icon className="h-4 w-4 shrink-0 text-[#065f46]" />
-                      <span className="min-w-0 truncate">{nilai}</span>
-                    </li>
-                  ))}
-                </ul>
 
                 <div className="space-y-2 pt-4">
-                  <button
-                    type="button"
-                    onClick={() => fileRef.current?.click()}
-                    className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                  <Button
+                    variant="secondary"
+                    className="w-full"
+                    onClick={() => fileRef.current && fileRef.current.click()}
                   >
-                    <Camera className="h-4 w-4 text-slate-600" /> Ubah Foto Profil
-                  </button>
-                  <button
-                    type="button"
+                    <Camera className="h-4 w-4" /> Ubah Foto Profil
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    className="w-full text-rose-600 hover:bg-rose-50"
                     disabled={!mentor.foto}
                     onClick={hapusFoto}
-                    className={
-                      "inline-flex w-full items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-semibold transition " +
-                      (mentor.foto
-                        ? "cursor-pointer border-rose-200 bg-white text-rose-600 hover:border-rose-300 hover:bg-rose-50"
-                        : "cursor-not-allowed border-slate-200/80 bg-white text-slate-300")
-                    }
                   >
                     <Trash2 className="h-4 w-4" /> Hapus Foto
-                  </button>
-                  <input
-                    ref={fileRef}
-                    type="file"
-                    accept="image/png,image/jpeg"
-                    className="hidden"
-                    onChange={handleAvatarChange}
-                  />
-                  <p className="pt-0.5 text-[10px] font-medium text-slate-400">
-                    JPG/PNG, maksimal {MAX_AVATAR_MB} MB (dikompres otomatis)
+                  </Button>
+                  <p className="pt-1 text-[11px] font-medium text-slate-400">
+                    JPG/PNG, maksimal 5 MB (dikompres otomatis)
                   </p>
                 </div>
+
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="image/jpeg,image/png"
+                  onChange={handleAvatarChange}
+                  className="hidden"
+                />
               </div>
             </div>
           </div>
 
-          {/* Kartu Kanan (Tab Biodata, Perusahaan, Keamanan) */}
-          <div className="min-w-0">
-            <div
-              className={
-                "flex min-w-0 flex-col rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs sm:rounded-3xl sm:p-6 " +
-                (rataBiodata && tinggiKiri
-                  ? "lg:min-h-[var(--tinggi-kiri)]"
-                  : "")
+          {/* Kartu Tab Kanan */}
+          <div className="flex flex-col">
+            <Card
+              style={
+                rataBiodata && tinggiKiri
+                  ? { minHeight: "var(--tinggi-kiri)" }
+                  : undefined
               }
+              className="flex flex-1 flex-col overflow-hidden"
             >
-              <div
-                className="grid grid-cols-3 gap-1 rounded-2xl bg-[#f1f5f9] p-1.5"
-                role="tablist"
-              >
-                {TABS.map(([key, label, Icon]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    role="tab"
-                    aria-selected={tab === key}
-                    onClick={() => setTab(key)}
-                    className={
-                      "flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-xs font-semibold leading-tight transition " +
-                      (tab === key
-                        ? "bg-white text-[#065f46] shadow-2xs"
-                        : "text-slate-500 hover:text-slate-700")
-                    }
-                  >
-                    <Icon className="hidden h-4 w-4 sm:block" /> {label}
-                  </button>
-                ))}
+              <div className="grid grid-cols-3 border-b border-slate-100 bg-slate-50/70 p-1.5">
+                {TABS.map(([id, label, Icon]) => {
+                  const aktifTab = tab === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setTab(id)}
+                      className={
+                        "flex cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition " +
+                        (aktifTab
+                          ? "bg-white text-emerald-800 shadow-2xs"
+                          : "text-slate-500 hover:text-slate-800")
+                      }
+                    >
+                      <Icon className="h-4 w-4 shrink-0" />
+                      <span className="truncate">{label}</span>
+                    </button>
+                  );
+                })}
               </div>
 
-              <div
-                className={
-                  rataBiodata
-                    ? "flex flex-1 flex-col justify-between gap-4 pt-5"
-                    : "pt-5"
-                }
-              >
+              <div className="flex flex-1 flex-col justify-between space-y-5 p-4 sm:p-6">
                 {tab === "biodata" && (
                   <>
-                    {/* 6 Kotak 2x3 Persis Layout Profil Admin */}
                     <div className="grid gap-3 sm:grid-cols-2">
                       <Kotak icon={User} label="Nama Lengkap" warna="emerald">
-                        {mentor.nama || "Bpk. Ahmad Fauzi, S.T."}
+                        {mentor.nama}
                       </Kotak>
-
                       <Kotak icon={Briefcase} label="Jabatan" warna="sky">
                         {jabatanMentor}
                       </Kotak>
-
                       <Kotak
                         icon={ShieldCheck}
                         label="Hak Akses Sistem"
@@ -614,10 +629,9 @@ export default function MentorProfil() {
                       >
                         Mentor Industri ({namaPerusahaan})
                       </Kotak>
-
                       <Kotak
                         icon={Mail}
-                        label="Email Login (utama)"
+                        label="Email (dikelola admin)"
                         warna="slate"
                         aksi={
                           <span className="flex h-8 w-8 shrink-0 items-center justify-center">
@@ -627,7 +641,6 @@ export default function MentorProfil() {
                       >
                         {mentor.email}
                       </Kotak>
-
                       <Kotak
                         icon={Phone}
                         label="No. WhatsApp"
@@ -637,15 +650,14 @@ export default function MentorProfil() {
                             type="button"
                             onClick={bukaEdit}
                             aria-label="Ubah nomor WhatsApp"
-                            className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#065f46] transition hover:bg-emerald-50"
+                            className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-emerald-700 transition hover:bg-emerald-50"
                           >
                             <SquarePen className="h-4 w-4" />
                           </button>
                         }
                       >
-                        {mentor.telepon}
+                        {telpTampil}
                       </Kotak>
-
                       <Kotak
                         icon={Users}
                         label="Total Siswa Terkelola"
@@ -655,29 +667,26 @@ export default function MentorProfil() {
                       </Kotak>
                     </div>
 
-                    <p className="rounded-2xl border border-slate-200/70 bg-white p-4 text-xs font-normal leading-relaxed text-slate-500">
-                      Gunakan tombol ubah pada kotak No. WhatsApp untuk
-                      memperbarui kontak. Nama, jabatan, dan email login utama
-                      dikelola oleh admin sekolah untuk menjaga integritas data
-                      sistem.
+                    <p className="rounded-2xl border border-slate-100 p-4 text-xs font-medium leading-relaxed text-slate-500">
+                      Hanya nomor WhatsApp yang bisa kamu ubah sendiri. Nama,
+                      jabatan, dan email dikelola admin sekolah, hubungi admin
+                      jika ada yang perlu dikoreksi.
                     </p>
 
-                    <div className="rounded-2xl border border-emerald-100 bg-[#f2f9f5] p-4">
+                    <div className="rounded-2xl bg-gradient-to-br from-emerald-50/90 via-slate-50 to-teal-50/70 p-4 ring-1 ring-emerald-100/80">
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <div>
-                          <p className="text-xs font-bold text-slate-900">
-                            Ringkasan Bimbingan Lapangan (Tahun Ajaran
-                            2026/2027)
+                          <p className="text-xs font-bold text-slate-800">
+                            Ringkasan Bimbingan Aktif (Tahun Ajaran 2026/2027)
                           </p>
                           <p className="mt-0.5 text-[11px] font-medium text-slate-500">
-                            {siswaAktif > 0
-                              ? `Membimbing ${siswaAktif} siswa aktif di ${namaPerusahaan}.`
-                              : `Belum ada penempatan siswa aktif di ${namaPerusahaan}.`}
+                            Membimbing {siswaAktif} siswa aktif di{" "}
+                            {namaPerusahaan}.
                           </p>
                         </div>
                         <Link
                           to="/mentor"
-                          className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-xl border border-emerald-200 bg-white px-4 py-2 text-xs font-semibold text-[#065f46] shadow-2xs transition hover:bg-emerald-50 sm:self-center"
+                          className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 self-start rounded-xl bg-white px-3.5 py-2 text-xs font-semibold text-emerald-700 shadow-2xs ring-1 ring-emerald-200/70 transition hover:bg-emerald-50 sm:self-center"
                         >
                           Lihat Siswa PKL <ArrowRight className="h-3.5 w-3.5" />
                         </Link>
@@ -702,13 +711,13 @@ export default function MentorProfil() {
                         warna="sky"
                       >
                         <div className="mt-0.5">
-                          <Badge
-                            tone={
-                              statusPerusahaan === "aktif" ? "emerald" : "slate"
+                          <StatusBadge
+                            status={
+                              statusPerusahaan === "aktif"
+                                ? "Aktif"
+                                : statusPerusahaan
                             }
-                          >
-                            {statusPerusahaan}
-                          </Badge>
+                          />
                         </div>
                       </Kotak>
                       <Kotak
@@ -741,13 +750,14 @@ export default function MentorProfil() {
                             }
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
                           >
-                            <ExternalLink className="h-4 w-4" /> Buka di Google Maps
+                            <ExternalLink className="h-4 w-4" /> Buka di Google
+                            Maps
                           </a>
                           <Link
                             to="/mentor"
-                            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#065f46] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#044e3a]"
+                            className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-900"
                           >
                             Lihat Siswa PKL <ArrowRight className="h-3.5 w-3.5" />
                           </Link>
@@ -765,14 +775,14 @@ export default function MentorProfil() {
                               )
                             }
                             loading="lazy"
-                            className="h-52 w-full rounded-2xl border border-slate-200/80"
+                            className="h-56 w-full rounded-2xl border border-slate-100"
                           />
                         )}
                       </>
                     )}
 
-                    <div className="rounded-2xl border border-emerald-100 bg-[#f2f9f5] p-4">
-                      <p className="mb-3 text-xs font-bold text-[#065f46]">
+                    <div className="rounded-2xl bg-emerald-50 p-4">
+                      <p className="mb-3 text-xs font-bold text-emerald-800">
                         Siswa PKL bimbingan di perusahaan
                       </p>
                       {penempatanAktif.length === 0 ? (
@@ -800,7 +810,7 @@ export default function MentorProfil() {
                             return (
                               <div
                                 key={p.id || namaSiswa + idx}
-                                className="flex items-center justify-between gap-3 rounded-xl border border-slate-200/70 bg-white p-3 transition hover:bg-slate-50"
+                                className="flex items-center justify-between gap-3 rounded-xl bg-white p-3 transition hover:bg-slate-50"
                               >
                                 <div className="min-w-0">
                                   <p className="truncate text-xs font-bold text-slate-800">
@@ -808,10 +818,12 @@ export default function MentorProfil() {
                                   </p>
                                   <p className="mt-0.5 truncate text-[11px] font-medium text-slate-400">
                                     {infoKelas}
-                                    {pembimbing ? ` • Guru: ${pembimbing}` : ""}
+                                    {pembimbing
+                                      ? ` • Guru: ${pembimbing}`
+                                      : ""}
                                   </p>
                                 </div>
-                                <span className="shrink-0 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-[#065f46]">
+                                <span className="shrink-0 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
                                   Aktif
                                 </span>
                               </div>
@@ -824,40 +836,33 @@ export default function MentorProfil() {
                 )}
 
                 {tab === "keamanan" && (
-                  <div className="grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_270px]">
+                  <div className="grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_260px]">
                     <form
                       onSubmit={submitPassword}
                       className="max-w-sm space-y-3.5"
                       noValidate
                     >
-                      <label className="block">
-                        <span className="mb-1.5 block text-xs font-semibold text-slate-700">
-                          Password Lama
-                        </span>
+                      <Field label="Password Lama" error={pwErrors.old}>
                         <PasswordInput
                           value={pw.old}
                           onChange={updatePw("old")}
                           show={showPw.old}
-                          onToggle={() => setShowPw((v) => ({ ...v, old: !v.old }))}
+                          onToggle={() =>
+                            setShowPw((v) => ({ ...v, old: !v.old }))
+                          }
                           hasError={!!pwErrors.old}
                           autoComplete="current-password"
                         />
-                        {pwErrors.old && (
-                          <p className="mt-1 text-[11px] font-medium text-rose-600">
-                            {pwErrors.old}
-                          </p>
-                        )}
-                      </label>
+                      </Field>
 
-                      <label className="block">
-                        <span className="mb-1.5 block text-xs font-semibold text-slate-700">
-                          Password Baru
-                        </span>
+                      <Field label="Password Baru" error={pwErrors.next}>
                         <PasswordInput
                           value={pw.next}
                           onChange={updatePw("next")}
                           show={showPw.next}
-                          onToggle={() => setShowPw((v) => ({ ...v, next: !v.next }))}
+                          onToggle={() =>
+                            setShowPw((v) => ({ ...v, next: !v.next }))
+                          }
                           hasError={!!pwErrors.next}
                           autoComplete="new-password"
                         />
@@ -881,56 +886,45 @@ export default function MentorProfil() {
                             </p>
                           </div>
                         )}
-                        {pwErrors.next && (
-                          <p className="mt-1 text-[11px] font-medium text-rose-600">
-                            {pwErrors.next}
-                          </p>
-                        )}
-                      </label>
+                      </Field>
 
-                      <label className="block">
-                        <span className="mb-1.5 block text-xs font-semibold text-slate-700">
-                          Konfirmasi Password Baru
-                        </span>
+                      <Field
+                        label="Konfirmasi Password Baru"
+                        error={pwErrors.confirm}
+                      >
                         <PasswordInput
                           value={pw.confirm}
                           onChange={updatePw("confirm")}
                           show={showPw.confirm}
-                          onToggle={() => setShowPw((v) => ({ ...v, confirm: !v.confirm }))}
+                          onToggle={() =>
+                            setShowPw((v) => ({ ...v, confirm: !v.confirm }))
+                          }
                           hasError={!!pwErrors.confirm}
                           autoComplete="new-password"
                         />
-                        {pwErrors.confirm && (
-                          <p className="mt-1 text-[11px] font-medium text-rose-600">
-                            {pwErrors.confirm}
-                          </p>
-                        )}
-                      </label>
+                      </Field>
 
-                      <button
-                        type="submit"
-                        className="w-full cursor-pointer rounded-xl bg-[#065f46] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#044e3a] sm:w-auto"
-                      >
+                      <Button type="submit" className="w-full sm:w-auto">
                         Simpan Password
-                      </button>
+                      </Button>
                     </form>
 
                     <div className="space-y-3">
-                      <div className="rounded-2xl border border-slate-100 bg-[#f8fafc] p-4">
+                      <div className="rounded-2xl bg-slate-50 p-4">
                         <p className="flex items-center gap-2 text-xs font-bold text-slate-700">
-                          <ShieldCheck className="h-4 w-4 text-[#065f46]" />
+                          <ShieldCheck className="h-4 w-4 text-emerald-700" />
                           Tips password aman
                         </p>
-                        <ul className="mt-2 list-disc space-y-1 pl-4 text-xs font-normal text-slate-500">
-                          <li>Minimal 6 karakter</li>
-                          <li>Pastikan berbeda dari password lama</li>
-                          <li>Gabungkan huruf besar, kecil, dan angka</li>
+                        <ul className="mt-2 list-disc space-y-1 pl-4 text-xs font-medium text-slate-500">
+                          <li>Minimal 8 karakter</li>
+                          <li>Gabungkan huruf dan angka</li>
+                          <li>Jangan pakai tanggal lahir</li>
                           <li>Jangan dibagikan ke siapa pun</li>
                         </ul>
                       </div>
 
-                      <div className="rounded-2xl border border-emerald-100 bg-[#f2f9f5] p-4">
-                        <p className="text-xs font-bold text-[#065f46]">
+                      <div className="rounded-2xl bg-emerald-50/70 p-4 ring-1 ring-emerald-100">
+                        <p className="text-xs font-bold text-emerald-800">
                           Status Akun Mentor
                         </p>
                         <p className="mt-1 text-[11px] font-medium leading-relaxed text-slate-600">
@@ -946,59 +940,47 @@ export default function MentorProfil() {
                   </div>
                 )}
               </div>
-            </div>
+            </Card>
           </div>
         </div>
       </div>
 
       {/* Modal Ubah No. WhatsApp */}
-      {edit && (
-        <Modal title="Ubah No. WhatsApp" onClose={() => setEdit(false)}>
-          <form onSubmit={simpanEdit} className="space-y-4">
-            <label className="block">
-              <span className="mb-1.5 block text-xs font-semibold text-slate-700">
-                No. WhatsApp
-              </span>
-              <input
-                type="tel"
-                inputMode="numeric"
-                value={telp}
-                onChange={(e) => {
-                  setTelp(formatWaOtomatis(e.target.value));
-                  if (galat) setGalat("");
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Backspace" && telp.trim() === "+62") {
-                    e.preventDefault();
-                  }
-                }}
-                className="block w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:border-[#065f46] focus:outline-none"
-              />
-              {galat && (
-                <p className="mt-1 text-xs font-medium text-rose-600" role="alert">
-                  {galat}
-                </p>
-              )}
-            </label>
-
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setEdit(false)}
-                className="cursor-pointer rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
-              >
-                Batal
-              </button>
-              <button
-                type="submit"
-                className="cursor-pointer rounded-xl bg-[#065f46] px-3.5 py-2 text-xs font-medium text-white transition hover:bg-[#044e3a]"
-              >
-                Simpan
-              </button>
-            </div>
-          </form>
-        </Modal>
-      )}
+      <Modal
+        open={edit}
+        title="Ubah No. WhatsApp"
+        onClose={() => setEdit(false)}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setEdit(false)}>
+              Batal
+            </Button>
+            <Button type="submit" form="form-profil-mentor">
+              Simpan
+            </Button>
+          </>
+        }
+      >
+        <form id="form-profil-mentor" onSubmit={simpanEdit} className="space-y-4">
+          <Field label="No. WhatsApp" error={galat}>
+            <input
+              type="tel"
+              inputMode="numeric"
+              className={inputCls}
+              value={telp}
+              onChange={(e) => {
+                setTelp(formatWaOtomatis(e.target.value));
+                if (galat) setGalat("");
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Backspace" && telp.trim() === "+62") {
+                  e.preventDefault();
+                }
+              }}
+            />
+          </Field>
+        </form>
+      </Modal>
     </MentorLayout>
   );
 }

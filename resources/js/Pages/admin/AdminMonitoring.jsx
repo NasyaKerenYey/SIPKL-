@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { getAdminSession } from "../../utils/adminAuth";
+import { TUJUAN_PEMBELAJARAN, getPredikatPkl } from "../../utils/assessmentConfig";
 import {
   adminApi,
   loadAdminState,
@@ -52,8 +53,10 @@ export default function AdminMonitoring() {
 
   const [overrideModal, setOverrideModal] = useState(null);
   const [overrideForm, setOverrideForm] = useState({
-    technical_score: "",
-    attitude_score: "",
+    tp1: "",
+    tp2: "",
+    tp3: "",
+    tp4: "",
     reason: "",
     bukti_file: null,
     bukti_nama: "",
@@ -245,19 +248,12 @@ return (state.penempatans || [])
 
   function openOverrideModal(row) {
     setOverrideError("");
+    const existing = row.tp_iduka || {};
     setOverrideForm({
-      technical_score:
-        row.nilai_technical !== null && row.nilai_technical !== undefined
-          ? String(row.nilai_technical)
-          : row.nilai_mentor !== null && row.nilai_mentor !== undefined
-          ? String(row.nilai_mentor)
-          : "",
-      attitude_score:
-        row.nilai_attitude !== null && row.nilai_attitude !== undefined
-          ? String(row.nilai_attitude)
-          : row.nilai_mentor !== null && row.nilai_mentor !== undefined
-          ? String(row.nilai_mentor)
-          : "",
+      tp1: existing.tp1 !== null && existing.tp1 !== undefined ? String(existing.tp1) : "",
+      tp2: existing.tp2 !== null && existing.tp2 !== undefined ? String(existing.tp2) : "",
+      tp3: existing.tp3 !== null && existing.tp3 !== undefined ? String(existing.tp3) : "",
+      tp4: existing.tp4 !== null && existing.tp4 !== undefined ? String(existing.tp4) : "",
       reason:
         row.catatan_mentor ||
         "Finalisasi darurat oleh Pokja PKL berdasarkan lembar penilaian resmi berstempel perusahaan karena mentor industri tidak aktif.",
@@ -268,45 +264,26 @@ return (state.penempatans || [])
   }
 
   const previewNilaiAkhir = useMemo(() => {
-    const tech = Number(overrideForm.technical_score);
-    const att = Number(overrideForm.attitude_score);
-    if (
-      overrideForm.technical_score === "" ||
-      overrideForm.attitude_score === "" ||
-      Number.isNaN(tech) ||
-      Number.isNaN(att)
-    ) {
-      return null;
-    }
-    return Math.round((tech + att) / 2);
-  }, [overrideForm.technical_score, overrideForm.attitude_score]);
+    const vals = ["tp1", "tp2", "tp3", "tp4"].map((k) => overrideForm[k]);
+    if (vals.some((v) => v === "" || Number.isNaN(Number(v)))) return null;
+    const nums = vals.map(Number);
+    return Math.round((nums.reduce((a, b) => a + b, 0) / 4) * 10) / 10;
+  }, [overrideForm.tp1, overrideForm.tp2, overrideForm.tp3, overrideForm.tp4]);
 
   async function handleSubmitOverride(e) {
     e.preventDefault();
     setOverrideError("");
     if (!overrideModal) return;
 
-    const techScore = Number(overrideForm.technical_score);
-    const attScore = Number(overrideForm.attitude_score);
-
-    if (
-      overrideForm.technical_score === "" ||
-      Number.isNaN(techScore) ||
-      techScore < 0 ||
-      techScore > 100
-    ) {
-      setOverrideError("Nilai Teknis Industri wajib diisi antara 0 hingga 100.");
-      return;
-    }
-
-    if (
-      overrideForm.attitude_score === "" ||
-      Number.isNaN(attScore) ||
-      attScore < 0 ||
-      attScore > 100
-    ) {
-      setOverrideError("Nilai Sikap Kerja Industri wajib diisi antara 0 hingga 100.");
-      return;
+    const tpPayload = {};
+    for (const tp of TUJUAN_PEMBELAJARAN) {
+      const raw = String(overrideForm[tp.key] ?? "").trim();
+      const num = Number(raw);
+      if (raw === "" || Number.isNaN(num) || num < 0 || num > 100) {
+        setOverrideError(`Skor ${tp.kode} (${tp.ringkas}) wajib diisi antara 0 hingga 100.`);
+        return;
+      }
+      tpPayload[tp.key] = Math.round(num);
     }
 
     if (overrideForm.reason.trim().length < 20) {
@@ -326,10 +303,7 @@ return (state.penempatans || [])
       const res = await adminApi.emergencyFinalizeAssessment(overrideModal.penempatan_id, {
         reason: overrideForm.reason.trim(),
         evidence: overrideForm.bukti_file,
-        technical_score: techScore,
-        technical_comment: "Diinput admin melalui finalisasi darurat",
-        attitude_score: attScore,
-        attitude_comment: "Diinput admin melalui finalisasi darurat",
+        ...tpPayload,
       });
 
       if (!res || !res.ok) {
@@ -457,7 +431,7 @@ return (state.penempatans || [])
               <thead>
                 <tr className="border-b border-slate-200 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
                   <th className="py-3 pr-4">Siswa & Perusahaan</th>
-                  <th className="px-3 py-3">Nilai Mentor (Teknis &amp; Sikap)</th>
+                  <th className="px-3 py-3">Rekap 4 TP (IDUKA &amp; Guru)</th>
                   <th className="px-3 py-3">Nilai Akhir & Status</th>
                   <th className="py-3 pl-3 text-right">Wewenang Sekolah</th>
                 </tr>
@@ -488,12 +462,14 @@ return (state.penempatans || [])
                       </td>
 
                       <td className="px-3 py-3.5">
-                        {row.nilai_mentor !== null && row.nilai_mentor !== undefined ? (
-                          <div>
-                            <span className="font-bold text-slate-900">{row.nilai_mentor}</span>
-                            {row.nilai_technical !== null && row.nilai_attitude !== null && (
-                              <p className="text-[11px] text-slate-400">
-                                Teknis: {row.nilai_technical} • Sikap: {row.nilai_attitude}
+                        {row.nilai_mentor !== null || row.nilai_guru !== null ? (
+                          <div className="space-y-0.5">
+                            <p className="font-bold text-slate-900">
+                              IDUKA: {row.nilai_mentor ?? "-"} &bull; Guru: {row.nilai_guru ?? "-"}
+                            </p>
+                            {row.tp_iduka && (
+                              <p className="text-[11px] text-slate-500">
+                                TP1–TP4 IDUKA: {[row.tp_iduka.tp1, row.tp_iduka.tp2, row.tp_iduka.tp3, row.tp_iduka.tp4].map((v) => v ?? "-").join(" / ")}
                               </p>
                             )}
                           </div>
@@ -724,7 +700,29 @@ return (state.penempatans || [])
               )}
 
               <div className="rounded-2xl border border-amber-200 bg-amber-50/80 p-3 text-[11px] text-amber-900">
-                <strong>Aturan Wewenang Penilaian:</strong> Nilai akhir PKL dihitung 100% dari komponen penilaian industri (<strong>Teknis</strong> &amp; <strong>Sikap</strong>) berdasarkan lembar nilai resmi berstempel perusahaan.
+                <strong>Aturan Wewenang Penilaian (4 Tujuan Pembelajaran):</strong> Input nilai IDUKA untuk keempat Tujuan Pembelajaran berdasarkan lembar nilai resmi berstempel perusahaan.
+              </div>
+
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                {TUJUAN_PEMBELAJARAN.map((tp) => (
+                  <div key={tp.key} className="rounded-xl border border-slate-200 bg-slate-50/60 p-2.5">
+                    <label className="block text-[11px] font-bold text-slate-700">
+                      {tp.kode} &bull; {tp.ringkas} *
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={overrideForm[tp.key]}
+                      onChange={(e) =>
+                        setOverrideForm({ ...overrideForm, [tp.key]: e.target.value })
+                      }
+                      placeholder="0 - 100"
+                      className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-900"
+                      required
+                    />
+                  </div>
+                ))}
               </div>
 
               {previewNilaiAkhir !== null && (

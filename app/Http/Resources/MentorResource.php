@@ -21,6 +21,7 @@ class MentorResource extends JsonResource
             'nomor_surat_balasan' => $this->nomor_surat_balasan,
             'jabatan' => $this->jabatan,
             'no_telp' => $this->no_telp,
+            'foto' => $this->foto,
             'created_at' => $this->created_at?->toIso8601String(),
         ];
     }
