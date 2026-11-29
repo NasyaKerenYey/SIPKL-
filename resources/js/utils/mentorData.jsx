@@ -600,6 +600,7 @@ export async function syncMentorFromApi(mentorId, force = false) {
           nama: p.siswa?.nama || "Siswa PKL",
           kelas: p.siswa?.jurusan || "XII",
           nisn: p.siswa?.nis || "-",
+          foto: p.siswa?.foto || "",
         },
         attendanceSummary: p.attendance_summary || { hadir: 0, sakit: 0, izin: 0, alpha: 0 },
         pendingJournalsCount: p.pending_journals_count ?? 0,

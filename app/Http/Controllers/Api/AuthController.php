@@ -247,7 +247,7 @@ class AuthController extends Controller
             }
         }
 
-        if (array_key_exists('foto', $validated) && $user->role === 'mentor' && $user->mentor) {
+        if (array_key_exists('foto', $validated)) {
             $foto = $validated['foto'];
             if ($foto !== null && $foto !== '' && !str_starts_with($foto, 'data:image/')) {
                 return response()->json([
@@ -255,7 +255,12 @@ class AuthController extends Controller
                     'message' => 'Format foto tidak valid.',
                 ], 422);
             }
-            $user->mentor->update(['foto' => ($foto === '' ? null : $foto)]);
+            $cleanFoto = ($foto === '' ? null : $foto);
+            if ($user->role === 'mentor' && $user->mentor) {
+                $user->mentor->update(['foto' => $cleanFoto]);
+            } elseif ($user->role === 'siswa' && $user->siswa) {
+                $user->siswa->update(['foto' => $cleanFoto]);
+            }
         }
 
         return response()->json([

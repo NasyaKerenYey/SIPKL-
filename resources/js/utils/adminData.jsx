@@ -72,6 +72,7 @@ function normalizeUserRecord(u) {
     jabatan: u.jabatan ?? p.jabatan ?? "",
     no_telp: u.no_telp ?? p.no_telp ?? "",
     alamat: u.alamat ?? p.alamat ?? "",
+    foto: u.foto ?? p.foto ?? "",
     is_activated: u.is_activated !== undefined ? Boolean(u.is_activated) : true,
     activated_at: u.activated_at ?? null,
     activation_expires_at: u.activation_expires_at ?? null,

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import AvatarSiswa from "../../component/ui/AvatarSiswa";
 import { Link } from "@inertiajs/react";
 import {
   AlertTriangle,
@@ -320,9 +321,7 @@ export default function AdminDashboard() {
                     className="flex items-center justify-between gap-3 py-2.5 first:pt-1 last:pb-0"
                   >
                     <div className="flex min-w-0 items-center gap-3">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-xs font-bold text-emerald-700">
-                        {getInitials(u.name)}
-                      </div>
+                      <AvatarSiswa nama={u.name} foto={u.foto} className="h-9 w-9 rounded-full bg-emerald-50 text-xs font-bold text-emerald-700" />
                       <div className="min-w-0">
                         <p className="truncate text-xs font-bold text-slate-900">
                           {u.name}

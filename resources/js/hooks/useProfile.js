@@ -41,8 +41,8 @@ function buildProfileState() {
     nisn: siswaProfile.nisn ?? siswaProfile.nis ?? "",
     kelas: siswaProfile.kelas ?? "",
     jurusan: siswaProfile.jurusan ?? "",
-    whatsapp: extra.whatsapp ?? siswaProfile.no_telp ?? "",
-    avatar: extra.avatar || DEFAULT_AVATAR,
+    whatsapp: siswaProfile.no_telp || extra.whatsapp || "",
+    avatar: siswaProfile.foto || extra.avatar || DEFAULT_AVATAR,
     penempatan: cached?.penempatan ?? null,
     dashboardStats: cached ?? null,
   };
@@ -127,17 +127,41 @@ export default function useProfile() {
     };
   }, [refreshFromApi]);
 
-  const updateProfile = useCallback((changes) => {
+  const updateProfile = useCallback(async (changes) => {
     const currentExtra = readExtraPrefs();
     const nextExtra = { ...currentExtra, ...changes };
-    if (changes && Object.prototype.hasOwnProperty.call(changes, "avatar") && !changes.avatar) {
+    if (changes && Object.prototype.hasOwnProperty.call(changes, "avatar")) {
       delete nextExtra.avatar;
     }
     try {
       localStorage.setItem(PROFILE_KEY, JSON.stringify(nextExtra));
     } catch {
-      return false;
+      // ignore storage error
     }
+
+    const token = getToken();
+    if (token && changes) {
+      const payload = {};
+      if (Object.prototype.hasOwnProperty.call(changes, "avatar")) {
+        payload.foto = changes.avatar || "";
+      }
+      if (Object.prototype.hasOwnProperty.call(changes, "whatsapp")) {
+        payload.no_telp = changes.whatsapp || "";
+      }
+      if (Object.keys(payload).length > 0) {
+        const res = await api("/api/v1/profile", {
+          method: "PATCH",
+          body: payload,
+        });
+        if (!res?.ok) {
+          return false;
+        }
+        if (res.data?.data) {
+          setSession(token, res.data.data);
+        }
+      }
+    }
+
     setProfile(buildProfileState());
     emitProfileChange();
     return true;

@@ -505,6 +505,7 @@ function mapGuruPlacements(guruId, rawPlacements, rawJournals = [], rawAttendanc
       nama: p.siswa?.nama || "Siswa PKL",
       nisn: p.siswa?.nis || "-",
       kelas: p.siswa?.jurusan || "XII",
+      foto: p.siswa?.foto || "",
       guruId,
       perusahaan: {
         nama: p.perusahaan?.nama || "-",

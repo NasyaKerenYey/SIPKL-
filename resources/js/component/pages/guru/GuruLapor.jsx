@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import GuruLayout from "../../layout/GuruLayout";
+import AvatarSiswa from "../../ui/AvatarSiswa";
 import { Link, useSearchParams } from "../../../utils/router";
 import { getGuruSession } from "../../../utils/guruAuth";
 import {
@@ -102,9 +103,7 @@ function IsiDetail({ terpilih, onBukaMode, onSimulasi }) {
         <div className="p-4">
           <div className="flex items-start justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-700 text-xs font-bold text-white shadow-2xs">
-                {inisial(terpilih.siswa.nama)}
-              </div>
+              <AvatarSiswa nama={terpilih.siswa.nama} foto={terpilih.siswa.foto} className="h-11 w-11 rounded-2xl bg-emerald-700 text-xs font-bold text-white shadow-2xs" />
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="truncate text-sm font-bold text-slate-900 sm:text-base">

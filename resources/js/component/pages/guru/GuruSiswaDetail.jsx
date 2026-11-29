@@ -1,4 +1,5 @@
 import GuruLayout from "../../layout/GuruLayout";
+import AvatarSiswa from "../../ui/AvatarSiswa";
 import { useState } from "react";
 import { Link, useParams } from "../../../utils/router";
 import { ArrowLeft, BarChart3, ExternalLink, Eye, History, Info, Lock, MapPin, X } from "lucide-react";
@@ -92,9 +93,7 @@ export default function GuruSiswaDetail() {
             <div className="grid items-start gap-4 sm:gap-6 lg:grid-cols-[320px_1fr]">
                 <div className="space-y-4 sm:space-y-6">
                     <Card className="p-4 sm:p-6 text-center">
-                        <div className="mx-auto flex h-28 w-28 items-center justify-center rounded-full bg-emerald-50 text-3xl font-bold text-emerald-700 ring-4 ring-emerald-500">
-                            {inisial(siswa.nama)}
-                        </div>
+                        <AvatarSiswa nama={siswa.nama} foto={siswa.foto} className="mx-auto h-28 w-28 rounded-full bg-emerald-50 text-3xl font-bold text-emerald-700 ring-4 ring-emerald-500" />
                         <h2 className="mt-4 text-sm font-bold text-slate-900 break-words">
                             {siswa.nama}
                         </h2>

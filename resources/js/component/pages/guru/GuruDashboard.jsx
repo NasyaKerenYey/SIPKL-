@@ -15,6 +15,7 @@ import { getGuruSession } from "../../../utils/guruAuth";
 import { fmtTanggal, getSiswaGuru, ringkasanGuru } from "../../../utils/guruData";
 import { Badge, Button, Card, EmptyState } from "../../guru/ui";
 import GuruLayout from "../../layout/GuruLayout";
+import AvatarSiswa from "../../ui/AvatarSiswa";
 
 const teksAman = (val, fallback = "") => {
   if (val == null) return fallback;
@@ -377,9 +378,7 @@ export default function GuruDashboard() {
                 <div className="mt-4 rounded-2xl border border-amber-200/80 bg-amber-50/45 p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-3">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-100 text-xs font-bold text-amber-900">
-                        {inisial(namaTindakan)}
-                      </span>
+                      <AvatarSiswa nama={namaTindakan} foto={itemUtama.siswa?.foto} className="h-9 w-9 rounded-full bg-amber-100 text-xs font-bold text-amber-900" />
                       <div className="min-w-0">
                         <p className="truncate text-xs font-bold text-slate-900">
                           {namaTindakan}
@@ -496,9 +495,7 @@ export default function GuruDashboard() {
                       className="group flex items-center justify-between gap-3 rounded-xl px-1.5 py-3 transition first:pt-1 last:pb-1 hover:bg-emerald-50/40"
                     >
                       <div className="flex min-w-0 items-center gap-3">
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-emerald-200/70 bg-emerald-50 text-xs font-bold text-emerald-800">
-                          {inisial(s._nama)}
-                        </span>
+                        <AvatarSiswa nama={s._nama} foto={s.foto} className="h-9 w-9 rounded-full border border-emerald-200/70 bg-emerald-50 text-xs font-bold text-emerald-800" />
                         <div className="min-w-0">
                           <p className="truncate text-xs font-bold text-slate-900 group-hover:text-emerald-800">
                             {s._nama}

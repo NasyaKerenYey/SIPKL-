@@ -14,6 +14,7 @@ import {
   XCircle,
 } from "lucide-react";
 import MentorLayout from "../../layout/MentorLayout";
+import AvatarSiswa from "../../ui/AvatarSiswa";
 import AuthImage from "../../attendance/AuthImage";
 import {
   Badge,
@@ -397,12 +398,15 @@ export default function MentorAbsensi() {
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="space-y-0.5">
                     {!validPlacement && a.penempatan?.siswa && (
-                      <p className="text-xs font-bold text-emerald-800">
-                        {a.penempatan.siswa.nama}{" "}
-                        <span className="font-normal text-slate-400">
-                          ({a.penempatan.siswa.kelas})
-                        </span>
-                      </p>
+                      <div className="flex items-center gap-2">
+                        <AvatarSiswa nama={a.penempatan.siswa.nama} foto={a.penempatan.siswa.foto} className="h-7 w-7 rounded-full bg-emerald-50 text-[10px] font-bold text-emerald-800" />
+                        <p className="text-xs font-bold text-emerald-800">
+                          {a.penempatan.siswa.nama}{" "}
+                          <span className="font-normal text-slate-400">
+                            ({a.penempatan.siswa.kelas})
+                          </span>
+                        </p>
+                      </div>
                     )}
                     <h3 className="text-sm font-bold text-slate-900">
                       {formatLongDate(a.tanggal)}

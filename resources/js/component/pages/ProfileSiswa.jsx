@@ -206,15 +206,17 @@ export default function ProfileSiswa() {
     }
     try {
       const avatar = await fileToCompressedDataUrl(file);
-      updateProfile({ avatar });
+      const ok = await updateProfile({ avatar });
+      if (!ok) return showToast("Gagal menyimpan foto ke server.", "error");
       showToast("Foto profil diperbarui.");
     } catch {
       showToast("Gagal memproses foto.", "error");
     }
   };
 
-  const hapusFoto = () => {
-    updateProfile({ avatar: "" });
+  const hapusFoto = async () => {
+    const ok = await updateProfile({ avatar: "" });
+    if (!ok) return showToast("Gagal menghapus foto dari server.", "error");
     showToast("Foto profil dihapus.");
   };
 
