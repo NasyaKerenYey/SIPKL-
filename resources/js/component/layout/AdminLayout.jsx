@@ -247,8 +247,8 @@ export default function AdminLayout() {
             onClick={() => setBuka(false)}
             className="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/80 p-3 transition hover:border-emerald-200 hover:bg-emerald-50/40"
           >
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-xs font-bold text-white">
-              {getInitials(admin?.name)}
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-emerald-700 text-xs font-bold text-white">
+              {admin?.foto ? <img src={admin.foto} alt={admin?.name || "Admin"} className="h-full w-full object-cover" /> : getInitials(admin?.name)}
             </div>
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs font-bold text-slate-900">
@@ -420,8 +420,8 @@ export default function AdminLayout() {
                 href="/admin/profil"
                 className="flex items-center gap-2.5 rounded-xl border border-slate-200/80 bg-white px-2.5 py-1.5 transition hover:border-emerald-300 hover:bg-slate-50"
               >
-                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-50 text-xs font-bold text-emerald-700">
-                  {getInitials(admin?.name)}
+                <div className="flex h-7 w-7 items-center justify-center overflow-hidden rounded-lg bg-emerald-50 text-xs font-bold text-emerald-700">
+                  {admin?.foto ? <img src={admin.foto} alt={admin?.name || "Admin"} className="h-full w-full object-cover" /> : getInitials(admin?.name)}
                 </div>
                 <div className="hidden text-left sm:block">
                   <p className="text-xs font-bold leading-tight text-slate-900">

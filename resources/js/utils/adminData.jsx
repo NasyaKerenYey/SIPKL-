@@ -72,6 +72,7 @@ function normalizeUserRecord(u) {
     jabatan: u.jabatan ?? p.jabatan ?? "",
     no_telp: u.no_telp ?? p.no_telp ?? "",
     alamat: u.alamat ?? p.alamat ?? "",
+    avatar: u.avatar_url ?? u.avatar ?? p.avatar_url ?? p.avatar ?? "",
     is_activated: u.is_activated !== undefined ? Boolean(u.is_activated) : true,
     activated_at: u.activated_at ?? null,
     activation_expires_at: u.activation_expires_at ?? null,
@@ -371,6 +372,12 @@ export const adminApi = {
 
   toggleUserStatus(id) {
     return api(`/api/admin/users/${id}/status`, { method: "PATCH" });
+  },
+
+  uploadUserAvatar(id, file) {
+    const formData = new FormData();
+    formData.append("avatar", file);
+    return api(`/api/admin/users/${id}/avatar`, { method: "POST", body: formData });
   },
 
   createPerusahaan(payload) {

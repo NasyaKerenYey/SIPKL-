@@ -42,7 +42,7 @@ function buildProfileState() {
     kelas: siswaProfile.kelas ?? "",
     jurusan: siswaProfile.jurusan ?? "",
     whatsapp: extra.whatsapp ?? siswaProfile.no_telp ?? "",
-    avatar: extra.avatar || DEFAULT_AVATAR,
+    avatar: user?.avatar_url || user?.avatar || extra.avatar || DEFAULT_AVATAR,
     penempatan: cached?.penempatan ?? null,
     dashboardStats: cached ?? null,
   };
@@ -143,5 +143,34 @@ export default function useProfile() {
     return true;
   }, []);
 
-  return { profile, updateProfile, refreshProfile: refreshFromApi };
+  const uploadAvatar = useCallback(async (file) => {
+    const token = getToken();
+    if (token && !token.endsWith(".dev")) {
+      const formData = new FormData();
+      formData.append("avatar", file);
+      const res = await api("/api/v1/profile/avatar", { method: "POST", body: formData });
+      if (!res?.ok || !res.data?.data) return { ok: false, message: res?.data?.message || "Gagal mengunggah foto profil." };
+      setSession(token, res.data.data);
+      const currentExtra = readExtraPrefs();
+      delete currentExtra.avatar;
+      try { localStorage.setItem(PROFILE_KEY, JSON.stringify(currentExtra)); } catch {}
+      setProfile(buildProfileState());
+      emitProfileChange();
+      return { ok: true };
+    }
+    return { ok: false, fallback: true };
+  }, []);
+
+  const removeAvatar = useCallback(async () => {
+    const token = getToken();
+    if (token && !token.endsWith(".dev")) {
+      const res = await api("/api/v1/profile/avatar", { method: "DELETE" });
+      if (!res?.ok || !res.data?.data) return { ok: false, message: res?.data?.message || "Gagal menghapus foto profil." };
+      setSession(token, res.data.data);
+    }
+    updateProfile({ avatar: "" });
+    return { ok: true };
+  }, [updateProfile]);
+
+  return { profile, updateProfile, uploadAvatar, removeAvatar, refreshProfile: refreshFromApi };
 }

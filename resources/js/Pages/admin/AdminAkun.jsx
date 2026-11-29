@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { usePage } from "@inertiajs/react";
 import {
   Building2,
+  Camera,
   Check,
   Copy,
   FileCheck2,
@@ -42,20 +43,48 @@ const ROLE_META = {
   siswa: {
     label: "Siswa PKL",
     badge: "bg-emerald-50 text-emerald-700 border-emerald-200",
+    avatar: "bg-emerald-50 text-emerald-700 border border-emerald-200",
   },
   guru: {
     label: "Guru Pembimbing",
     badge: "bg-indigo-50 text-indigo-700 border-indigo-200",
+    avatar: "bg-indigo-50 text-indigo-700 border border-indigo-200",
   },
   mentor: {
     label: "Mentor Industri",
     badge: "bg-sky-50 text-sky-700 border-sky-200",
+    avatar: "bg-sky-50 text-sky-700 border border-sky-200",
   },
   admin: {
     label: "Admin / Pokja",
     badge: "bg-slate-100 text-slate-700 border-slate-300",
+    avatar: "bg-slate-100 text-slate-700 border border-slate-300",
   },
 };
+
+function getAvatarInitials(name) {
+  const parts = String(name || "U").trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "U";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[1][0]).toUpperCase();
+}
+
+function UserAvatar({ user, size = "md" }) {
+  const [imgError, setImgError] = useState(false);
+  const src = user?.avatar || user?.avatar_url || "";
+  useEffect(() => { setImgError(false); }, [src]);
+  const sizeClass = size === "lg" ? "h-14 w-14 text-base" : size === "sm" ? "h-8 w-8 text-[11px]" : "h-10 w-10 text-xs";
+  const toneClass = (ROLE_META[user?.role] || ROLE_META.siswa).avatar;
+  return (
+    <div className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full font-bold ${sizeClass} ${toneClass}`}>
+      {src && !imgError ? (
+        <img src={src} alt={user?.name || "Foto profil"} onError={() => setImgError(true)} className="h-full w-full object-cover" />
+      ) : (
+        <span>{getAvatarInitials(user?.name)}</span>
+      )}
+    </div>
+  );
+}
 
 function generateTempPassword() {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -170,6 +199,25 @@ export default function AdminAkun() {
   const [csvResult, setCsvResult] = useState(null);
 
   const [detailUser, setDetailUser] = useState(null);
+  const [uploadingAvatarId, setUploadingAvatarId] = useState(null);
+  const detailAvatarInputRef = useRef(null);
+
+  async function handleAdminUploadUserAvatar(e) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !detailRelations?.user) return;
+    const targetUser = detailRelations.user;
+    setUploadingAvatarId(targetUser.id);
+    try {
+      const res = await adminApi.uploadUserAvatar(targetUser.id, file);
+      if (!res?.ok) return window.alert(res?.data?.message || "Gagal mengunggah foto profil pengguna.");
+      const nextState = await syncAdminFromApi();
+      const updated = (nextState?.users || []).find((u) => Number(u.id) === Number(targetUser.id));
+      if (updated) setDetailUser(updated);
+    } finally {
+      setUploadingAvatarId(null);
+    }
+  }
 
   useEffect(() => {
     const refresh = () => setState(loadAdminState());
@@ -753,7 +801,7 @@ export default function AdminAkun() {
                 key={comp.id}
                 className="flex items-center justify-between rounded-2xl border border-slate-200/70 bg-slate-50/70 px-3.5 py-2.5"
               >
-                <div className="min-w-0">
+                <div className="min-w-0 max-w-[190px] xl:max-w-[230px]">
                   <p className="truncate text-xs font-semibold text-slate-800">{comp.nama}</p>
                   <p className="text-[11px] text-slate-500">
                     {activeMentors > 0
@@ -833,7 +881,7 @@ export default function AdminAkun() {
           <table className="w-full border-collapse text-left text-xs">
             <thead>
               <tr className="border-b border-slate-200 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
-                <th className="py-3 pr-4">Pengguna</th>
+                <th className="py-3 pr-3 pl-1">Pengguna</th>
                 <th className="px-3 py-3">Role</th>
                 <th className="px-3 py-3">Identitas / Relasi Perusahaan</th>
                 <th className="px-3 py-3">Status & Password</th>
@@ -861,27 +909,32 @@ export default function AdminAkun() {
                       onClick={() => setDetailUser(user)}
                       className="cursor-pointer transition hover:bg-slate-50/90"
                     >
-                      <td className="py-3.5 pr-4">
-                        <div className="flex items-center gap-1.5">
-                          <p className="font-semibold text-slate-900">{user.name}</p>
-                          <ArrowUpRight className="h-3.5 w-3.5 text-slate-400" />
-                        </div>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <p className="text-[11px] text-slate-500">{user.email}</p>
-                          {user.role === "siswa" &&
-                            user.email &&
-                            !/@smk\.belajar\.id$/i.test(user.email) && (
-                              <span
-                                title="Email siswa wajib berakhiran @smk.belajar.id"
-                                className="inline-flex items-center rounded-md border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700"
-                              >
-                                Bukan @smk.belajar.id
-                              </span>
+                      <td className="py-3.5 pr-3 pl-1">
+                        <div className="flex items-center gap-3">
+                          <UserAvatar user={user} size="md" />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <p className="truncate font-semibold text-slate-900">{user.name}</p>
+                              <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <p className="truncate text-[11px] text-slate-500">{user.email}</p>
+                              {user.role === "siswa" &&
+                                user.email &&
+                                !/@smk\.belajar\.id$/i.test(user.email) && (
+                                  <span
+                                    title="Email siswa wajib berakhiran @smk.belajar.id"
+                                    className="inline-flex items-center rounded-md border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700"
+                                  >
+                                    Bukan @smk.belajar.id
+                                  </span>
+                                )}
+                            </div>
+                            {user.no_telp && (
+                              <p className="text-[11px] text-slate-400">{user.no_telp}</p>
                             )}
+                          </div>
                         </div>
-                        {user.no_telp && (
-                          <p className="text-[11px] text-slate-400">{user.no_telp}</p>
-                        )}
                       </td>
 
                       <td className="px-3 py-3.5">
@@ -1303,27 +1356,48 @@ export default function AdminAkun() {
           >
             {/* Header Modal */}
             <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
-              <div className="space-y-1.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span
-                    className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
-                      (ROLE_META[detailRelations.user.role] || ROLE_META.siswa).badge
-                    }`}
+              <div className="flex items-start gap-3.5">
+                <div className="relative">
+                  <UserAvatar user={detailRelations.user} size="lg" />
+                  <button
+                    type="button"
+                    disabled={uploadingAvatarId === detailRelations.user.id}
+                    onClick={() => detailAvatarInputRef.current?.click()}
+                    title="Unggah / ganti foto profil"
+                    className="absolute -right-1 -bottom-1 flex h-6 w-6 items-center justify-center rounded-full bg-slate-900 text-white ring-2 ring-white transition hover:bg-emerald-700 disabled:opacity-50"
                   >
-                    {(ROLE_META[detailRelations.user.role] || ROLE_META.siswa).label}
-                  </span>
-                  <span
-                    className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
-                      detailRelations.user.is_active
-                        ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                        : "border-rose-200 bg-rose-50 text-rose-700"
-                    }`}
-                  >
-                    {detailRelations.user.is_active ? "Aktif" : "Nonaktif"}
-                  </span>
+                    <Camera className="h-3 w-3" />
+                  </button>
+                  <input
+                    ref={detailAvatarInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={handleAdminUploadUserAvatar}
+                    className="hidden"
+                  />
                 </div>
-                <h2 className="text-lg font-bold text-slate-900">{detailRelations.user.name}</h2>
-                <p className="text-xs text-slate-500">{detailRelations.user.email}</p>
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                        (ROLE_META[detailRelations.user.role] || ROLE_META.siswa).badge
+                      }`}
+                    >
+                      {(ROLE_META[detailRelations.user.role] || ROLE_META.siswa).label}
+                    </span>
+                    <span
+                      className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                        detailRelations.user.is_active
+                          ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                          : "border-rose-200 bg-rose-50 text-rose-700"
+                      }`}
+                    >
+                      {detailRelations.user.is_active ? "Aktif" : "Nonaktif"}
+                    </span>
+                  </div>
+                  <h2 className="text-lg font-bold text-slate-900">{detailRelations.user.name}</h2>
+                  <p className="text-xs text-slate-500">{detailRelations.user.email}</p>
+                </div>
               </div>
 
               <div className="flex items-center gap-2">

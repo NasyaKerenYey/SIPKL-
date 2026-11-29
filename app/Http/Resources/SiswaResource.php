@@ -14,6 +14,8 @@ class SiswaResource extends JsonResource
             'user_id' => $this->user_id,
             'nama' => $this->whenLoaded('user', fn () => $this->user?->name),
             'email' => $this->whenLoaded('user', fn () => $this->user?->email),
+            'avatar' => $this->whenLoaded('user', fn () => $this->user?->avatar_url),
+            'avatar_url' => $this->whenLoaded('user', fn () => $this->user?->avatar_url),
             'nis' => $this->nis,
             'sekolah_id' => $this->sekolah_id,
             'jurusan' => $this->jurusan,

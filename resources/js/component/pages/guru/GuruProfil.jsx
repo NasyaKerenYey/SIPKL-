@@ -5,6 +5,8 @@ import {
 } from "lucide-react";
 import { Link } from "../../../utils/router";
 import { getGuruSession } from "../../../utils/guruAuth";
+import { api } from "../../../utils/api";
+import { getToken, setSession } from "../../../utils/auth";
 import { fmtTanggal, getSiswaGuru } from "../../../utils/guruData";
 import GantiPasswordForm from "../../guru/GantiPasswordForm";
 import { btnCls, Button, Card, EmptyState, Field, inputCls, Modal, useGuruToast } from "../../guru/ui";
@@ -179,7 +181,7 @@ export default function GuruProfil() {
   // Hanya foto, WhatsApp, dan warna sampul yang boleh diubah guru. Email dikelola admin.
   const rawTelp = ubah.telp ?? akun0.telp;
   const telpTampil = String(rawTelp || "").replace(/\D/g, "").replace(/^(62|0)/, "") ? formatWaOtomatis(rawTelp).trim() : "";
-  const akun = { ...akun0, foto: ubah.foto ?? akun0.foto, telp: telpTampil };
+  const akun = { ...akun0, foto: ubah.foto !== undefined ? ubah.foto : akun0.foto, telp: telpTampil };
   const tema = ubah.tema || TEMA[0];
   const aktif = useMemo(() => getSiswaGuru(akun0.id).filter((s) => s.status === "Aktif"), [akun0.id]);
   const daftarPerusahaan = useMemo(() => [...new Set(aktif.map((s) => s.perusahaan.nama))], [aktif]);
@@ -215,10 +217,23 @@ export default function GuruProfil() {
     return true;
   };
 
-  const pilihFoto = (file) => {
+  const pilihFoto = async (file) => {
     if (!file) return;
-    if (!/^image\/(jpeg|png)$/.test(file.type)) return show("Format foto harus JPG atau PNG.", "error");
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return show("Format foto harus JPG atau PNG.", "error");
     if (file.size > 5 * 1024 * 1024) return show("Ukuran foto maksimal 5 MB.", "error");
+    const token = getToken();
+    if (token && !token.endsWith(".dev")) {
+      const fd = new FormData();
+      fd.append("avatar", file);
+      const res = await api("/api/v1/profile/avatar", { method: "POST", body: fd });
+      if (!res?.ok || !res.data?.data) return show(res?.data?.message || "Gagal mengunggah foto profil.", "error");
+      setSession(token, res.data.data);
+      const nextUbah = { ...ubah };
+      delete nextUbah.foto;
+      try { localStorage.setItem(kunci(akun0.id), JSON.stringify(nextUbah)); } catch {}
+      setUbah(nextUbah);
+      return show("Foto profil diperbarui.");
+    }
     const reader = new FileReader();
     reader.onload = () => {
       const img = new Image();
@@ -235,9 +250,16 @@ export default function GuruProfil() {
     reader.readAsDataURL(file);
   };
 
-  const hapusFoto = () => {
-    const n = { ...ubah, foto: "" };
-    try { localStorage.setItem(kunci(akun0.id), JSON.stringify(n)); } catch { /* abaikan */ }
+  const hapusFoto = async () => {
+    const token = getToken();
+    if (token && !token.endsWith(".dev")) {
+      const res = await api("/api/v1/profile/avatar", { method: "DELETE" });
+      if (!res?.ok || !res.data?.data) return show(res?.data?.message || "Gagal menghapus foto profil.", "error");
+      setSession(token, res.data.data);
+    }
+    const n = { ...ubah };
+    delete n.foto;
+    try { localStorage.setItem(kunci(akun0.id), JSON.stringify(n)); } catch {}
     setUbah(n);
     show("Foto profil dihapus.");
   };

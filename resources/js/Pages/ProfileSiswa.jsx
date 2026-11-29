@@ -188,7 +188,7 @@ function PasswordInput({ value, onChange, show, onToggle, hasError, autoComplete
 }
 
 function ProfileSiswa() {
-  const { profile, updateProfile, refreshProfile } = useProfile();
+  const { profile, updateProfile, uploadAvatar, removeAvatar, refreshProfile } = useProfile();
   const penempatan = profile?.penempatan || null;
   const userKey = profile?.nisn || profile?.email || "default";
 
@@ -256,6 +256,9 @@ function ProfileSiswa() {
     }
 
     try {
+      const uploaded = await uploadAvatar(file);
+      if (uploaded?.ok) { simpanPref({ noPhoto: false }); return showToast("Foto profil diperbarui."); }
+      if (uploaded && !uploaded.fallback) return showToast(uploaded.message || "Gagal mengunggah foto.", "error");
       const avatar = await fileToCompressedDataUrl(file);
       simpanPref({ noPhoto: false });
       updateProfile({ avatar });
@@ -265,11 +268,12 @@ function ProfileSiswa() {
     }
   };
 
-  const handleAvatarRemove = () => {
-simpanPref({ noPhoto: false });
-updateProfile({ avatar: "" });
-showToast("Foto profil dihapus.");
-};
+  const handleAvatarRemove = async () => {
+    const res = await removeAvatar();
+    if (res && !res.ok) return showToast(res.message || "Gagal menghapus foto profil.", "error");
+    simpanPref({ noPhoto: false });
+    showToast("Foto profil dihapus.");
+  };
 
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState({ whatsapp: "" });

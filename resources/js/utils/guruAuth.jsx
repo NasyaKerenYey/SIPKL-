@@ -18,7 +18,7 @@ export function getGuruSession() {
     nip: p.nip ?? "-",
     telp: p.no_telp ?? "",
     mapel: p.bidang_keahlian ?? "Pembimbing PKL",
-    foto: "",
+    foto: user.avatar_url || user.avatar || "",
     aktif: true,
     passwordSementara: Boolean(user.must_change_password),
   };

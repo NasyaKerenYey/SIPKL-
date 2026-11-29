@@ -8,6 +8,7 @@ export function getAdminSession() {
   return {
     ...user,
     token: getToken(),
+    foto: user.avatar_url || user.avatar || "",
     jabatan: user.admin?.jabatan || "Koordinator Pokja PKL",
     no_telp: user.admin?.no_telp || "-",
   };

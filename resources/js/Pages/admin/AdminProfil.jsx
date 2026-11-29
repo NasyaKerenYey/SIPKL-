@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@inertiajs/react";
 import { ArrowRight, Briefcase, Building2, Camera, CheckCircle2, ExternalLink, Eye, EyeOff, GitBranch, Lock, Mail, MapPin, Palette, Phone, ShieldCheck, SquarePen, Trash2, User, Users, X } from "lucide-react";
 import { getAdminSession } from "../../utils/adminAuth";
-import { getToken } from "../../utils/auth";
+import { api } from "../../utils/api";
+import { getToken, setSession } from "../../utils/auth";
 import {
   getAdminSummary,
   loadAdminState,
@@ -468,7 +469,7 @@ export default function AdminProfil() {
 
   const akun = {
     ...akun0,
-    foto: ubah.foto ?? akun0.foto ?? "",
+    foto: ubah.foto !== undefined ? ubah.foto : (akun0.foto ?? ""),
     telp: formatWhatsappId(ubah.telp ?? (akun0.no_telp !== "-" ? akun0.no_telp : "")),
     jabatan: ubah.jabatan ?? akun0.jabatan,
   };
@@ -518,13 +519,23 @@ export default function AdminProfil() {
     return true;
   };
 
-  const pilihFoto = (file) => {
+  const pilihFoto = async (file) => {
     if (!file) return;
-    if (!/^image\/(jpeg|png)$/.test(file.type)) {
-      return showToast("Format foto harus JPG atau PNG.", "error");
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      return showToast("Ukuran foto maksimal 5 MB.", "error");
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return showToast("Format foto harus JPG atau PNG.", "error");
+    if (file.size > 5 * 1024 * 1024) return showToast("Ukuran foto maksimal 5 MB.", "error");
+    const token = getToken();
+    if (token && !token.endsWith(".dev")) {
+      const fd = new FormData();
+      fd.append("avatar", file);
+      const res = await api("/api/v1/profile/avatar", { method: "POST", body: fd });
+      if (!res?.ok || !res.data?.data) return showToast(res?.data?.message || "Gagal mengunggah foto profil.", "error");
+      setSession(token, res.data.data);
+      const nextUbah = { ...ubah };
+      delete nextUbah.foto;
+      try { localStorage.setItem(kunci(akun0.id), JSON.stringify(nextUbah)); } catch {}
+      setUbah(nextUbah);
+      await syncAdminFromApi();
+      return showToast("Foto profil diperbarui.");
     }
     const reader = new FileReader();
     reader.onload = () => {
@@ -535,23 +546,25 @@ export default function AdminProfil() {
         c.width = Math.round(img.width * s);
         c.height = Math.round(img.height * s);
         c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-        if (simpan({ foto: c.toDataURL("image/jpeg", 0.82) })) {
-          showToast("Foto profil diperbarui.");
-        }
+        if (simpan({ foto: c.toDataURL("image/jpeg", 0.82) })) showToast("Foto profil diperbarui.");
       };
       img.src = reader.result;
     };
     reader.readAsDataURL(file);
   };
 
-  const hapusFoto = () => {
-    const n = { ...ubah, foto: "" };
-    try {
-      localStorage.setItem(kunci(akun0.id), JSON.stringify(n));
-    } catch {
-      /* abaikan */
+  const hapusFoto = async () => {
+    const token = getToken();
+    if (token && !token.endsWith(".dev")) {
+      const res = await api("/api/v1/profile/avatar", { method: "DELETE" });
+      if (!res?.ok || !res.data?.data) return showToast(res?.data?.message || "Gagal menghapus foto profil.", "error");
+      setSession(token, res.data.data);
     }
+    const n = { ...ubah };
+    delete n.foto;
+    try { localStorage.setItem(kunci(akun0.id), JSON.stringify(n)); } catch {}
     setUbah(n);
+    await syncAdminFromApi();
     showToast("Foto profil dihapus.");
   };
 

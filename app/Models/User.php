@@ -16,6 +16,7 @@ use Laravel\Sanctum\HasApiTokens;
     'email',
     'password',
     'role',
+    'avatar_path',
     'is_active',
     'must_change_password',
     'password_changed_at',
@@ -40,6 +41,21 @@ class User extends Authenticatable
             'activation_expires_at' => 'datetime',
             'activated_at' => 'datetime',
         ];
+    }
+
+    public function getAvatarUrlAttribute(): ?string
+    {
+        if (!$this->avatar_path) {
+            return null;
+        }
+        if (
+            str_starts_with($this->avatar_path, 'http://') ||
+            str_starts_with($this->avatar_path, 'https://') ||
+            str_starts_with($this->avatar_path, '/')
+        ) {
+            return $this->avatar_path;
+        }
+        return '/storage/' . ltrim($this->avatar_path, '/');
     }
 
     public function isPendingActivation(): bool

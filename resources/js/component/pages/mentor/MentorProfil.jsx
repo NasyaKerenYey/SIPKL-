@@ -21,6 +21,8 @@ import {
 import useToast from "../../../hooks/useToast";
 import { fileToCompressedDataUrl } from "../../../utils/attendance";
 import { getCurrentMentor } from "../../../utils/mentorAuth";
+import { api } from "../../../utils/api";
+import { getToken, setSession } from "../../../utils/auth";
 import {
   listPenempatan,
   ubahPasswordMentor,
@@ -206,11 +208,20 @@ export default function MentorProfil() {
     }
 
     try {
+      const token = getToken();
+      if (token && !token.endsWith(".dev")) {
+        const fd = new FormData();
+        fd.append("avatar", file);
+        const apiRes = await api("/api/v1/profile/avatar", { method: "POST", body: fd });
+        if (!apiRes?.ok || !apiRes.data?.data) return showToast(apiRes?.data?.message || "Gagal mengunggah foto profil.", "error");
+        setSession(token, apiRes.data.data);
+        updateMentorFoto(mentor.id, apiRes.data.avatar_url || apiRes.data.data?.avatar_url || "");
+        refresh();
+        return showToast("Foto profil diperbarui.");
+      }
       const dataUrl = await fileToCompressedDataUrl(file);
       const res = updateMentorFoto(mentor.id, dataUrl);
-      if (!res.ok) {
-        return showToast("Gagal menyimpan foto profil.", "error");
-      }
+      if (!res.ok) return showToast("Gagal menyimpan foto profil.", "error");
       refresh();
       showToast("Foto profil diperbarui.");
     } catch {
@@ -218,11 +229,15 @@ export default function MentorProfil() {
     }
   };
 
-  const hapusFoto = () => {
-    const res = updateMentorFoto(mentor.id, "");
-    if (!res.ok) {
-      return showToast("Gagal menghapus foto profil.", "error");
+  const hapusFoto = async () => {
+    const token = getToken();
+    if (token && !token.endsWith(".dev")) {
+      const apiRes = await api("/api/v1/profile/avatar", { method: "DELETE" });
+      if (!apiRes?.ok || !apiRes.data?.data) return showToast(apiRes?.data?.message || "Gagal menghapus foto profil.", "error");
+      setSession(token, apiRes.data.data);
     }
+    const res = updateMentorFoto(mentor.id, "");
+    if (!res.ok) return showToast("Gagal menghapus foto profil.", "error");
     refresh();
     showToast("Foto profil dihapus.");
   };
