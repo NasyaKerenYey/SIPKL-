@@ -20,7 +20,10 @@ return new class extends Migration
             $table->unsignedSmallInteger('active_revision')->default(1);
             $table->timestamps();
             
-            $table->index(['perusahaan_id', 'effective_from', 'active_revision']);
+            $table->index(
+                ['perusahaan_id', 'effective_from', 'active_revision'],
+                'cws_perusahaan_eff_active_idx'    
+            );
         });
     }
 
