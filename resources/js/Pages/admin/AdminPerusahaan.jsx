@@ -1,3 +1,4 @@
+import { SelectField } from "../../component/mentor/ui";
 import { useEffect, useMemo, useState } from "react";
 import {
   Building2,
@@ -459,15 +460,7 @@ const companyMap = useMemo(() => {
           </div>
 
           <div className="flex flex-col gap-2 sm:flex-row">
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 focus:border-slate-400 focus:outline-none"
-            >
-              <option value="all">Semua Status</option>
-              <option value="active">Aktif</option>
-              <option value="inactive">Nonaktif</option>
-            </select>
+            <SelectField value={statusFilter} onChange={setStatusFilter} className="w-full sm:w-48" options={[{value:"all",label:"Semua Status"},{value:"active",label:"Aktif"},{value:"inactive",label:"Nonaktif"}]} />
 
             <div className="relative">
               <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
@@ -838,15 +831,7 @@ const companyMap = useMemo(() => {
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   <div>
                     <label className="mb-1 block font-semibold text-slate-700">Mode Kerja</label>
-                    <select
-                      value={companyForm.mode_kerja}
-                      onChange={(e) => setCompanyForm({ ...companyForm, mode_kerja: e.target.value })}
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-medium text-slate-800"
-                    >
-                      <option value="WFO">WFO</option>
-                      <option value="Hybrid">Hybrid</option>
-                      <option value="WFH">WFH</option>
-                    </select>
+                    <SelectField value={companyForm.mode_kerja} onChange={(v)=>setCompanyForm({...companyForm,mode_kerja:v})} options={[{value:"WFO",label:"WFO"},{value:"Hybrid",label:"Hybrid"},{value:"WFH",label:"WFH"}]} />
                   </div>
 
                   <div>
@@ -978,18 +963,7 @@ const companyMap = useMemo(() => {
 
               <div>
                 <label className="mb-1 block font-semibold text-slate-700">Cakupan Perusahaan</label>
-                <select
-                  value={holidayForm.perusahaan_id}
-                  onChange={(e) => setHolidayForm({ ...holidayForm, perusahaan_id: e.target.value })}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-medium text-slate-800"
-                >
-                  <option value="">Nasional / Berlaku untuk Semua Perusahaan</option>
-                  {(state.perusahaans || []).map((c) => (
-                    <option key={c.id} value={c.id}>
-                      Libur Lokal: {c.nama}
-                    </option>
-                  ))}
-                </select>
+                <SelectField value={holidayForm.perusahaan_id} onChange={(v)=>setHolidayForm({...holidayForm,perusahaan_id:v})} options={[{value:"",label:"Nasional / Berlaku untuk Semua Perusahaan"},...(state.perusahaans||[]).map((c)=>({value:String(c.id),label:`Libur Lokal: ${c.nama}`}))]} />
               </div>
 
               <div>

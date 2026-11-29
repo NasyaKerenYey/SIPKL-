@@ -1,3 +1,4 @@
+import { SelectField } from "../../component/mentor/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePage } from "@inertiajs/react";
 import {
@@ -851,17 +852,7 @@ export default function AdminAkun() {
           </div>
 
           <div className="flex flex-col gap-2 sm:flex-row">
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 focus:border-slate-400 focus:outline-none"
-            >
-              <option value="all">Semua Status</option>
-              <option value="active">Aktif</option>
-              <option value="inactive">Nonaktif</option>
-              <option value="pending_activation">Belum Aktivasi ({counts.pendingActivation})</option>
-              <option value="temp">Password Sementara ({counts.tempPwd})</option>
-            </select>
+            <SelectField value={statusFilter} onChange={setStatusFilter} className="w-full sm:w-52" options={[{value:"all",label:"Semua Status"},{value:"active",label:"Aktif"},{value:"inactive",label:"Nonaktif"},{value:"pending_activation",label:`Belum Aktivasi (${counts.pendingActivation})`},{value:"temp",label:`Password Sementara (${counts.tempPwd})`}]} />
 
             <div className="relative">
               <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
@@ -1126,16 +1117,7 @@ export default function AdminAkun() {
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block font-semibold text-slate-700">Role Akun</label>
-                  <select
-                    value={form.role}
-                    disabled={Boolean(editingUser)}
-                    onChange={(e) => setForm({ ...form, role: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 disabled:bg-slate-100"
-                  >
-                    <option value="siswa">Siswa PKL</option>
-                    <option value="guru">Guru Pembimbing</option>
-                    <option value="mentor">Mentor Industri</option>
-                  </select>
+                  <SelectField value={form.role} disabled={Boolean(editingUser)} onChange={(v)=>setForm({...form,role:v})} options={[{value:"siswa",label:"Siswa PKL"},{value:"guru",label:"Guru Pembimbing"},{value:"mentor",label:"Mentor Industri"}]} />
                 </div>
 
                 <div>
@@ -1273,18 +1255,7 @@ export default function AdminAkun() {
                     <label className="mb-1 block font-semibold text-slate-700">
                       Perusahaan Mitra *
                     </label>
-                    <select
-                      value={form.perusahaan_id}
-                      onChange={(e) => setForm({ ...form, perusahaan_id: e.target.value })}
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-800"
-                    >
-                      <option value="">-- Pilih Perusahaan DUDI --</option>
-                      {(state.perusahaans || []).map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.nama} ({mentorCountByCompany[Number(p.id)] || 0} mentor aktif)
-                        </option>
-                      ))}
-                    </select>
+                    <SelectField value={form.perusahaan_id} onChange={(v)=>setForm({...form,perusahaan_id:v})} placeholder="-- Pilih Perusahaan DUDI --" options={[{value:"",label:"-- Pilih Perusahaan DUDI --"},...(state.perusahaans||[]).map((p)=>({value:String(p.id),label:`${p.nama} (${mentorCountByCompany[Number(p.id)]||0} mentor aktif)`}))]} />
                   </div>
 
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
