@@ -18,9 +18,10 @@ import { getToken, getUser, setSession } from "./auth";
 const DB_KEY = "sipkl_mentor_db";
 
 export const ASPEK_NILAI = [
-  { key: "disiplin", label: "Disiplin & Kehadiran" },
-  { key: "kompetensi", label: "Kompetensi Teknis" },
-  { key: "komunikasi", label: "Komunikasi & Kerja Sama" },
+  { key: "tp1", label: "TP 1 • Soft Skills & Etika Kerja" },
+  { key: "tp2", label: "TP 2 • Norma, POS & K3LH" },
+  { key: "tp3", label: "TP 3 • Kompetensi Teknis Kejuruan" },
+  { key: "tp4", label: "TP 4 • Alur Bisnis & Wawasan Wirausaha" },
 ];
 
 export const MIN_URAIAN = 10;
@@ -862,36 +863,42 @@ export async function syncMentorFromApi(mentorId, force = false) {
     for (const asmt of rawAssessments) {
       const pid = String(asmt.placement_id);
       const scores = Array.isArray(asmt.scores) ? asmt.scores : [];
-      const tech = scores.find((s) => s.category === "technical");
-      const att = scores.find((s) => s.category === "attitude");
-      let parsedDetail = null;
-      if (att?.comment && att.comment.startsWith("{")) {
-        try {
-          parsedDetail = JSON.parse(att.comment);
-        } catch {
-          /* abaikan */
+      const tpKeys = ["tp1", "tp2", "tp3", "tp4"];
+      const rowData = {
+        assessmentId: asmt.id,
+        dinilaiPada: null,
+        direvisiPada: asmt.status === "finalized" || asmt.status === "released" ? (asmt.finalized_at || nowStamp()) : null,
+        nilaiAwal: null,
+        log: [],
+      };
+      let firstSubmitted = null;
+      for (const k of tpKeys) {
+        const mRow = scores.find(
+          (s) => s.category === k && ["mentor", "admin"].includes(s.evaluator_role || s.evaluator?.role || "mentor")
+        );
+        const gRow = scores.find(
+          (s) => s.category === k && (s.evaluator_role || s.evaluator?.role) === "guru"
+        );
+        rowData[k] = mRow ? Number(mRow.score) : "";
+        rowData[`desc_${k}`] = mRow?.comment ?? "";
+        rowData[`guru_${k}`] = gRow ? Number(gRow.score) : null;
+        rowData[`guru_desc_${k}`] = gRow?.comment ?? "";
+        if (mRow && !firstSubmitted) {
+          firstSubmitted = mRow.submitted_at || mRow.updated_at || asmt.updated_at || nowStamp();
         }
       }
-      const hasAny = tech || att;
-      nilaiMap[pid] = {
-        assessmentId: asmt.id,
-        disiplin: parsedDetail?.disiplin ?? (att ? att.score : ""),
-        kompetensi: tech ? tech.score : "",
-        komunikasi: parsedDetail?.komunikasi ?? (att ? att.score : ""),
-        dinilaiPada: hasAny ? (tech?.submitted_at || att?.submitted_at || asmt.updated_at || nowStamp()) : null,
-        direvisiPada: asmt.status === "finalized" ? (asmt.finalized_at || nowStamp()) : null,
-        nilaiAwal: null,
-        log: scores.map((sc) => ({
+      rowData.dinilaiPada = firstSubmitted;
+      rowData.log = scores
+        .filter((sc) => tpKeys.includes(sc.category))
+        .map((sc) => ({
           id: String(sc.id),
-          oleh: sc.evaluator?.name || "Mentor Industri",
+          oleh: sc.evaluator?.name || ((sc.evaluator_role || sc.evaluator?.role) === "guru" ? "Guru Pembimbing" : "Mentor IDUKA"),
           waktu: sc.submitted_at || sc.updated_at || nowStamp(),
           perubahan: [
-            sc.category === "technical"
-              ? `Kompetensi Teknis: ${sc.score}`
-              : `Disiplin & Komunikasi: ${sc.score}`,
+            `${String(sc.category).toUpperCase()} (${(sc.evaluator_role || sc.evaluator?.role) === "guru" ? "Guru" : "IDUKA"}): ${sc.score}${sc.comment ? " — " + sc.comment : ""}`,
           ],
-        })),
-      };
+        }));
+      nilaiMap[pid] = rowData;
     }
 
     const rawReports = Array.isArray(repRes?.data?.data) ? repRes.data.data : [];
@@ -1281,9 +1288,22 @@ export const NILAI_ERRORS = {
 };
 
 const nilaiKosong = () => ({
-  disiplin: "",
-  kompetensi: "",
-  komunikasi: "",
+  tp1: "",
+  tp2: "",
+  tp3: "",
+  tp4: "",
+  desc_tp1: "",
+  desc_tp2: "",
+  desc_tp3: "",
+  desc_tp4: "",
+  guru_tp1: null,
+  guru_tp2: null,
+  guru_tp3: null,
+  guru_tp4: null,
+  guru_desc_tp1: "",
+  guru_desc_tp2: "",
+  guru_desc_tp3: "",
+  guru_desc_tp4: "",
   dinilaiPada: null,
   direvisiPada: null,
   nilaiAwal: null,
@@ -1292,147 +1312,101 @@ const nilaiKosong = () => ({
 
 export function getNilai(mentorId, penempatanId) {
   if (isDbMentor(mentorId)) {
-    return getMentorStore(mentorId)?.nilai?.[String(penempatanId)] || nilaiKosong();
+    return { ...nilaiKosong(), ...(getMentorStore(mentorId)?.nilai?.[String(penempatanId)] || {}) };
   }
   if (!own(mentorId, penempatanId)) return nilaiKosong();
   const raw = db().nilai[penempatanId];
   if (!raw) return nilaiKosong();
-
-  const hasValues =
-    raw.disiplin !== "" &&
-    raw.disiplin != null &&
-    raw.kompetensi !== "" &&
-    raw.kompetensi != null &&
-    raw.komunikasi !== "" &&
-    raw.komunikasi != null;
-
-  // Migrasi data lama: dianggap sudah dinilai tapi belum direvisi
-  if (hasValues && !raw.dinilaiPada) {
-    const waktuLama =
-      raw.log && raw.log.length > 0 ? raw.log[raw.log.length - 1].waktu : null;
-    raw.dinilaiPada = waktuLama || nowStamp();
-    raw.direvisiPada = null;
-    raw.nilaiAwal = raw.nilaiAwal || {
-      disiplin: raw.disiplin,
-      kompetensi: raw.kompetensi,
-      komunikasi: raw.komunikasi,
-    };
-  }
-
   return {
-    disiplin: raw.disiplin ?? "",
-    kompetensi: raw.kompetensi ?? "",
-    komunikasi: raw.komunikasi ?? "",
-    dinilaiPada: raw.dinilaiPada ?? null,
-    direvisiPada: raw.direvisiPada ?? null,
-    nilaiAwal: raw.nilaiAwal ?? null,
-    log: raw.log ?? [],
+    ...nilaiKosong(),
+    ...raw,
   };
 }
 
 export async function saveNilai(mentorId, penempatanId, values) {
+  const tpKeys = ["tp1", "tp2", "tp3", "tp4"];
+  const baru = {};
+  const descs = {};
+  for (const k of tpKeys) {
+    const raw = String(values[k] ?? "").trim();
+    const n = Number(raw);
+    if (raw === "" || !Number.isInteger(n) || n < 0 || n > 100) {
+      return { ok: false, reason: "range" };
+    }
+    baru[k] = n;
+    descs[k] = String(values[`desc_${k}`] ?? "").trim();
+  }
+
   if (isDbMentor(mentorId)) {
     const store = getMentorStore(mentorId);
     const p = store?.penempatan.find((x) => x.id === String(penempatanId));
     if (!p) return { ok: false, reason: "forbidden" };
     if (p.terkunci) return { ok: false, reason: "locked" };
 
-    const baru = {};
-    for (const { key } of ASPEK_NILAI) {
-      const raw = String(values[key] ?? "").trim();
-      const n = Number(raw);
-      if (raw === "" || !Number.isInteger(n) || n < 0 || n > 100)
-        return { ok: false, reason: "range" };
-      baru[key] = n;
-    }
+    const lama = getNilai(mentorId, penempatanId);
+    if (lama.direvisiPada) return { ok: false, reason: "locked" };
 
-    let existing = store.nilai?.[String(penempatanId)];
-    let assessmentId = existing?.assessmentId;
+    let assessmentId = lama.assessmentId;
     if (!assessmentId) {
       const aRes = await api(`/api/mentor/placements/${p.placementId}/assessment`);
       assessmentId = aRes.data?.data?.id;
     }
     if (!assessmentId) return { ok: false, reason: "forbidden" };
 
-    const attitudeAvg = Math.round((baru.disiplin + baru.komunikasi) / 2);
+    const body = {};
+    for (const k of tpKeys) {
+      body[k] = {
+        score: baru[k],
+        comment: descs[k] || null,
+      };
+    }
+
     const putRes = await api(`/api/mentor/assessments/${assessmentId}/scores/industry`, {
       method: "PUT",
-      body: {
-        technical: {
-          score: baru.kompetensi,
-          comment: `Kompetensi Teknis: ${baru.kompetensi}`,
-        },
-        attitude: {
-          score: attitudeAvg,
-          comment: JSON.stringify({ disiplin: baru.disiplin, komunikasi: baru.komunikasi }),
-        },
-      },
+      body,
     });
 
     if (!putRes.ok) return { ok: false, reason: "locked" };
+    const wasFirst = !lama.dinilaiPada;
     await syncMentorFromApi(mentorId, true);
+    if (!wasFirst) {
+      const latestStore = getMentorStore(mentorId);
+      if (latestStore?.nilai?.[String(penempatanId)]) {
+        latestStore.nilai[String(penempatanId)].direvisiPada = nowStamp();
+        setMentorStore(mentorId, latestStore);
+        notifyMentor();
+      }
+    }
     return { ok: true };
   }
+
   const p = own(mentorId, penempatanId);
   if (!p) return { ok: false, reason: "forbidden" };
   if (isLocked(p)) return { ok: false, reason: "locked" };
 
   const lama = getNilai(mentorId, penempatanId);
-  if (lama.direvisiPada) {
-    return { ok: false, reason: "locked" };
-  }
-
-  const baru = {};
-  for (const { key } of ASPEK_NILAI) {
-    const raw = String(values[key] ?? "").trim();
-    const n = Number(raw);
-    if (raw === "" || !Number.isInteger(n) || n < 0 || n > 100)
-      return { ok: false, reason: "range" };
-    baru[key] = n;
-  }
+  if (lama.direvisiPada) return { ok: false, reason: "locked" };
 
   const isFirstTime = !lama.dinilaiPada;
   const now = nowStamp();
-  const mentor = db().mentors.find((m) => m.id === mentorId);
+  const mentorObj = db().mentors.find((m) => m.id === mentorId);
+  const perubahan = tpKeys.map((k, i) => `TP ${i + 1}: ${baru[k]}`);
 
-  if (isFirstTime) {
-    const perubahan = ASPEK_NILAI.map(
-      ({ key, label }) => `${label}: ${baru[key]}`,
-    );
-    db().nilai[penempatanId] = {
-      ...baru,
-      nilaiAwal: { ...baru },
-      dinilaiPada: now,
-      direvisiPada: null,
-      log: [
-        { id: uid(), oleh: mentor?.nama || "Mentor", waktu: now, perubahan },
-        ...(lama.log || []),
-      ],
-    };
-  } else {
-    const perubahan = ASPEK_NILAI.filter(
-      ({ key }) => lama[key] !== baru[key],
-    ).map(
-      ({ key, label }) =>
-        `${label}: ${lama[key] === "" ? "-" : lama[key]} menjadi ${baru[key]}`,
-    );
-    if (!perubahan.length) return { ok: false, reason: "nochange" };
-
-    db().nilai[penempatanId] = {
-      ...baru,
-      nilaiAwal: lama.nilaiAwal || {
-        disiplin: lama.disiplin,
-        kompetensi: lama.kompetensi,
-        komunikasi: lama.komunikasi,
-      },
-      dinilaiPada: lama.dinilaiPada || now,
-      direvisiPada: now,
-      log: [
-        { id: uid(), oleh: mentor?.nama || "Mentor", waktu: now, perubahan },
-        ...(lama.log || []),
-      ],
-    };
-  }
+  db().nilai[penempatanId] = {
+    ...lama,
+    ...baru,
+    desc_tp1: descs.tp1,
+    desc_tp2: descs.tp2,
+    desc_tp3: descs.tp3,
+    desc_tp4: descs.tp4,
+    nilaiAwal: lama.nilaiAwal || { ...baru },
+    dinilaiPada: lama.dinilaiPada || now,
+    direvisiPada: isFirstTime ? null : now,
+    log: [
+      { id: uid(), oleh: mentorObj?.nama || "Mentor", waktu: now, perubahan },
+      ...(lama.log || []),
+    ],
+  };
 
   commit();
   return { ok: true };

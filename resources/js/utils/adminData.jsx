@@ -103,34 +103,48 @@ function normalizePlacementRecord(p) {
 function normalizeAssessmentRecord(a) {
   if (!a || typeof a !== "object") return a;
   const scores = Array.isArray(a.scores) ? a.scores : [];
-  const tech = scores.find((s) => s.category === "technical");
-  const att = scores.find((s) => s.category === "attitude");
+  const tpKeys = ["tp1", "tp2", "tp3", "tp4"];
+  const tpIduka = {};
+  const tpGuru = {};
+  for (const k of tpKeys) {
+    const mRow = scores.find(
+      (s) => s.category === k && ["mentor", "admin"].includes(s.evaluator_role || s.evaluator?.role || "mentor")
+    );
+    const gRow = scores.find(
+      (s) => s.category === k && (s.evaluator_role || s.evaluator?.role) === "guru"
+    );
+    tpIduka[k] = mRow ? Number(mRow.score) : null;
+    tpGuru[k] = gRow ? Number(gRow.score) : null;
+  }
+
   const finalizations = Array.isArray(a.finalizations) ? a.finalizations : [];
   const emergencyEntry = finalizations.find((f) => f.source === "emergency");
   const latestFinalization = finalizations[finalizations.length - 1] || null;
 
-  const industryAvg =
-    tech && att
-      ? Math.round((Number(tech.score) + Number(att.score)) / 2)
-      : tech
-      ? Number(tech.score)
-      : att
-      ? Number(att.score)
+  const nilaiMentor =
+    a.rata_iduka !== null && a.rata_iduka !== undefined ? Number(a.rata_iduka) : null;
+  const nilaiGuru =
+    a.rata_guru !== null && a.rata_guru !== undefined ? Number(a.rata_guru) : null;
+  const nilaiAkhir =
+    a.nilai_rata_rata !== null && a.nilai_rata_rata !== undefined
+      ? Number(a.nilai_rata_rata)
+      : a.calculated_total !== null && a.calculated_total !== undefined
+      ? Number(a.calculated_total)
       : null;
 
   return {
     ...a,
     penempatan_id: a.placement_id ?? a.penempatan_id,
     siswa_id: a.placement?.siswa?.user_id ?? a.siswa_id ?? null,
-    nilai_technical: tech ? Number(tech.score) : null,
-    nilai_attitude: att ? Number(att.score) : null,
-    nilai_mentor: industryAvg,
-    nilai_akhir:
-      a.calculated_total !== null && a.calculated_total !== undefined
-        ? Number(a.calculated_total)
-        : null,
-    catatan_mentor:
-      emergencyEntry?.reason || tech?.comment || att?.comment || null,
+    tp_iduka: tpIduka,
+    tp_guru: tpGuru,
+    rekap_tp: Array.isArray(a.rekap_tp) ? a.rekap_tp : [],
+    nilai_technical: tpIduka.tp3 ?? null,
+    nilai_attitude: tpIduka.tp1 ?? null,
+    nilai_mentor: nilaiMentor,
+    nilai_guru: nilaiGuru,
+    nilai_akhir: nilaiAkhir,
+    catatan_mentor: emergencyEntry?.reason || null,
     is_override_admin: Boolean(emergencyEntry),
     bukti_override_nama: emergencyEntry ? "Dokumen Bukti Terverifikasi" : null,
     finalized_at: a.finalized_at ?? latestFinalization?.created_at ?? null,
@@ -448,20 +462,16 @@ export const adminApi = {
     });
   },
 
-  emergencyFinalizeAssessment(
-    placementId,
-    { reason, evidence, technical_score, technical_comment, attitude_score, attitude_comment }
-  ) {
+  emergencyFinalizeAssessment(placementId, payload) {
     const formData = new FormData();
-    formData.append("reason", reason);
-    if (evidence) formData.append("evidence", evidence);
-    if (technical_score !== "" && technical_score !== null && technical_score !== undefined) {
-      formData.append("scores[technical][score]", String(technical_score));
-      if (technical_comment) formData.append("scores[technical][comment]", technical_comment);
-    }
-    if (attitude_score !== "" && attitude_score !== null && attitude_score !== undefined) {
-      formData.append("scores[attitude][score]", String(attitude_score));
-      if (attitude_comment) formData.append("scores[attitude][comment]", attitude_comment);
+    formData.append("reason", payload.reason);
+    if (payload.evidence) formData.append("evidence", payload.evidence);
+    for (const k of ["tp1", "tp2", "tp3", "tp4"]) {
+      const val = payload[k];
+      if (val !== "" && val !== null && val !== undefined) {
+        formData.append(`scores[${k}][score]`, String(val));
+        formData.append(`scores[${k}][comment]`, "Diinput admin melalui finalisasi darurat");
+      }
     }
     return api(`/api/admin/assessments/${placementId}/emergency-finalize`, {
       method: "POST",

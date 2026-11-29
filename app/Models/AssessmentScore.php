@@ -5,7 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 
-#[Fillable(['assessment_id', 'category', 'score', 'evaluator_id', 'comment', 'submitted_at'])]
+#[Fillable(['assessment_id', 'category', 'score', 'evaluator_id', 'evaluator_role', 'comment', 'submitted_at'])]
 class AssessmentScore extends Model
 {
     protected $casts = [
