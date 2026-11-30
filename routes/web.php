@@ -33,6 +33,7 @@ Route::inertia('/guru/siswa', 'guru/GuruSiswa');
 Route::get('/guru/siswa/{id}', fn (string $id) => Inertia::render('guru/GuruSiswaDetail', [
     'params' => ['id' => $id],
 ]));
+Route::inertia('/guru/nilai', 'guru/GuruNilai');
 Route::inertia('/guru/laporan', 'guru/GuruLapor');
 Route::inertia('/guru/profil', 'guru/GuruProfil');
 

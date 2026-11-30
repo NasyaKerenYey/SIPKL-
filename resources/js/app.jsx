@@ -40,6 +40,7 @@ const JUDUL_HALAMAN = {
     "guru/GuruDashboard": "Dashboard Guru Pembimbing",
     "guru/GuruSiswa": "Siswa Bimbingan",
     "guru/GuruSiswaDetail": "Detail Monitoring Siswa",
+    "guru/GuruNilai": "Penilaian Siswa (4 TP)",
     "guru/GuruLapor": "Laporan & Monitoring PKL",
     "guru/GuruProfil": "Profil Guru Pembimbing",
         "guru/GuruGantiPassword": "Ganti Kata Sandi",
