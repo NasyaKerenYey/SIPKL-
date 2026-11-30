@@ -1,5 +1,6 @@
 import { SelectField } from "../../component/mentor/ui";
 import { useEffect, useMemo, useState } from "react";
+import useToast from "../../hooks/useToast";
 import {
   AlertTriangle,
   Award,
@@ -45,6 +46,7 @@ const FLAG_META = {
 };
 
 export default function AdminMonitoring() {
+  const { toastEl, showToast } = useToast();
   const [admin] = useState(() => getAdminSession());
   const [state, setState] = useState(() => loadAdminState());
   const [activeTab, setActiveTab] = useState("penilaian");
@@ -320,18 +322,20 @@ return (state.penempatans || [])
 
   async function handleReleaseAssessment(row) {
     if (typeof row.id !== "number") {
-      window.alert("Penilaian belum tersedia di server untuk dirilis.");
+      showToast("Penilaian belum tersedia di server untuk dirilis.", "error");
       return;
     }
     const res = await adminApi.releaseAssessment(row.id);
     if (!res || !res.ok) {
-      window.alert(res?.data?.message || "Gagal merilis hasil penilaian akhir ke siswa.");
+      showToast(res?.data?.message || "Gagal merilis hasil penilaian akhir ke siswa.", "error");
       return;
     }
     await syncAdminFromApi();
+    showToast("Hasil penilaian akhir berhasil dirilis ke siswa.");
   }
   return (
     <div className="space-y-6">
+      {toastEl}
       <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xs">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
