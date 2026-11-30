@@ -94,6 +94,29 @@ class AssessmentService
                 abort(409, 'Penilaian sudah difinalisasi dan tidak dapat diubah lagi.');
             }
 
+            $validCategories = [];
+            foreach ($scoresByCategory as $category => $payload) {
+                if (is_array($payload) && array_key_exists('score', $payload)) {
+                    $validCategories[] = $category;
+                }
+            }
+
+            $existingScores = empty($validCategories)
+                ? collect()
+                : AssessmentScore::where('assessment_id', $locked->id)
+                    ->where('evaluator_role', $role)
+                    ->whereIn('category', $validCategories)
+                    ->get();
+
+            $nextRevisionCount = 0;
+            if ($existingScores->isNotEmpty()) {
+                $maxRevision = (int) ($existingScores->max('revision_count') ?? 0);
+                if ($maxRevision >= 1) {
+                    abort(409, 'Batas revisi penilaian (maksimal 1 kali) sudah tercapai dan nilai telah terkunci.');
+                }
+                $nextRevisionCount = $maxRevision + 1;
+            }
+
             foreach ($scoresByCategory as $category => $payload) {
                 if (!is_array($payload) || !array_key_exists('score', $payload)) {
                     continue;
@@ -108,6 +131,7 @@ class AssessmentService
                         'score' => (int) $payload['score'],
                         'evaluator_id' => $evaluator->id,
                         'comment' => $payload['comment'] ?? null,
+                        'revision_count' => $nextRevisionCount,
                         'submitted_at' => now(),
                     ]
                 );
@@ -120,7 +144,7 @@ class AssessmentService
             if ($locked->status === 'draft') {
                 $updates['status'] = 'scoring';
             }
-            if ($summary['nilai_rata_rata'] !== null) {
+            if ($summary['complete_iduka'] && $summary['complete_guru'] && $summary['nilai_rata_rata'] !== null) {
                 $updates['calculated_total'] = (int) round($summary['nilai_rata_rata']);
             }
             if (!empty($updates)) {
@@ -310,7 +334,7 @@ class AssessmentService
                     'finalized_at' => now(),
                 ]);
             } else {
-                abort(409, 'Penilaian harus difinalisasi terlebih dahulu sebelum dirilis.');
+                abort(409, 'Nilai IDUKA dan Guru Pembimbing harus lengkap sebelum dirilis ke siswa (atau gunakan Finalisasi Darurat).');
             }
         }
 

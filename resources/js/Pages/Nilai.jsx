@@ -126,9 +126,11 @@ export default function Nilai() {
             ? Number(latest.calculated_total)
             : null;
 
+      const isReleased = latest.status === "released";
+
       return {
-        sudahDinilai: hasAnyScore && nilaiAkhir !== null,
-        sudahDirilis: latest.status === "released" || latest.status === "finalized",
+        sudahDinilai: isReleased && hasAnyScore && nilaiAkhir !== null,
+        sudahDirilis: isReleased,
         terkunciPermanen: Boolean(latest.finalized_at),
         tahunAjaran: latest.placement?.pkl_period?.name || "2026 / 2027",
         namaSiswa,
@@ -254,7 +256,7 @@ export default function Nilai() {
           <div className="bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3.5 rounded-2xl flex items-start sm:items-center gap-3 text-xs">
             <Clock className="w-5 h-5 text-amber-600 shrink-0 mt-0.5 sm:mt-0" />
             <div>
-              <span className="font-bold">Nilai belum tersedia</span> — Nilai resmi belum diinput oleh Pembimbing Lapangan (IDUKA) dan Guru Pembimbing Sekolah.
+              <span className="font-bold">Nilai belum tersedia</span> — Nilai resmi akan tampil setelah diinput oleh Pembimbing Lapangan (IDUKA) & Guru Pembimbing serta dirilis oleh Admin Sekolah.
             </div>
           </div>
         )}

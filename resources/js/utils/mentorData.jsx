@@ -864,10 +864,24 @@ export async function syncMentorFromApi(mentorId, force = false) {
       const pid = String(asmt.placement_id);
       const scores = Array.isArray(asmt.scores) ? asmt.scores : [];
       const tpKeys = ["tp1", "tp2", "tp3", "tp4"];
+      const mentorScores = scores.filter((sc) =>
+        ["mentor", "admin"].includes(sc.evaluator_role || sc.evaluator?.role || "mentor")
+      );
+      const mentorRevCount = Number(
+        asmt.mentor_revision_count ??
+          mentorScores.reduce((mx, sc) => Math.max(mx, Number(sc.revision_count || 0)), 0)
+      );
+      const isMentorLocked =
+        Boolean(asmt.mentor_locked) ||
+        asmt.status === "finalized" ||
+        asmt.status === "released" ||
+        mentorRevCount >= 1;
       const rowData = {
         assessmentId: asmt.id,
         dinilaiPada: null,
-        direvisiPada: asmt.status === "finalized" || asmt.status === "released" ? (asmt.finalized_at || nowStamp()) : null,
+        direvisiPada: isMentorLocked
+          ? (asmt.finalized_at || mentorScores[0]?.submitted_at || mentorScores[0]?.updated_at || asmt.updated_at || nowStamp())
+          : null,
         nilaiAwal: null,
         log: [],
       };

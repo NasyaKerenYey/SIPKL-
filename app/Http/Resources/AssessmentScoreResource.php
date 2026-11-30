@@ -24,6 +24,7 @@ class AssessmentScoreResource extends JsonResource
                 ];
             }),
             'comment' => $this->comment,
+            'revision_count' => (int) ($this->revision_count ?? 0),
             'submitted_at' => $this->submitted_at?->toIso8601String(),
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),

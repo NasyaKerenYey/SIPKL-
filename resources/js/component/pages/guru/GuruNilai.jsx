@@ -1,8 +1,9 @@
 import { useEffect, useReducer, useState } from "react";
-import { BarChart3, Check, Info, Lock, Search } from "lucide-react";
+import { BarChart3, Check, Info, Lock, Pencil, Search } from "lucide-react";
 import GuruLayout from "../../layout/GuruLayout";
 import AvatarSiswa from "../../ui/AvatarSiswa";
 import { Card, EmptyState, StatusBadge, btnCls } from "../../guru/ui";
+import { Modal } from "../../mentor/ui";
 import useToast from "../../../hooks/useToast";
 import { getGuruSession } from "../../../utils/guruAuth";
 import {
@@ -34,6 +35,7 @@ export default function GuruNilai() {
   const [, refresh] = useReducer((x) => x + 1, 0);
   const { toastEl, showToast } = useToast();
   const [savingId, setSavingId] = useState(null);
+  const [confirmTarget, setConfirmTarget] = useState(null);
   const [cari, setCari] = useState("");
   const [filterStatus, setFilterStatus] = useState("semua");
 
@@ -99,37 +101,54 @@ if (filterStatus === "sudah") return sudahDinilaiGuru;
 return true;
   });
 
-  const handleSimpan = async (s) => {
-const values = form[s.id] || {};
-for (const { key } of TUJUAN_PEMBELAJARAN) {
-  const raw = String(values[key] ?? "").trim();
-  const num = Number(raw);
-  if (raw === "" || !Number.isInteger(num) || num < 0 || num > 100) {
-    return showToast(
-      "Semua skor Tujuan Pembelajaran (TP 1 - TP 4) wajib diisi angka bulat 0 sampai 100.",
-      "error"
-    );
-  }
-}
+  const simpanDataGuru = async (s) => {
+    const values = form[s.id] || {};
+    setSavingId(s.id);
+    try {
+      const res = await saveNilaiGuru(
+        akun.id,
+        s.placementId || s.id,
+        values
+      );
+      if (!res.ok) {
+        showToast(res.error || "Gagal menyimpan nilai Guru.", "error");
+      } else {
+        showToast(
+          `Nilai Guru Pembimbing (4 Tujuan Pembelajaran) untuk ${s.nama} berhasil disimpan.`
+        );
+        setConfirmTarget(null);
+        refresh();
+      }
+    } finally {
+      setSavingId(null);
+    }
+  };
 
-setSavingId(s.id);
-try {
-  const res = await saveNilaiGuru(
-    akun.id,
-    s.placementId || s.id,
-    values
-  );
-  if (!res.ok) {
-    showToast(res.error || "Gagal menyimpan nilai Guru.", "error");
-  } else {
-    showToast(
-      `Nilai Guru Pembimbing (4 Tujuan Pembelajaran) untuk ${s.nama} berhasil disimpan.`
+  const handleSimpan = (s) => {
+    const values = form[s.id] || {};
+    for (const { key } of TUJUAN_PEMBELAJARAN) {
+      const raw = String(values[key] ?? "").trim();
+      const num = Number(raw);
+      if (raw === "" || !Number.isInteger(num) || num < 0 || num > 100) {
+        return showToast(
+          "Semua skor Tujuan Pembelajaran (TP 1 - TP 4) wajib diisi angka bulat 0 sampai 100.",
+          "error"
+        );
+      }
+    }
+
+    const sudahPernahIsi = TUJUAN_PEMBELAJARAN.every(
+      ({ key }) =>
+        s.nilai?.tp?.[key] !== null &&
+        s.nilai?.tp?.[key] !== undefined &&
+        s.nilai?.tp?.[key] !== ""
     );
-    refresh();
-  }
-} finally {
-  setSavingId(null);
-}
+
+    if (sudahPernahIsi) {
+      setConfirmTarget(s);
+    } else {
+      simpanDataGuru(s);
+    }
   };
 
   return (
@@ -148,7 +167,7 @@ try {
         <span className="font-bold">Rekap Daftar Nilai PKL (IDUKA &amp; Guru):</span>{" "}
         Guru Pembimbing mengisi skor <span className="font-bold">Guru (0–100)</span> dan{" "}
         <span className="font-bold">Deskripsi</span> untuk 4 Tujuan Pembelajaran. Kolom{" "}
-        <span className="font-bold">Rata-Rata</span> dihitung otomatis dari gabungan skor IDUKA dan Guru Pembimbing.
+        <span className="font-bold">Rata-Rata</span> dihitung otomatis dari gabungan skor IDUKA dan Guru Pembimbing. Revisi nilai hanya dapat dilakukan <span className="font-bold">satu kali</span>.
       </p>
     </div>
 
@@ -266,11 +285,15 @@ try {
                     </span>
                   )}
                   <StatusBadge status={nilai.status || "Belum Diisi"} />
-                  {isLocked && (
+                  {isLocked ? (
                     <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-600">
-                      <Lock className="h-3 w-3" /> Difinalisasi
+                      <Lock className="h-3 w-3" /> {nilai.status === "Dirilis ke Siswa" || nilai.status === "Final" ? "Difinalisasi" : "Terkunci (1x Revisi)"}
                     </span>
-                  )}
+                  ) : nilai.sudahDinilaiGuru ? (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
+                      Sudah dinilai (1x revisi tersisa)
+                    </span>
+                  ) : null}
                 </div>
               </div>
 
@@ -410,12 +433,21 @@ try {
                       "h-9 w-full sm:w-auto px-4 inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                     )}
                   >
-                    <Check className="h-4 w-4" />
-                    <span>
-                      {savingId === s.id
-                        ? "Menyimpan..."
-                        : "Simpan Nilai Guru Pembimbing"}
-                    </span>
+                    {nilai.sudahDinilaiGuru ? (
+                      <>
+                        <Pencil className="h-3.5 w-3.5" />
+                        <span>
+                          {savingId === s.id ? "Menyimpan..." : "Revisi Nilai Guru (1x)"}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <Check className="h-4 w-4" />
+                        <span>
+                          {savingId === s.id ? "Menyimpan..." : "Simpan Nilai Guru Pembimbing"}
+                        </span>
+                      </>
+                    )}
                   </button>
                 )}
               </div>
@@ -447,6 +479,46 @@ try {
       </div>
     </div>
   </div>
+      {confirmTarget && (
+        <Modal
+          title="Konfirmasi revisi nilai Guru Pembimbing"
+          onClose={() => setConfirmTarget(null)}
+        >
+          <div className="space-y-4">
+            <div className="flex items-start gap-2.5 rounded-2xl border border-amber-200/80 bg-amber-50/70 p-3.5 text-xs text-amber-900">
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+              <p className="font-medium leading-relaxed">
+                Nilai Guru Pembimbing hanya bisa direvisi{" "}
+                <span className="font-bold">satu kali</span>. Setelah disimpan,
+                nilai Guru akan <span className="font-bold">terkunci</span> dan tidak
+                bisa diubah lagi.
+              </p>
+            </div>
+
+            <div className="flex gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setConfirmTarget(null)}
+                className={btnCls("secondary", "h-10 flex-1 cursor-pointer")}
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={savingId === confirmTarget.id}
+                onClick={() => simpanDataGuru(confirmTarget)}
+                className={btnCls(
+                  "primary",
+                  "h-10 flex-1 inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                )}
+              >
+                <Check className="h-4 w-4" />
+                <span>{savingId === confirmTarget.id ? "Menyimpan..." : "Ya, simpan revisi"}</span>
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
 </GuruLayout>
   );
 }

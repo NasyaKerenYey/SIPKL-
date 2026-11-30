@@ -11,8 +11,16 @@ class AssessmentResource extends JsonResource
     public function toArray(Request $request): array
     {
         $summary = null;
+        $mentorMaxRev = 0;
+        $guruMaxRev = 0;
         if ($this->relationLoaded('scores')) {
             $summary = app(AssessmentService::class)->computeFourTpSummary($this->resource);
+            $mentorMaxRev = (int) ($this->scores
+                ->filter(fn ($sc) => in_array($sc->evaluator_role ?? $sc->evaluator?->role ?? 'mentor', ['mentor', 'admin'], true))
+                ->max('revision_count') ?? 0);
+            $guruMaxRev = (int) ($this->scores
+                ->filter(fn ($sc) => ($sc->evaluator_role ?? $sc->evaluator?->role ?? 'mentor') === 'guru')
+                ->max('revision_count') ?? 0);
         }
 
         return [
@@ -27,6 +35,10 @@ class AssessmentResource extends JsonResource
             'rekap_tp' => $summary['rows'] ?? [],
             'complete_iduka' => $summary['complete_iduka'] ?? false,
             'complete_guru' => $summary['complete_guru'] ?? false,
+            'mentor_revision_count' => $mentorMaxRev,
+            'guru_revision_count' => $guruMaxRev,
+            'mentor_locked' => in_array($this->status, ['finalized', 'released'], true) || $mentorMaxRev >= 1,
+            'guru_locked' => in_array($this->status, ['finalized', 'released'], true) || $guruMaxRev >= 1,
             'finalized_at' => $this->finalized_at?->toIso8601String(),
             'finalized_by' => $this->finalized_by,
             'finalizer' => $this->whenLoaded('finalizer', function () {

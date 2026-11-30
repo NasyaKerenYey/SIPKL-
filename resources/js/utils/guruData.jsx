@@ -457,8 +457,23 @@ function buildGuruNilaiFromAssessment(asmt) {
     rataIduka: asmt.rata_iduka ?? null,
     rataGuru: asmt.rata_guru ?? null,
     nilaiRataRata: asmt.nilai_rata_rata ?? asmt.calculated_total ?? null,
-    terkunci: asmt.status === "finalized" || asmt.status === "released",
-    revisi: asmt.status === "finalized" || asmt.status === "released" ? 1 : 0,
+    terkunci:
+      Boolean(asmt.guru_locked) ||
+      asmt.status === "finalized" ||
+      asmt.status === "released" ||
+      Number(
+        asmt.guru_revision_count ??
+          scores
+            .filter((sc) => (sc.evaluator_role || sc.evaluator?.role) === "guru")
+            .reduce((mx, sc) => Math.max(mx, Number(sc.revision_count || 0)), 0)
+      ) >= 1,
+    revisi: Number(
+      asmt.guru_revision_count ??
+        scores
+          .filter((sc) => (sc.evaluator_role || sc.evaluator?.role) === "guru")
+          .reduce((mx, sc) => Math.max(mx, Number(sc.revision_count || 0)), 0)
+    ),
+    sudahDinilaiGuru: hasGuru,
     aspek: [],
   };
 }

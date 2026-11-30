@@ -20,10 +20,7 @@ class AssessmentController extends Controller
         $assessments = Assessment::whereHas('placement', function ($q) use ($siswa) {
             $q->where('siswa_id', $siswa->id);
         })
-            ->where(function ($q) {
-                $q->whereIn('status', ['released', 'finalized'])
-                  ->orWhereHas('scores');
-            })
+            ->where('status', 'released')
             ->with(['placement.perusahaan', 'placement.mentor.user', 'placement.teacher.user', 'placement.pklPeriod', 'scheme', 'scores.evaluator', 'finalizer'])
             ->orderByDesc('id')
             ->paginate(15);
