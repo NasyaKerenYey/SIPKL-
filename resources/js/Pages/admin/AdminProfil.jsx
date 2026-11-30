@@ -444,17 +444,20 @@ function FormGantiPasswordAdmin({ onDone }) {
 }
 
 export default function AdminProfil() {
-  const akun0 = useMemo(
-    () =>
-      getAdminSession() || {
-        id: "admin",
-        name: "Admin Pokja PKL",
-        email: "admin@smkn2pekanbaru.sch.id",
-        jabatan: "Koordinator Pokja PKL",
-        no_telp: "-",
-      },
-    []
-  );
+  const [, setAuthTick] = useState(0);
+  useEffect(() => {
+    const fn = () => setAuthTick((v) => v + 1);
+    window.addEventListener("sipkl-auth", fn);
+    return () => window.removeEventListener("sipkl-auth", fn);
+  }, []);
+
+  const akun0 = getAdminSession() || {
+    id: "admin",
+    name: "Admin Pokja PKL",
+    email: "admin@smkn2pekanbaru.sch.id",
+    jabatan: "Koordinator Pokja PKL",
+    no_telp: "-",
+  };
 
   const [ubah, setUbah] = useState(() => baca(akun0.id));
   const [state, setState] = useState(() => loadAdminState());
