@@ -8,7 +8,6 @@ import GuruLayout from "./component/layout/GuruLayout";
 import AdminGuard from "./component/AdminGuard";
 import AdminLayout from "./component/layout/AdminLayout";
 import StudentLayout from "./component/layout/StudentLayout";
-import Footer from "./component/layout/Footer";
 
 const NAMA_APP = "SIPKL SMKN 2 Pekanbaru";
 
@@ -53,14 +52,6 @@ const JUDUL_HALAMAN = {
 
 // Penjaga + layout tiap halaman
 const layoutUntuk = (name) => {
-    if (name === "LandingPage") {
-        return (page) => (
-            <>
-                {page}
-                <Footer />
-            </>
-        );
-    }
     if (name === "guru/GuruGantiPassword") {
         return (page) => <GuruGuard allowTemp>{page}</GuruGuard>;
     }

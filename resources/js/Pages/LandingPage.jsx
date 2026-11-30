@@ -230,7 +230,7 @@ function LandingPage() {
       </section>
 
       {/* 3. HOW IT WORKS */}
-      <section className="relative -top-32 sm:-top-40 w-full py-12 sm:py-20 lg:py-28 flex flex-col items-center overflow-hidden px-4">
+      <section className="relative -top-32 w-full py-12 sm:py-20 lg:py-28 flex flex-col items-center overflow-hidden px-4">
         <Reveal
           as="h2"
           className="text-2xl sm:text-4xl lg:text-5xl 2xl:text-6xl font-extrabold font-poppins text-slate-900 mb-6 lg:mb-10 text-center"
@@ -265,7 +265,7 @@ function LandingPage() {
         {/* Carousel Overlapping Cards */}
         <Reveal
           delay={200}
-          className="relative mx-auto h-[240px] sm:h-[300px] md:h-[350px] lg:h-[420px] 2xl:h-[480px] w-full max-w-[calc(100vw-2rem)] sm:max-w-[500px] md:max-w-[650px] lg:max-w-[850px] 2xl:max-w-[1100px] overflow-hidden px-1 sm:px-2"
+          className="relative mx-auto h-[220px] sm:h-[250px] md:h-[280px] lg:h-[315px] 2xl:h-[350px] w-full max-w-[calc(100vw-2rem)] sm:max-w-[500px] md:max-w-[640px] lg:max-w-[780px] 2xl:max-w-[960px] overflow-hidden px-1 sm:px-2"
         >
           {cards.map((card, index) => {
             const isVisible = index < visibleCount;
@@ -273,8 +273,7 @@ function LandingPage() {
             return (
               <div
                 key={card.id}
-                className={`absolute top-0 h-[210px] sm:h-[260px] md:h-[310px] lg:h-[370px] 2xl:h-[420px] rounded-[28px] sm:rounded-[35px] lg:rounded-[45px] p-5 sm:p-8 md:p-10 lg:p-14
-                  transition-all duration-500 ease-in-out shadow-xl flex flex-col justify-between
+                className={`absolute top-0 h-[195px] sm:h-[225px] md:h-[255px] lg:h-[285px] 2xl:h-[315px] rounded-[24px] sm:rounded-[32px] lg:rounded-[40px] p-5 sm:p-7 md:p-8 lg:p-10 transition-all duration-500 ease-in-out shadow-xl flex flex-col justify-center gap-3 sm:gap-4 lg:gap-5
                   ${card.color}`}
                 style={{
                   left: `calc(8px + (${index} * clamp(40px, 9vw, 120px)))`,
@@ -286,15 +285,15 @@ function LandingPage() {
                 }}
               >
                 <div>
-                  <span className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl 2xl:text-7xl font-black font-poppins text-white block mb-1 lg:mb-3">
+                  <span className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-black font-poppins text-white block mb-1 lg:mb-2">
                     {index + 1}
                   </span>
-                  <h3 className="text-sm sm:text-lg md:text-xl lg:text-3xl 2xl:text-4xl font-extrabold font-poppins text-white leading-snug">
+                  <h3 className="text-sm sm:text-base md:text-xl lg:text-2xl 2xl:text-3xl font-extrabold font-poppins text-white leading-snug">
                     {card.title}
                   </h3>
                 </div>
 
-                <p className="text-xs sm:text-sm lg:text-lg 2xl:text-xl font-poppins text-white/95 leading-relaxed">
+                <p className="text-xs sm:text-sm lg:text-base 2xl:text-lg font-poppins text-white/95 leading-relaxed max-w-xl">
                   {card.subtitle}
                 </p>
               </div>
