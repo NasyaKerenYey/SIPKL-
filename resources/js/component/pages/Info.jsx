@@ -17,36 +17,36 @@ const daftarDokumen = [
     id: 1,
     title: "Buku Pedoman PKL 2026",
     desc: "Panduan teknis pelaksanaan, etika, dan tata cara penilaian PKL SMKN 2 Pekanbaru.",
-    size: "2.4 MB",
+    size: "2 KB",
     type: "PDF",
-    path: "/docs/pedoman-pkl.pdf",
+    path: "/dokumen/buku-pedoman-pkl-2026.pdf",
     color: "bg-rose-100 text-rose-600"
   },
   {
     id: 2,
     title: "Template Surat Izin Orang Tua",
     desc: "Formulir fisik persetujuan orang tua/wali siswa PKL.",
-    size: "450 KB",
+    size: "2 KB",
     type: "PDF",
-    path: "/docs/template-izin-ortu.pdf",
+    path: "/dokumen/template-surat-izin-orang-tua.pdf",
     color: "bg-emerald-100 text-emerald-600"
   },
   {
     id: 3,
     title: "Form Identitas Industri (IDUKA)",
     desc: "Formulir pendataan profil tempat PKL dan pembimbing lapangan.",
-    size: "620 KB",
+    size: "2 KB",
     type: "PDF",
-    path: "/docs/template-iduka.pdf",
+    path: "/dokumen/form-identitas-industri-iduka.pdf",
     color: "bg-sky-100 text-sky-600"
   },
   {
     id: 4,
     title: "Format Laporan Akhir PKL",
     desc: "Struktur penulisan dan penyusunan laporan akhir kegiatan PKL.",
-    size: "1.1 MB",
-    type: "DOCX",
-    path: "/docs/format-laporan.docx",
+    size: "2 KB",
+    type: "PDF",
+    path: "/dokumen/format-laporan-akhir-pkl.pdf",
     color: "bg-amber-100 text-amber-600"
   }
 ];
