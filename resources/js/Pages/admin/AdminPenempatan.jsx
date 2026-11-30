@@ -1,3 +1,4 @@
+import { SelectField } from "../../component/mentor/ui";
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
@@ -673,18 +674,7 @@ export default function AdminPenempatan() {
           </div>
 
           <div className="flex flex-col gap-2 sm:flex-row">
-            <select
-              value={companyFilter}
-              onChange={(e) => setCompanyFilter(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 focus:border-slate-400 focus:outline-none"
-            >
-              <option value="all">Semua Perusahaan DUDI</option>
-              {(state.perusahaans || []).map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nama}
-                </option>
-              ))}
-            </select>
+            <SelectField value={companyFilter} onChange={setCompanyFilter} className="w-full sm:w-56" options={[{value:"all",label:"Semua Perusahaan DUDI"},...(state.perusahaans||[]).map((c)=>({value:String(c.id),label:c.nama}))]} />
 
             <div className="relative">
               <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
@@ -957,69 +947,21 @@ export default function AdminPenempatan() {
                 <>
                   <div>
                     <label className="mb-1 block font-semibold text-slate-700">Pilih Siswa *</label>
-                    <select
-                      value={createForm.siswa_id}
-                      onChange={(e) => setCreateForm({ ...createForm, siswa_id: e.target.value })}
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-medium text-slate-800"
-                      required
-                    >
-                      <option value="">-- Pilih Siswa --</option>
-                      {availableStudents.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.name} — NISN {s.nisn || "-"} ({s.kelas || s.jurusan || "-"}){s.is_activated === false ? " — [Belum Aktivasi]" : ""}
-                        </option>
-                      ))}
-                    </select>
+                    <SelectField value={createForm.siswa_id} onChange={(v)=>setCreateForm({...createForm,siswa_id:v})} placeholder="-- Pilih Siswa --" options={[{value:"",label:"-- Pilih Siswa --"},...availableStudents.map((st)=>({value:String(st.id),label:`${st.name} - NISN ${st.nisn||"-"} (${st.kelas||st.jurusan||"-"})${st.is_activated===false?" - [Belum Aktivasi]":""}`}))]} />
                   </div>
 
                   <div>
                     <label className="mb-1 block font-semibold text-slate-700">
                       Perusahaan Mitra *
                     </label>
-                    <select
-                      value={createForm.perusahaan_id}
-                      onChange={(e) => {
-                        const nextCompId = e.target.value;
-                        const compMentors = nextCompId
-                          ? activeMentorsByCompany[Number(nextCompId)] || []
-                          : [];
-                        setCreateForm({
-                          ...createForm,
-                          perusahaan_id: nextCompId,
-                          mentor_id: compMentors[0] ? String(compMentors[0].id) : "",
-                        });
-                      }}
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-medium text-slate-800"
-                      required
-                    >
-                      <option value="">-- Pilih Perusahaan DUDI Aktif --</option>
-                      {activeCompanies.map((c) => {
-                        const mCount = (activeMentorsByCompany[Number(c.id)] || []).length;
-                        return (
-                          <option key={c.id} value={c.id}>
-                            {c.nama} ({c.mode_kerja} • {mCount} mentor aktif)
-                          </option>
-                        );
-                      })}
-                    </select>
+                    <SelectField value={createForm.perusahaan_id} onChange={(id)=>{const ms=id?activeMentorsByCompany[Number(id)]||[]:[];setCreateForm({...createForm,perusahaan_id:id,mentor_id:ms[0]?String(ms[0].id):""});}} placeholder="-- Pilih Perusahaan DUDI Aktif --" options={[{value:"",label:"-- Pilih Perusahaan DUDI Aktif --"},...activeCompanies.map((c)=>({value:String(c.id),label:`${c.nama} (${c.mode_kerja} - ${(activeMentorsByCompany[Number(c.id)]||[]).length} mentor aktif)`}))]} />
                   </div>
 
                   <div>
                     <label className="mb-1 block font-semibold text-slate-700">
                       Mentor Industri (Spesifik Siswa)
                     </label>
-                    <select
-                      value={createForm.mentor_id}
-                      onChange={(e) => setCreateForm({ ...createForm, mentor_id: e.target.value })}
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-medium text-slate-800"
-                    >
-                      <option value="">-- Otomatis / Belum Ditentukan --</option>
-                      {(activeMentorsByCompany[Number(createForm.perusahaan_id)] || []).map((m) => (
-                        <option key={m.id} value={m.id}>
-                          {m.name} {m.jabatan ? `(${m.jabatan})` : ""}
-                        </option>
-                      ))}
-                    </select>
+                    <SelectField value={createForm.mentor_id} onChange={(v)=>setCreateForm({...createForm,mentor_id:v})} placeholder="-- Otomatis / Belum Ditentukan --" options={[{value:"",label:"-- Otomatis / Belum Ditentukan --"},...(activeMentorsByCompany[Number(createForm.perusahaan_id)]||[]).map((m)=>({value:String(m.id),label:`${m.name}${m.jabatan?` (${m.jabatan})`: ""}`}))]} />
                     <p className="mt-1 text-[11px] text-slate-500">
                       Jika satu perusahaan memiliki beberapa mentor, pilih mentor khusus yang membimbing siswa ini.
                     </p>
@@ -1030,19 +972,7 @@ export default function AdminPenempatan() {
                       <label className="mb-1 block font-semibold text-slate-700">
                         Guru Pembimbing *
                       </label>
-                      <select
-                        value={createForm.guru_id}
-                        onChange={(e) => setCreateForm({ ...createForm, guru_id: e.target.value })}
-                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-medium text-slate-800"
-                        required
-                      >
-                        <option value="">-- Pilih Guru --</option>
-                        {activeGurus.map((g) => (
-                          <option key={g.id} value={g.id}>
-                            {g.name}
-                          </option>
-                        ))}
-                      </select>
+                      <SelectField value={createForm.guru_id} onChange={(v)=>setCreateForm({...createForm,guru_id:v})} placeholder="-- Pilih Guru --" options={[{value:"",label:"-- Pilih Guru --"},...activeGurus.map((g)=>({value:String(g.id),label:g.name}))]} />
                     </div>
 
                     <div>
@@ -1159,30 +1089,7 @@ export default function AdminPenempatan() {
                     <label className="mb-1 block font-semibold text-slate-700">
                       Mentor Industri Pengganti *
                     </label>
-                    <select
-                      value={actionForm.new_mentor_id}
-                      onChange={(e) =>
-                        setActionForm({ ...actionForm, new_mentor_id: e.target.value })
-                      }
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-medium text-slate-800"
-                      required
-                    >
-                      <option value="">-- Pilih Mentor Pengganti di Kantor Ini --</option>
-                      {(activeMentorsByCompany[Number(actionModal.penempatan.perusahaan_id)] || []).map(
-                        (m) => (
-                          <option
-                            key={m.id}
-                            value={m.id}
-                            disabled={Number(m.id) === Number(actionModal.penempatan.mentor_id)}
-                          >
-                            {m.name} {m.jabatan ? `(${m.jabatan})` : ""}
-                            {Number(m.id) === Number(actionModal.penempatan.mentor_id)
-                              ? " (Saat Ini)"
-                              : ""}
-                          </option>
-                        )
-                      )}
-                    </select>
+                    <SelectField value={actionForm.new_mentor_id} onChange={(v)=>setActionForm({...actionForm,new_mentor_id:v})} placeholder="-- Pilih Mentor Pengganti --" options={[{value:"",label:"-- Pilih Mentor Pengganti --"},...(activeMentorsByCompany[Number(actionModal.penempatan.perusahaan_id)]||[]).map((m)=>({value:String(m.id),disabled:Number(m.id)===Number(actionModal.penempatan.mentor_id),label:`${m.name}${m.jabatan?` (${m.jabatan})`: ""}${Number(m.id)===Number(actionModal.penempatan.mentor_id)?" (Saat Ini)":""}`}))]} />
                   </div>
 
                   <div>
@@ -1226,28 +1133,7 @@ export default function AdminPenempatan() {
                     <label className="mb-1 block font-semibold text-slate-700">
                       Guru Pembimbing Baru *
                     </label>
-                    <select
-                      value={actionForm.new_guru_id}
-                      onChange={(e) =>
-                        setActionForm({ ...actionForm, new_guru_id: e.target.value })
-                      }
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-medium text-slate-800"
-                      required
-                    >
-                      <option value="">-- Pilih Guru Pembimbing Pengganti --</option>
-                      {activeGurus.map((g) => (
-                        <option
-                          key={g.id}
-                          value={g.id}
-                          disabled={Number(g.id) === Number(actionModal.penempatan.guru_id)}
-                        >
-                          {g.name}
-                          {Number(g.id) === Number(actionModal.penempatan.guru_id)
-                            ? " (Guru Saat Ini)"
-                            : ""}
-                        </option>
-                      ))}
-                    </select>
+                    <SelectField value={actionForm.new_guru_id} onChange={(v)=>setActionForm({...actionForm,new_guru_id:v})} placeholder="-- Pilih Guru Pengganti --" options={[{value:"",label:"-- Pilih Guru Pengganti --"},...activeGurus.map((g)=>({value:String(g.id),disabled:Number(g.id)===Number(actionModal.penempatan.guru_id),label:`${g.name}${Number(g.id)===Number(actionModal.penempatan.guru_id)?" (Guru Saat Ini)":""}`}))]} />
                   </div>
 
                   <div>
@@ -1336,58 +1222,14 @@ export default function AdminPenempatan() {
                         <label className="mb-1 block font-semibold text-slate-700">
                           Perusahaan DUDI Tujuan *
                         </label>
-                        <select
-                          value={actionForm.new_perusahaan_id}
-                          onChange={(e) => {
-                            const nextCompId = e.target.value;
-                            const compMentors = nextCompId
-                              ? activeMentorsByCompany[Number(nextCompId)] || []
-                              : [];
-                            setActionForm({
-                              ...actionForm,
-                              new_perusahaan_id: nextCompId,
-                              new_mentor_id: compMentors[0] ? String(compMentors[0].id) : "",
-                            });
-                          }}
-                          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-medium text-slate-800"
-                          required
-                        >
-                          <option value="">-- Pilih Perusahaan Tujuan --</option>
-                          {activeCompanies.map((c) => (
-                            <option
-                              key={c.id}
-                              value={c.id}
-                              disabled={Number(c.id) === Number(actionModal.penempatan.perusahaan_id)}
-                            >
-                              {c.nama}
-                              {Number(c.id) === Number(actionModal.penempatan.perusahaan_id)
-                                ? " (Kantor Saat Ini)"
-                                : ""}
-                            </option>
-                          ))}
-                        </select>
+                        <SelectField value={actionForm.new_perusahaan_id} onChange={(id)=>{const ms=id?activeMentorsByCompany[Number(id)]||[]:[];setActionForm({...actionForm,new_perusahaan_id:id,new_mentor_id:ms[0]?String(ms[0].id):""});}} placeholder="-- Pilih Perusahaan Tujuan --" options={[{value:"",label:"-- Pilih Perusahaan Tujuan --"},...activeCompanies.map((c)=>({value:String(c.id),disabled:Number(c.id)===Number(actionModal.penempatan.perusahaan_id),label:`${c.nama}${Number(c.id)===Number(actionModal.penempatan.perusahaan_id)?" (Kantor Saat Ini)":""}`}))]} />
                       </div>
 
                       <div>
                         <label className="mb-1 block font-semibold text-slate-700">
                           Mentor Industri Tujuan
                         </label>
-                        <select
-                          value={actionForm.new_mentor_id}
-                          onChange={(e) =>
-                            setActionForm({ ...actionForm, new_mentor_id: e.target.value })
-                          }
-                          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-medium text-slate-800"
-                        >
-                          <option value="">-- Otomatis / Belum Ditentukan --</option>
-                          {(activeMentorsByCompany[Number(actionForm.new_perusahaan_id)] || []).map(
-                            (m) => (
-                              <option key={m.id} value={m.id}>
-                                {m.name} {m.jabatan ? `(${m.jabatan})` : ""}
-                              </option>
-                            )
-                          )}
-                        </select>
+                        <SelectField value={actionForm.new_mentor_id} onChange={(v)=>setActionForm({...actionForm,new_mentor_id:v})} placeholder="-- Otomatis / Belum Ditentukan --" options={[{value:"",label:"-- Otomatis / Belum Ditentukan --"},...(activeMentorsByCompany[Number(actionForm.new_perusahaan_id)]||[]).map((m)=>({value:String(m.id),label:`${m.name}${m.jabatan?` (${m.jabatan})`: ""}`}))]} />
                       </div>
 
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

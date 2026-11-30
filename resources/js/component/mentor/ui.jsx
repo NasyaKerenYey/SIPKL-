@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ChevronDown } from "lucide-react";
 
 /* Potongan tampilan kecil yang dipakai bersama oleh halaman-halaman mentor.
@@ -159,12 +160,16 @@ export function SelectField({
   const updateCoords = () => {
     if (buttonRef.current) {
       const rect = buttonRef.current.getBoundingClientRect();
+      const vw = window.innerWidth;
+      const maxW = Math.max(140, vw - 24);
+      const width = Math.min(rect.width, maxW);
+      const left = Math.max(12, Math.min(rect.left, vw - width - 12));
       const spaceBelow = window.innerHeight - rect.bottom;
       const isUp = spaceBelow < 200 && rect.top > spaceBelow;
       setCoords({
         top: isUp ? rect.top - 4 : rect.bottom + 4,
-        left: rect.left,
-        width: rect.width,
+        left,
+        width,
         openUp: isUp,
       });
     }
@@ -240,7 +245,7 @@ export function SelectField({
     } else if (e.key === "Enter" || e.key === " ") {
       if (isOpen) {
         e.preventDefault();
-        if (highlightedIndex >= 0 && highlightedIndex < options.length) {
+        if (highlightedIndex >= 0 && highlightedIndex < options.length && !options[highlightedIndex].disabled) {
           selectValue(options[highlightedIndex].value);
         }
       }
@@ -284,42 +289,55 @@ export function SelectField({
         />
       </button>
 
-      {isOpen && (
-        <ul
-          ref={listRef}
-          role="listbox"
-          tabIndex={-1}
-          style={{
-            position: "fixed",
-            left: `${coords.left}px`,
-            width: `${coords.width}px`,
-            ...(coords.openUp
-              ? { bottom: `${window.innerHeight - coords.top}px` }
-              : { top: `${coords.top}px` }),
-            zIndex: 9999,
-          }}
-          className="bg-white border border-slate-200 rounded-xl shadow-md max-h-48 overflow-y-auto p-1 text-xs space-y-0.5"
-        >
-          {options.map((opt, idx) => {
-            const isSelected = String(opt.value) === String(value);
-            const isHighlighted = idx === highlightedIndex;
-            return (
-              <li
-                key={`${opt.value}-${idx}`}
-                role="option"
-                aria-selected={isSelected}
-                onClick={() => selectValue(opt.value)}
-                onMouseEnter={() => setHighlightedIndex(idx)}
-                className={`min-h-[36px] px-3 py-1.5 rounded-lg flex items-center cursor-pointer transition-colors truncate ${
-                  isSelected ? "font-semibold text-emerald-800 bg-emerald-50" : "text-slate-700"
-                } ${isHighlighted && !isSelected ? "bg-slate-100" : ""}`}
-              >
-                <span className="truncate">{opt.label}</span>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      {isOpen &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <ul
+            ref={listRef}
+            role="listbox"
+            tabIndex={-1}
+            style={{
+              position: "fixed",
+              left: `${coords.left}px`,
+              width: `${coords.width}px`,
+              ...(coords.openUp
+                ? { bottom: `${window.innerHeight - coords.top}px` }
+                : { top: `${coords.top}px` }),
+              zIndex: 9999,
+            }}
+            className="bg-white border border-slate-200 rounded-xl shadow-lg max-h-52 overflow-y-auto p-1 text-xs space-y-0.5"
+          >
+            {options.map((opt, idx) => {
+              const isSelected = String(opt.value) === String(value);
+              const isHighlighted = idx === highlightedIndex;
+              const isOptDisabled = Boolean(opt.disabled);
+              return (
+                <li
+                  key={`${opt.value}-${idx}`}
+                  role="option"
+                  aria-selected={isSelected}
+                  aria-disabled={isOptDisabled}
+                  onClick={() => !isOptDisabled && selectValue(opt.value)}
+                  onMouseEnter={() => !isOptDisabled && setHighlightedIndex(idx)}
+                  className={`min-h-[36px] px-3 py-1.5 rounded-lg flex items-center transition-colors ${
+                    isOptDisabled
+                      ? "cursor-not-allowed text-slate-400 opacity-60"
+                      : "cursor-pointer"
+                  } ${
+                    isSelected
+                      ? "font-semibold text-emerald-800 bg-emerald-50"
+                      : !isOptDisabled
+                        ? "text-slate-700"
+                        : ""
+                  } ${isHighlighted && !isSelected && !isOptDisabled ? "bg-slate-100" : ""}`}
+                >
+                  <span className="truncate">{opt.label}</span>
+                </li>
+              );
+            })}
+          </ul>,
+          document.body
+        )}
     </div>
   );
 }

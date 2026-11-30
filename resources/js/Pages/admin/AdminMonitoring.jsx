@@ -1,3 +1,4 @@
+import { SelectField } from "../../component/mentor/ui";
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -408,18 +409,7 @@ return (state.penempatans || [])
 
           <div className="flex flex-col gap-2 sm:flex-row">
             {activeTab !== "audit" && (
-              <select
-                value={companyFilter}
-                onChange={(e) => setCompanyFilter(e.target.value)}
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 focus:border-slate-400 focus:outline-none"
-              >
-                <option value="all">Semua Perusahaan DUDI</option>
-                {(state.perusahaans || []).map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.nama}
-                  </option>
-                ))}
-              </select>
+              <SelectField value={companyFilter} onChange={setCompanyFilter} className="w-full sm:w-56" options={[{value:"all",label:"Semua Perusahaan DUDI"},...(state.perusahaans||[]).map((c)=>({value:String(c.id),label:c.nama}))]} />
             )}
 
             <div className="relative">

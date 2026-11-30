@@ -266,7 +266,7 @@ export default function MentorLayout({
           </div>
         </header>
 
-        <main className="px-4 pt-6 pb-16 sm:px-8">
+        <main className="px-4 py-6 sm:px-8 sm:py-7">
           <div className="mx-auto max-w-6xl space-y-5 sm:space-y-6">{children}</div>
         </main>
       </div>

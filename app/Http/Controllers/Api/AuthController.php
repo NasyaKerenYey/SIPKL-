@@ -6,6 +6,7 @@ use App\Services\AuditLogger;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use App\Models\User;
 
 use App\Http\Controllers\Controller;
@@ -267,6 +268,47 @@ class AuthController extends Controller
             'success' => true,
             'message' => 'Profil berhasil diperbarui.',
             'data' => new UserResource($user->fresh()->load('siswa', 'guru.sekolah', 'mentor.perusahaan', 'admin')),
+        ], 200);
+    }
+
+    public function uploadAvatar(Request $request)
+    {
+        $request->validate([
+            'avatar' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+        ]);
+
+        $user = $request->user();
+        if ($user->avatar_path && !str_starts_with($user->avatar_path, 'http')) {
+            Storage::disk('public')->delete($user->avatar_path);
+        }
+
+        $path = $request->file('avatar')->store('avatars', 'public');
+        $user->update(['avatar_path' => $path]);
+        $fresh = $user->fresh()->load('siswa', 'guru.sekolah', 'mentor.perusahaan', 'admin');
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Foto profil berhasil diperbarui.',
+            'avatar_url' => $fresh->avatar_url,
+            'data' => new UserResource($fresh),
+        ], 200);
+    }
+
+    public function deleteAvatar(Request $request)
+    {
+        $user = $request->user();
+        if ($user->avatar_path && !str_starts_with($user->avatar_path, 'http')) {
+            Storage::disk('public')->delete($user->avatar_path);
+        }
+
+        $user->update(['avatar_path' => null]);
+        $fresh = $user->fresh()->load('siswa', 'guru.sekolah', 'mentor.perusahaan', 'admin');
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Foto profil berhasil dihapus.',
+            'avatar_url' => null,
+            'data' => new UserResource($fresh),
         ], 200);
     }
 

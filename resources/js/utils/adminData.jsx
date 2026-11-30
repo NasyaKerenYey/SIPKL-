@@ -54,6 +54,8 @@ function loadInitialState() {
 
 let memoryState = loadInitialState();
 let inflightSyncPromise = null;
+let lastSyncedAt = 0;
+const SYNC_TTL_MS = 30000;
 
 function normalizeUserRecord(u) {
   if (!u || typeof u !== "object") return u;
@@ -72,6 +74,7 @@ function normalizeUserRecord(u) {
     jabatan: u.jabatan ?? p.jabatan ?? "",
     no_telp: u.no_telp ?? p.no_telp ?? "",
     alamat: u.alamat ?? p.alamat ?? "",
+    avatar: u.avatar_url ?? u.avatar ?? p.avatar_url ?? p.avatar ?? "",
     foto: u.foto ?? p.foto ?? "",
     is_activated: u.is_activated !== undefined ? Boolean(u.is_activated) : true,
     activated_at: u.activated_at ?? null,
@@ -388,6 +391,12 @@ export const adminApi = {
     return api(`/api/admin/users/${id}/status`, { method: "PATCH" });
   },
 
+  uploadUserAvatar(id, file) {
+    const formData = new FormData();
+    formData.append("avatar", file);
+    return api(`/api/admin/users/${id}/avatar`, { method: "POST", body: formData });
+  },
+
   createPerusahaan(payload) {
     return api("/api/admin/perusahaans", { method: "POST", body: payload });
   },
@@ -511,7 +520,19 @@ export const adminApi = {
   },
 };
 
-export async function syncAdminFromApi() {
+for (const [key, fn] of Object.entries(adminApi)) {
+  if (typeof fn === "function" && key !== "fetchAll" && key !== "exportPeriodCsv") {
+    adminApi[key] = (...args) => {
+      lastSyncedAt = 0;
+      return fn(...args);
+    };
+  }
+}
+
+export async function syncAdminFromApi({ force = false } = {}) {
+  if (!force && memoryState.loaded && Date.now() - lastSyncedAt < SYNC_TTL_MS) {
+    return memoryState;
+  }
   if (inflightSyncPromise) {
     return inflightSyncPromise;
   }
@@ -541,6 +562,7 @@ export async function syncAdminFromApi() {
       tahunAjaranAktif: remote.tahunAjaranAktif,
     };
     next.peringatanDini = buildSystemWarnings(next);
+    lastSyncedAt = Date.now();
     saveAdminState(next);
     return next;
   })().finally(() => {

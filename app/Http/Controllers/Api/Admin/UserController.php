@@ -8,6 +8,7 @@ use App\Services\AuditLogger;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use App\Http\Requests\StoreUserRequest;
@@ -428,6 +429,35 @@ class UserController extends BaseController
         return $this->successResponse(
             new UserResource($user->fresh()),
             $nextStatus ? 'Akun pengguna berhasil diaktifkan.' : 'Akun pengguna berhasil dinonaktifkan.'
+        );
+    }
+
+    public function uploadUserAvatar(Request $request, User $user)
+    {
+        $request->validate([
+            'avatar' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+        ]);
+
+        if ($user->avatar_path && !str_starts_with($user->avatar_path, 'http')) {
+            Storage::disk('public')->delete($user->avatar_path);
+        }
+
+        $path = $request->file('avatar')->store('avatars', 'public');
+        $user->update(['avatar_path' => $path]);
+
+        AuditLogger::record(
+            $request->user(),
+            'user.avatar_updated',
+            "Memperbarui foto profil akun {$user->name} ({$user->role}).",
+            $user,
+            "{$user->name} <{$user->email}>",
+            ['role' => $user->role],
+            $request
+        );
+
+        return $this->successResponse(
+            new UserResource($user->fresh()->load('siswa', 'guru', 'mentor.perusahaan', 'admin')),
+            'Foto profil pengguna berhasil diperbarui.'
         );
     }
 

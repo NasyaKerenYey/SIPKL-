@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import { Link, Outlet, useNavigate } from "../../utils/router";
 import {
   AlertTriangle,
+  BarChart3,
   Bell,
   Flag,
   House,
@@ -390,6 +391,7 @@ function GuruShell({ title, subtitle, toastEl, hideProfile, children }) {
     () => [
       { icon: House, label: "Dashboard", path: "/guru/dashboard" },
       { icon: Users, label: "Siswa Bimbingan", path: "/guru/siswa" },
+      { icon: BarChart3, label: "Nilai", path: "/guru/nilai" },
       {
         icon: Flag,
         label: "Laporan",

@@ -151,7 +151,7 @@ function PasswordInput({ value, onChange, show, onToggle, hasError, autoComplete
 }
 
 export default function ProfileSiswa() {
-  const { profile, updateProfile, refreshProfile } = useProfile();
+  const { profile, updateProfile, uploadAvatar, removeAvatar, refreshProfile } = useProfile();
   const [activeTab, setActiveTab] = useState("biodata");
   const [palet, setPalet] = useState(false);
   const [tinggiKiri, setTinggiKiri] = useState(0);
@@ -205,6 +205,9 @@ export default function ProfileSiswa() {
       return showToast(`Ukuran foto maksimal ${MAX_AVATAR_MB} MB.`, "error");
     }
     try {
+      const uploaded = await uploadAvatar(file);
+      if (uploaded?.ok) return showToast("Foto profil diperbarui.");
+      if (uploaded && !uploaded.fallback) return showToast(uploaded.message || "Gagal mengunggah foto.", "error");
       const avatar = await fileToCompressedDataUrl(file);
       const ok = await updateProfile({ avatar });
       if (!ok) return showToast("Gagal menyimpan foto ke server.", "error");
@@ -215,8 +218,8 @@ export default function ProfileSiswa() {
   };
 
   const hapusFoto = async () => {
-    const ok = await updateProfile({ avatar: "" });
-    if (!ok) return showToast("Gagal menghapus foto dari server.", "error");
+    const res = await removeAvatar();
+    if (res && !res.ok) return showToast(res.message || "Gagal menghapus foto profil.", "error");
     showToast("Foto profil dihapus.");
   };
 
