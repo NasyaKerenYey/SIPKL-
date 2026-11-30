@@ -134,10 +134,10 @@ function LandingPage() {
   }
 
   return (
-    <div className="bg-gray-50 w-full max-w-full flex flex-col items-center overflow-x-hidden">
+    <div className="bg-gray-50 w-full max-w-full flex flex-col items-center overflow-x-clip">
 
       {/* 1. HERO SECTION */}
-      <section className="bg-gray-50 w-full flex flex-col items-center justify-center overflow-x-hidden">
+      <section className="bg-gray-50 w-full flex flex-col items-center justify-center overflow-x-clip">
         <div className="relative text-center max-w-10xl w-full">
           {/* Banner Gedung */}
           <img
