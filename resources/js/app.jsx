@@ -1,4 +1,4 @@
-import { createInertiaApp, Head } from "@inertiajs/react";
+import { createInertiaApp, Head, usePage } from "@inertiajs/react";
 import { createRoot } from "react-dom/client";
 import { OutletContext } from "./utils/router";
 import ProtectedRoute from "./component/ProtectedRoute";
@@ -52,51 +52,82 @@ const JUDUL_HALAMAN = {
     "admin/AdminProfil": "Profil Admin",
 };
 
-// Penjaga + layout tiap halaman
-const layoutUntuk = (name) => {
-    if (name === "LandingPage") {
-        return (page) => (
-            <>
-                {page}
-                <Footer />
-            </>
-        );
-    }
-    if (name === "guru/GuruGantiPassword") {
-        return (page) => <GuruGuard allowTemp>{page}</GuruGuard>;
-    }
-    if (name.startsWith("admin/")) {
-        return (page) => (
-            <AdminGuard>
-                <OutletContext.Provider value={page}>
-                    <AdminLayout />
-                </OutletContext.Provider>
-            </AdminGuard>
-        );
-    }
-    if (name.startsWith("guru/")) {
-        return (page) => (
-            <GuruGuard>
-                <OutletContext.Provider value={page}>
-                    <GuruLayout />
-                </OutletContext.Provider>
-            </GuruGuard>
-        );
-    }
-    if (name.startsWith("mentor/")) {
-        return (page) => (
+function PageTitleSync() {
+    const { component } = usePage();
+    const judul = JUDUL_HALAMAN[component];
+    return judul ? <Head title={judul} /> : null;
+}
+
+const LANDING_LAYOUT = (page) => (
+    <>
+        <PageTitleSync />
+        {page}
+        <Footer />
+    </>
+);
+
+const GURU_TEMP_LAYOUT = (page) => (
+    <>
+        <PageTitleSync />
+        <GuruGuard allowTemp>{page}</GuruGuard>
+    </>
+);
+
+const ADMIN_LAYOUT = (page) => (
+    <>
+        <PageTitleSync />
+        <AdminGuard>
             <OutletContext.Provider value={page}>
-                <MentorRoute />
+                <AdminLayout />
             </OutletContext.Provider>
-        );
-    }
-    if (HALAMAN_SISWA.includes(name)) {
-        return (page) => (
-            <OutletContext.Provider value={<StudentLayout>{page}</StudentLayout>}>
-                <ProtectedRoute />
+        </AdminGuard>
+    </>
+);
+
+const GURU_LAYOUT = (page) => (
+    <>
+        <PageTitleSync />
+        <GuruGuard>
+            <OutletContext.Provider value={page}>
+                <GuruLayout />
             </OutletContext.Provider>
-        );
-    }
+        </GuruGuard>
+    </>
+);
+
+const MENTOR_LAYOUT = (page) => (
+    <>
+        <PageTitleSync />
+        <OutletContext.Provider value={page}>
+            <MentorRoute />
+        </OutletContext.Provider>
+    </>
+);
+
+const SISWA_LAYOUT = (page) => (
+    <>
+        <PageTitleSync />
+        <OutletContext.Provider value={<StudentLayout>{page}</StudentLayout>}>
+            <ProtectedRoute />
+        </OutletContext.Provider>
+    </>
+);
+
+const DEFAULT_LAYOUT = (page) => (
+    <>
+        <PageTitleSync />
+        {page}
+    </>
+);
+
+// Penjaga + layout tiap halaman (referensi tetap agar tidak remount saat pindah menu)
+const layoutUntuk = (name) => {
+    if (name === "LandingPage") return LANDING_LAYOUT;
+    if (name === "guru/GuruGantiPassword") return GURU_TEMP_LAYOUT;
+    if (name.startsWith("admin/")) return ADMIN_LAYOUT;
+    if (name.startsWith("guru/")) return GURU_LAYOUT;
+    if (name.startsWith("mentor/")) return MENTOR_LAYOUT;
+    if (HALAMAN_SISWA.includes(name)) return SISWA_LAYOUT;
     return null;
 };
 
@@ -115,20 +146,20 @@ createInertiaApp({
         }
         const module = await loader();
 
-        // Judul tab dipasang di sini supaya selalu cocok dengan halaman yang tampil
-        const judul = JUDUL_HALAMAN[name];
         const penjaga = layoutUntuk(name);
         const bawaan = module.default.layout;
-        module.default.layout = (page) => (
-            <>
-                {judul && <Head title={judul} />}
-                {penjaga
-                    ? penjaga(page)
-                    : typeof bawaan === "function"
-                      ? bawaan(page)
-                      : page}
-            </>
-        );
+        if (penjaga) {
+            module.default.layout = penjaga;
+        } else if (typeof bawaan === "function") {
+            module.default.layout = (page) => (
+                <>
+                    <PageTitleSync />
+                    {bawaan(page)}
+                </>
+            );
+        } else {
+            module.default.layout = DEFAULT_LAYOUT;
+        }
         return module;
     },
     setup({ el, App, props }) {

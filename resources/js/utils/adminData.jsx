@@ -54,6 +54,8 @@ function loadInitialState() {
 
 let memoryState = loadInitialState();
 let inflightSyncPromise = null;
+let lastSyncedAt = 0;
+const SYNC_TTL_MS = 30000;
 
 function normalizeUserRecord(u) {
   if (!u || typeof u !== "object") return u;
@@ -518,7 +520,19 @@ export const adminApi = {
   },
 };
 
-export async function syncAdminFromApi() {
+for (const [key, fn] of Object.entries(adminApi)) {
+  if (typeof fn === "function" && key !== "fetchAll" && key !== "exportPeriodCsv") {
+    adminApi[key] = (...args) => {
+      lastSyncedAt = 0;
+      return fn(...args);
+    };
+  }
+}
+
+export async function syncAdminFromApi({ force = false } = {}) {
+  if (!force && memoryState.loaded && Date.now() - lastSyncedAt < SYNC_TTL_MS) {
+    return memoryState;
+  }
   if (inflightSyncPromise) {
     return inflightSyncPromise;
   }
@@ -548,6 +562,7 @@ export async function syncAdminFromApi() {
       tahunAjaranAktif: remote.tahunAjaranAktif,
     };
     next.peringatanDini = buildSystemWarnings(next);
+    lastSyncedAt = Date.now();
     saveAdminState(next);
     return next;
   })().finally(() => {
