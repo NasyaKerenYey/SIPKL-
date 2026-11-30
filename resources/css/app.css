@@ -1,19 +1,17 @@
 @import "tailwindcss";
 
 @theme {
+  --font-sans: 'Poppins', ui-sans-serif, system-ui, sans-serif;
+  --font-poppins: 'Poppins', sans-serif;
   --color-bgpink: #e584a9;
   --color-greenmat: #3e7e69;
   --color-grayblek: #2c2c2c;
-  --font-poppins: 'Poppins', sans-serif;
   --color-bluesky: #2762ac;
   --color-sky: #9ddeff;
   --color-darkbluesky: #0957a1;
 }
 
-@font-face {
-  font-family: 'Poppins';
-  src: url('../js/assets/fonts/Poppins/Poppins-Bold.woff') format('woff');
-}
+@import "../js/assets/fonts/Poppins/stylesheet.css";
 
 /* Custom Swiper Pagination Dots */
 .swiper-pagination-bullet {
@@ -32,36 +30,55 @@
   opacity: 1;
 }
 
-/* Kunci ketat struktur grid aplikasi */
+/* Mencegah horizontal scroll tanpa merusak fixed backdrop */
 html, body {
-  width: 100vw;
-  height: 100vh;
+  font-family: var(--font-sans);
   max-width: 100%;
-  max-height: 100%;
-  overflow-x: hidden !important;
-  position: relative;
+  overflow-x: clip;
   margin: 0;
   padding: 0;
 }
 
-#app {
-  width: 100%;
-  height: 100%;
-  max-width: 100%;
-  overflow-x: hidden !important;
-}
-
-/* Biarkan gambar/asset tidak bisa pernah melebihi pembungkusnya */
-img {
-  max-width: 100%;
-  max-height: 100%;
-}
-
-/* Mencegah animasi AOS merusak lebar layout (bikin area putih kanan) */
 [data-aos] {
   pointer-events: auto !important;
 }
 
-body, html {
-  overflow-x: clip;
+/* Floating smooth scrollbar untuk modal dan panel */
+.overflow-y-auto,
+.modal-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+  scrollbar-gutter: stable;
+}
+
+.overflow-y-auto::-webkit-scrollbar,
+.modal-scroll::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+
+.overflow-y-auto::-webkit-scrollbar-track,
+.modal-scroll::-webkit-scrollbar-track {
+  background: transparent;
+  margin-block: 10px;
+}
+
+.overflow-y-auto::-webkit-scrollbar-thumb,
+.modal-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(148, 163, 184, 0.35);
+  border-radius: 9999px;
+  border: 4px solid transparent;
+  background-clip: content-box;
+  transition: background-color 0.2s ease, border-width 0.2s ease;
+}
+
+.overflow-y-auto::-webkit-scrollbar-thumb:hover,
+.modal-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(100, 116, 139, 0.65);
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+
+#app {
+  scrollbar-gutter: stable;
 }

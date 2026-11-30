@@ -1,8 +1,6 @@
 import { createContext, useContext, useEffect, useMemo } from "react";
 import { Link as InertiaLink, router, usePage } from "@inertiajs/react";
 
-// Lapisan penerjemah: nama-nama react-router-dom, isinya Inertia.
-
 export const OutletContext = createContext(null);
 export function Outlet() {
     return useContext(OutletContext);
@@ -10,8 +8,10 @@ export function Outlet() {
 
 const parse = (url) => new URL(url, window.location.origin);
 
-// Menyimpan "state" yang dikirim saat pindah halaman (misalnya asal halaman sebelum login)
-let pendingState = null;
+let pending = { path: null, state: null };
+const simpan = (to, state) => {
+    pending = { path: parse(to).pathname, state: state ?? null };
+};
 
 export function Link({ to, replace, children, ...rest }) {
     return (
@@ -42,7 +42,7 @@ export function NavLink({ to, end, className, children, ...rest }) {
 export function useNavigate() {
     return (to, options = {}) => {
         if (typeof to === "number") return window.history.go(to);
-        pendingState = options.state ?? null;
+        simpan(to, options.state);
         router.visit(to, { replace: !!options.replace });
     };
 }
@@ -54,7 +54,7 @@ export function useLocation() {
         pathname: u.pathname,
         search: u.search,
         hash: u.hash,
-        state: pendingState,
+        state: pending.path === u.pathname ? pending.state : null,
     };
 }
 
@@ -79,7 +79,7 @@ export function useParams() {
 
 export function Navigate({ to, replace, state }) {
     useEffect(() => {
-        pendingState = state ?? null;
+        simpan(to, state);
         router.visit(to, { replace: !!replace });
     }, [to]);
     return null;

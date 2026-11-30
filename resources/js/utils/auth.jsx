@@ -53,3 +53,71 @@ const HOME_BY_ROLE = {
 };
 
 export const homePath = (role = getRole()) => HOME_BY_ROLE[role] ?? "/dashboard";
+
+let lastSyncAt = 0;
+let inFlightSync = null;
+
+export const syncCurrentUser = async (force = false) => {
+  const token = getToken();
+  if (!token) return null;
+
+  const now = Date.now();
+  if (!force && now - lastSyncAt < 10000 && !inFlightSync) {
+    return getUser();
+  }
+  if (inFlightSync) return inFlightSync;
+
+  inFlightSync = (async () => {
+    try {
+      const base = import.meta.env.VITE_API_URL || "";
+      const res = await fetch(`${base}/api/v1/me`, {
+        method: "GET",
+        headers: {
+          Accept: "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      if (res.status === 401 || res.status === 403) {
+        if (getToken() === token) clearSession();
+        return null;
+      }
+
+      const json = await res.json().catch(() => ({}));
+      const freshUser = json?.data ?? null;
+      if (res.ok && freshUser && getToken() === token) {
+        lastSyncAt = Date.now();
+        const prevRaw = sessionStorage.getItem(USER_KEY);
+        const nextRaw = JSON.stringify(freshUser);
+        if (prevRaw !== nextRaw) {
+          sessionStorage.setItem(USER_KEY, nextRaw);
+          notify();
+        }
+        return freshUser;
+      }
+      return getUser();
+    } catch {
+      return getUser();
+    } finally {
+      inFlightSync = null;
+    }
+  })();
+
+  return inFlightSync;
+};
+
+if (typeof window !== "undefined") {
+  setTimeout(() => {
+    if (getToken()) syncCurrentUser(true);
+  }, 0);
+
+  window.addEventListener("focus", () => {
+    if (getToken()) syncCurrentUser(false);
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && getToken()) {
+      syncCurrentUser(false);
+    }
+  });
+}

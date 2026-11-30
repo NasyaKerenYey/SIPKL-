@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Bell, Menu, X } from "lucide-react";
-import Sidebar from "../component/layout/Sidebar";
 import useAttendance from "../hooks/useAttendance";
 import useProfile from "../hooks/useProfile";
 import AttendanceBanner from "../component/attendance/AttendanceBanner";
 import AttendanceModal from "../component/attendance/AttendanceModal";
+import ClockOutModal from "../component/attendance/ClockOutModal";
 import AttendanceSummary from "../component/attendance/AttendanceSummary";
 import AttendanceMonthlyTable from "../component/attendance/AttendanceMonthlyTable";
 import AttendanceHistory from "../component/attendance/AttendanceHistory";
@@ -15,11 +15,11 @@ import {
 } from "../utils/attendanceRules";
 
 function Absensi() {
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [showAbsenModal, setShowAbsenModal] = useState(false);
+    const [showAbsenModal, setShowAbsenModal] = useState(false);
+  const [showClockOutModal, setShowClockOutModal] = useState(false);
 
   const { profile } = useProfile();
-  const { now, todayRecord, isSunday, stats, weekDays, history, saveAttendance } = useAttendance({
+  const { now, todayRecord, isSunday, stats, weekDays, history, saveAttendance, saveClockOut } = useAttendance({
     schedule: scheduleFromPenempatan(profile?.penempatan),
     office: officeFromPenempatan(profile?.penempatan),
   });
@@ -56,7 +56,7 @@ function Absensi() {
   };
 
   return (
-    <div className="min-h-screen w-full bg-slate-100 font-poppins text-slate-800">
+    <div>
       {/* TOAST */}
       <div
         role="status"
@@ -70,32 +70,12 @@ function Absensi() {
           <span className="text-xs font-medium">{toast.message}</span>
         </div>
       </div>
-
-      {/* OVERLAY MOBILE/TABLET */}
-      {isSidebarOpen && (
-        <div
-          className="fixed inset-0 bg-slate-900/40 z-30 lg:hidden backdrop-blur-sm"
-          onClick={() => setIsSidebarOpen(false)}
-        />
-      )}
-
-      <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
-
-      <div className="lg:pl-24">
-        <main className="w-full max-w-6xl mx-auto p-4 sm:p-6 lg:p-8 space-y-5 sm:space-y-6">
+      <div className="space-y-5 sm:space-y-6">
           {/* HEADER */}
           <header className="flex items-center gap-3">
-            <button
-              onClick={() => setIsSidebarOpen((v) => !v)}
-              aria-label={isSidebarOpen ? "Tutup menu" : "Buka menu"}
-              aria-expanded={isSidebarOpen}
-              className="p-2 text-slate-700 hover:text-emerald-700 lg:hidden rounded-xl bg-white shadow-sm border border-slate-200 cursor-pointer transition-all active:scale-95"
-            >
-              {isSidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-            </button>
-            <div>
-              <h1 className="text-xl sm:text-2xl font-bold text-slate-900">Absensi</h1>
-              <p className="text-xs text-slate-500 mt-0.5">
+            <div className="min-w-0">
+              <h1 className="text-xl sm:text-2xl font-bold text-slate-900 truncate">Absensi</h1>
+              <p className="text-xs text-slate-500 mt-0.5 truncate">
                 Isi absensi harian dan pantau kehadiranmu selama PKL.
               </p>
             </div>
@@ -106,6 +86,7 @@ function Absensi() {
             todayRecord={todayRecord}
             isSunday={isSunday}
             onFill={() => setShowAbsenModal(true)}
+            onClockOut={() => setShowClockOutModal(true)}
           />
 
           <AttendanceSummary now={now} weekDays={weekDays} stats={stats} />
@@ -115,7 +96,6 @@ function Absensi() {
 
           {/* Tanpa prop limit = semua riwayat tampil */}
           <AttendanceHistory history={history} />
-        </main>
       </div>
 
       <AttendanceModal
@@ -123,6 +103,25 @@ function Absensi() {
         schedule={scheduleFromPenempatan(profile?.penempatan)}
         onClose={() => setShowAbsenModal(false)}
         onSave={handleSave}
+      />
+
+      <ClockOutModal
+        open={showClockOutModal}
+        todayRecord={todayRecord}
+        onClose={() => setShowClockOutModal(false)}
+        onSave={async (payload) => {
+          const result = await saveClockOut(payload);
+          if (result.ok) {
+            setShowClockOutModal(false);
+            showToast(
+              result.early
+                ? "Pengajuan pulang cepat terkirim dan menunggu persetujuan mentor."
+                : "Absen pulang berhasil dicatat."
+            );
+            return;
+          }
+          showToast(result.message ?? ERROR_MESSAGES[result.reason] ?? "Gagal memproses absen pulang.");
+        }}
       />
     </div>
   );

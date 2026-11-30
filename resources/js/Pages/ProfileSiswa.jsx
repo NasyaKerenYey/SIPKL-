@@ -1,50 +1,65 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import Sidebar from "../component/layout/Sidebar";
 import {
-  Bell,
+  AlertTriangle,
+  ArrowRight,
   Building2,
   CalendarRange,
   Camera,
   Check,
+  CheckCircle2,
+  Clock,
+  ExternalLink,
   Eye,
   EyeOff,
+  GraduationCap,
+  IdCard,
+  Loader2,
   Mail,
   MapPin,
-  ExternalLink,
-  Menu,
-  Pencil,
+  Palette,
   Phone,
   ShieldCheck,
+  SquarePen,
+  Trash2,
+  User,
   X,
 } from "lucide-react";
 import { fileToCompressedDataUrl } from "../utils/attendance";
-import { STUDENT, PKL } from "../utils/profile";
+import useProfile from "../hooks/useProfile";
+import { api } from "../utils/api";
+import { getToken, setSession } from "../utils/auth";
 
-const PROFILE_KEY = "sipkl_profile";
-const MAX_AVATAR_MB = 5; // batas file asli sebelum dikompres
+const SAMPUL_SMK = new URL("../assets/footersmk.png", import.meta.url).href;
+
+const MAX_AVATAR_MB = 5;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MONTHS = [
   "Januari", "Februari", "Maret", "April", "Mei", "Juni",
   "Juli", "Agustus", "September", "Oktober", "November", "Desember",
 ];
 
-const MAPS_QUERY = encodeURIComponent(`${PKL.perusahaan} ${PKL.alamat}`);
-const MAPS_LINK = `https://www.google.com/maps/search/?api=1&query=${MAPS_QUERY}`;
-const MAPS_EMBED = `https://www.google.com/maps?q=${MAPS_QUERY}&output=embed`;
-
-// Data yang boleh diubah siswa
-const DEFAULT_PROFILE = {
-  avatar:
-    "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=200",
-  email: "nasyava@smkn2-pekanbaru.sch.id",
-  whatsapp: "+62 812-3456-7890",
-};
-
 const TABS = [
-  { id: "biodata", label: "Biodata Lengkap" },
-  { id: "pkl", label: "Detail Instansi PKL" },
-  { id: "keamanan", label: "Keamanan Akun" },
+  ["biodata", "Biodata", User],
+  ["pkl", "Tempat PKL", Building2],
+  ["keamanan", "Keamanan", ShieldCheck],
 ];
+
+const TEMA = [
+  { nama: "Hijau", a: "#047857", b: "#064e3b" },
+  { nama: "Biru", a: "#0369a1", b: "#0c4a6e" },
+  { nama: "Ungu", a: "#6d28d9", b: "#4c1d95" },
+  { nama: "Slate", a: "#475569", b: "#1e293b" },
+  { nama: "Terakota", a: "#c2410c", b: "#7c2d12" },
+  { nama: "Mawar", a: "#be123c", b: "#881337" },
+];
+
+const IKON = {
+  emerald: "bg-emerald-50 text-emerald-700",
+  sky: "bg-sky-50 text-sky-700",
+  amber: "bg-amber-50 text-amber-700",
+  rose: "bg-rose-50 text-rose-600",
+  slate: "bg-slate-100 text-slate-500",
+};
 
 const STRENGTH = [
   { label: "Terlalu lemah", bar: "bg-slate-300" },
@@ -54,13 +69,43 @@ const STRENGTH = [
   { label: "Sangat kuat", bar: "bg-emerald-600" },
 ];
 
+const inisial = (nama) =>
+  String(nama || "SW")
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((k) => k[0])
+    .join("")
+    .toUpperCase() || "SW";
+
 const formatDate = (key) => {
-  const d = new Date(`${key}T00:00:00`);
+  if (!key) return "-";
+  const d = new Date(`${String(key).slice(0, 10)}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return String(key);
   return `${String(d.getDate()).padStart(2, "0")} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
 };
 
+const formatWhatsappId = (val) => {
+  const raw = String(val || "").trim();
+  if (!raw || raw === "-") return "";
+  if (raw === "+62") return "";
+  let digits = raw.replace(/\D/g, "");
+  if (!digits) return raw.startsWith("+") ? "+" : "";
+  if (digits.startsWith("62")) {
+    digits = digits.slice(2);
+  } else if (digits.startsWith("0")) {
+    digits = digits.slice(1);
+  }
+  digits = digits.slice(0, 13);
+  if (!digits) return "+62 ";
+  const p1 = digits.slice(0, 3);
+  const p2 = digits.slice(3, 7);
+  const p3 = digits.slice(7, 13);
+  return `+62 ${[p1, p2, p3].filter(Boolean).join("-")}`;
+};
+
 const isValidEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
-const isValidWhatsapp = (v) => /^(\+62|62|0)8\d{7,11}$/.test(v.replace(/[\s-]/g, ""));
+const isValidWhatsapp = (v) => /^(\+62|62|0)8\d{7,12}$/.test(v.replace(/[\s-]/g, ""));
 
 const getStrength = (p) => {
   let s = 0;
@@ -71,66 +116,110 @@ const getStrength = (p) => {
   return s;
 };
 
+const kunciPref = (id) => `siswa_profil_pref_${id || "default"}`;
+const bacaPref = (id) => {
+  try {
+    return JSON.parse(localStorage.getItem(kunciPref(id))) || {};
+  } catch {
+    return {};
+  }
+};
+
 const inputClass = (hasError) =>
-  `w-full p-2.5 bg-slate-50 border rounded-xl text-xs outline-none transition focus:ring-2 ${
+  `w-full rounded-xl border bg-white px-3.5 py-2.5 text-xs font-medium text-slate-800 outline-none transition focus:ring-2 min-h-[42px] ${
     hasError
       ? "border-rose-400 focus:ring-rose-200"
-      : "border-slate-200 focus:border-emerald-500 focus:ring-emerald-200"
+      : "border-slate-200 focus:border-emerald-600 focus:ring-emerald-600/15"
   }`;
 
-/* ============================== KOMPONEN KECIL ============================== */
-
-function Field({ label, error, children }) {
+function Field({ label, error, hint, children }) {
   return (
     <label className="block">
-      <span className="text-xs font-semibold text-slate-600">{label}</span>
-      <div className="mt-1">{children}</div>
-      {error && <p className="mt-1 text-[11px] font-medium text-rose-600">{error}</p>}
+      <span className="text-xs font-semibold text-slate-700">{label}</span>
+      <div className="mt-1.5">{children}</div>
+      {error ? (
+        <p className="mt-1 text-[11px] font-semibold text-rose-600">{error}</p>
+      ) : (
+        hint && <p className="mt-1 text-[11px] font-medium text-slate-400">{hint}</p>
+      )}
     </label>
   );
 }
 
-function InfoCard({ label, value, icon: Icon }) {
+function Kotak({ icon: Icon, label, warna = "emerald", aksi, children }) {
   return (
-    <div className="p-3 bg-slate-50 rounded-xl space-y-1 min-w-0">
-      <span className="text-slate-400 font-medium flex items-center gap-1.5">
-        {Icon && <Icon className="w-3.5 h-3.5" />}
-        {label}
+    <div className="flex min-w-0 items-center gap-3 rounded-2xl bg-slate-50 p-3.5">
+      <span
+        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${IKON[warna]}`}
+      >
+        <Icon className="h-5 w-5" />
       </span>
-      <p className="font-bold text-slate-800 break-words">{value}</p>
+      <div className="min-w-0 flex-1">
+        <p className="text-[11px] font-medium text-slate-400">{label}</p>
+        <p className="mt-0.5 break-words text-xs font-semibold text-slate-800">
+          {children || "-"}
+        </p>
+      </div>
+      {aksi}
     </div>
   );
 }
 
 function PasswordInput({ value, onChange, show, onToggle, hasError, autoComplete }) {
   return (
-    <div className="relative">
+    <div className="relative flex items-center">
       <input
         type={show ? "text" : "password"}
         value={value}
         onChange={onChange}
         autoComplete={autoComplete}
-        className={`${inputClass(hasError)} pr-10`}
+        className={`${inputClass(hasError)} pr-11`}
       />
       <button
         type="button"
         onClick={onToggle}
         aria-label={show ? "Sembunyikan password" : "Tampilkan password"}
-        className="absolute inset-y-0 right-0 px-3 text-slate-400 hover:text-slate-700 cursor-pointer"
+        className="absolute inset-y-0 right-0 flex min-h-[42px] min-w-[42px] cursor-pointer items-center justify-center px-3 text-slate-400 hover:text-slate-700"
       >
-        {show ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+        {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
       </button>
     </div>
   );
 }
 
-/* ============================== HALAMAN ============================== */
-
 function ProfileSiswa() {
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState("biodata");
+  const { profile, updateProfile, uploadAvatar, removeAvatar, refreshProfile } = useProfile();
+  const penempatan = profile?.penempatan || null;
+  const userKey = profile?.nisn || profile?.email || "default";
 
-  // Toast
+  const [pref, setPref] = useState(() => bacaPref(userKey));
+  useEffect(() => {
+    setPref(bacaPref(userKey));
+  }, [userKey]);
+
+  const tema = pref.tema || TEMA[0];
+  const fotoAktif = profile?.avatar || "";
+
+  const simpanPref = (patch) => {
+    const next = { ...pref, ...patch };
+    try {
+      localStorage.setItem(kunciPref(userKey), JSON.stringify(next));
+    } catch {
+      /* abaikan */
+    }
+    setPref(next);
+  };
+
+  const [activeTab, setActiveTab] = useState(() =>
+    profile?.must_change_password ? "keamanan" : "biodata"
+  );
+
+  useEffect(() => {
+    if (profile?.must_change_password) {
+      setActiveTab("keamanan");
+    }
+  }, [profile?.must_change_password]);
+
   const [toast, setToast] = useState({ show: false, message: "", type: "success" });
   const toastTimer = useRef(null);
   useEffect(() => () => clearTimeout(toastTimer.current), []);
@@ -140,76 +229,88 @@ function ProfileSiswa() {
     toastTimer.current = setTimeout(() => setToast((t) => ({ ...t, show: false })), 3000);
   };
 
-  // Profil (disimpan di localStorage)
-  const [profile, setProfile] = useState(() => {
-    try {
-      const raw = localStorage.getItem(PROFILE_KEY);
-      return raw ? { ...DEFAULT_PROFILE, ...JSON.parse(raw) } : DEFAULT_PROFILE;
-    } catch {
-      return DEFAULT_PROFILE;
-    }
-  });
-  useEffect(() => {
-    try {
-      localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
-    } catch {
-      /* storage penuh / diblokir */
-    }
-  }, [profile]);
-
-  // Ubah foto
+  const [palet, setPalet] = useState(false);
+  const [tinggiKiri, setTinggiKiri] = useState(0);
   const fileRef = useRef(null);
+  const kiriRef = useRef(null);
+
+  useEffect(() => {
+    const el = kiriRef.current;
+    if (!el) return;
+    const ukur = () => setTinggiKiri(el.offsetHeight);
+    ukur();
+    const ro = new ResizeObserver(ukur);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   const handleAvatarChange = async (e) => {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
-    if (!file.type.startsWith("image/")) return showToast("File harus berupa gambar.", "error");
-    if (file.size > MAX_AVATAR_MB * 1024 * 1024)
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) {
+      return showToast("Format foto harus JPG atau PNG.", "error");
+    }
+    if (file.size > MAX_AVATAR_MB * 1024 * 1024) {
       return showToast(`Ukuran foto maksimal ${MAX_AVATAR_MB} MB.`, "error");
+    }
 
     try {
+      const uploaded = await uploadAvatar(file);
+      if (uploaded?.ok) { simpanPref({ noPhoto: false }); return showToast("Foto profil diperbarui."); }
+      if (uploaded && !uploaded.fallback) return showToast(uploaded.message || "Gagal mengunggah foto.", "error");
       const avatar = await fileToCompressedDataUrl(file);
-      setProfile((p) => ({ ...p, avatar }));
+      simpanPref({ noPhoto: false });
+      const ok = await updateProfile({ avatar });
+      if (!ok) return showToast("Gagal menyimpan foto ke server.", "error");
       showToast("Foto profil diperbarui.");
     } catch {
       showToast("Gagal memproses foto.", "error");
     }
   };
 
-  // Edit kontak
+  const handleAvatarRemove = async () => {
+    const res = await removeAvatar();
+    if (res && !res.ok) return showToast(res.message || "Gagal menghapus foto profil.", "error");
+    simpanPref({ noPhoto: false });
+    showToast("Foto profil dihapus.");
+  };
+
   const [isEditing, setIsEditing] = useState(false);
-  const [draft, setDraft] = useState({ email: "", whatsapp: "" });
+  const [draft, setDraft] = useState({ whatsapp: "" });
   const [errors, setErrors] = useState({});
 
   const startEdit = () => {
-    setDraft({ email: profile.email, whatsapp: profile.whatsapp });
+    setDraft({ whatsapp: formatWhatsappId(profile.whatsapp || "") });
     setErrors({});
     setIsEditing(true);
   };
+
   const cancelEdit = () => {
     setIsEditing(false);
     setErrors({});
   };
-  const saveEdit = (e) => {
+
+  const saveEdit = async (e) => {
     e.preventDefault();
     const next = {};
-    const email = draft.email.trim();
-    const whatsapp = draft.whatsapp.trim();
-    if (!isValidEmail(email)) next.email = "Format email tidak valid.";
-    if (!isValidWhatsapp(whatsapp))
-      next.whatsapp = "Nomor WhatsApp tidak valid (contoh: 0812-3456-7890).";
+    const whatsapp = formatWhatsappId(draft.whatsapp.trim());
+    if (whatsapp && !isValidWhatsapp(whatsapp)) {
+      next.whatsapp = "Nomor WhatsApp tidak valid (contoh: +62 812-3456-7890).";
+    }
     setErrors(next);
     if (Object.keys(next).length) return;
 
-    setProfile((p) => ({ ...p, email, whatsapp }));
+    const ok = await updateProfile({ whatsapp });
+    if (!ok) return showToast("Gagal menyimpan nomor WhatsApp ke server.", "error");
     setIsEditing(false);
-    showToast("Biodata berhasil diperbarui.");
+    showToast("Nomor WhatsApp berhasil diperbarui.");
   };
 
-  // Ganti password
   const [pw, setPw] = useState({ old: "", next: "", confirm: "" });
   const [pwErrors, setPwErrors] = useState({});
-  const [showPw, setShowPw] = useState(false);
+  const [showPw, setShowPw] = useState({ old: false, next: false, confirm: false });
+  const [savingPw, setSavingPw] = useState(false);
   const strength = getStrength(pw.next);
 
   const updatePw = (field) => (e) => {
@@ -217,383 +318,748 @@ function ProfileSiswa() {
     setPwErrors((er) => ({ ...er, [field]: undefined }));
   };
 
-  const submitPassword = (e) => {
+  const submitPassword = async (e) => {
     e.preventDefault();
+    if (savingPw) return;
+
     const er = {};
     if (!pw.old) er.old = "Password lama wajib diisi.";
     if (pw.next.length < 8) er.next = "Minimal 8 karakter.";
-    else if (!/[A-Za-z]/.test(pw.next) || !/\d/.test(pw.next))
+    else if (!/[A-Za-z]/.test(pw.next) || !/\d/.test(pw.next)) {
       er.next = "Harus mengandung huruf dan angka.";
-    else if (pw.next === pw.old) er.next = "Password baru tidak boleh sama dengan password lama.";
+    } else if (pw.next === pw.old) {
+      er.next = "Password baru tidak boleh sama dengan password lama.";
+    }
     if (pw.confirm !== pw.next) er.confirm = "Konfirmasi password tidak cocok.";
     setPwErrors(er);
     if (Object.keys(er).some((k) => er[k])) return;
 
-    // TODO: kirim ke API. Password lama HARUS diverifikasi di server, bukan di frontend.
-    setPw({ old: "", next: "", confirm: "" });
-    setShowPw(false);
-    showToast("Password berhasil diubah.");
+    setSavingPw(true);
+    try {
+      const res = await api("/api/v1/change-password", {
+        method: "POST",
+        body: {
+          current_password: pw.old,
+          password: pw.next,
+          password_confirmation: pw.confirm,
+        },
+      });
+
+      if (!res?.ok) {
+        if (res?.status === 422 && res.data?.errors) {
+          setPwErrors({
+            old: res.data.errors.current_password?.[0],
+            next: res.data.errors.password?.[0],
+          });
+        }
+        showToast(res?.data?.message || "Gagal memperbarui password.", "error");
+        return;
+      }
+
+      if (res.data?.data && getToken()) {
+        setSession(getToken(), res.data.data);
+      }
+      await refreshProfile();
+      setPw({ old: "", next: "", confirm: "" });
+      setShowPw({ old: false, next: false, confirm: false });
+      showToast("Password berhasil diperbarui.");
+    } finally {
+      setSavingPw(false);
+    }
   };
 
-  // Progress PKL (dari periode di utils/profile)
+  const mapsUrls = useMemo(() => {
+    if (!penempatan) return null;
+    if (penempatan.lat !== null && penempatan.lng !== null) {
+      return {
+        link: `https://www.google.com/maps/search/?api=1&query=${penempatan.lat},${penempatan.lng}`,
+        embed: `https://www.google.com/maps?q=${penempatan.lat},${penempatan.lng}&z=16&output=embed`,
+      };
+    }
+    const query = encodeURIComponent(
+      `${penempatan.perusahaan || ""} ${penempatan.alamat || ""}`.trim()
+    );
+    return {
+      link: `https://www.google.com/maps/search/?api=1&query=${query}`,
+      embed: `https://www.google.com/maps?q=${query}&output=embed`,
+    };
+  }, [penempatan]);
+
   const pkl = useMemo(() => {
+    const mulai = penempatan?.mulai;
+    const selesai = penempatan?.selesai;
+    if (!mulai || !selesai) {
+      return {
+        total: 0,
+        elapsed: 0,
+        remaining: 0,
+        percent: 0,
+        status: penempatan ? "Aktif" : "Belum ditempatkan",
+      };
+    }
     const now = new Date();
-    const start = new Date(`${PKL.mulai}T00:00:00`);
-    const end = new Date(`${PKL.selesai}T23:59:59`);
-    const total = Math.ceil((end - start) / DAY_MS);
+    const start = new Date(`${String(mulai).slice(0, 10)}T00:00:00`);
+    const end = new Date(`${String(selesai).slice(0, 10)}T23:59:59`);
+    const total = Math.max(1, Math.ceil((end - start) / DAY_MS));
     const elapsed = Math.min(Math.max(Math.floor((now - start) / DAY_MS) + 1, 0), total);
     const status = now < start ? "Belum dimulai" : now > end ? "Selesai" : "Berlangsung";
     return {
       total,
       elapsed,
-      remaining: total - elapsed,
-      percent: Math.round((elapsed / total) * 100),
+      remaining: Math.max(0, total - elapsed),
+      percent: Math.min(100, Math.max(0, Math.round((elapsed / total) * 100))),
       status,
     };
-  }, []);
+  }, [penempatan]);
+
+  const rataBiodata = activeTab === "biodata";
 
   return (
-    <div className="min-h-screen w-full bg-slate-100 font-poppins text-slate-800">
-      {/* TOAST */}
-      <div
-        className={`fixed top-4 right-4 left-4 sm:left-auto z-[70] transition-all duration-300 ${
-          toast.show ? "opacity-100 translate-y-0" : "opacity-0 -translate-y-4 pointer-events-none"
-        }`}
-        role="status"
-        aria-live="polite"
-      >
-        <div className="bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-xl flex items-center gap-3 sm:w-fit sm:ml-auto">
-          <Bell
-            className={`w-5 h-5 shrink-0 ${
-              toast.type === "error" ? "text-rose-400" : "text-emerald-400"
-            }`}
-          />
-          <span className="text-xs font-medium">{toast.message}</span>
+    <div className="space-y-4 sm:space-y-6">
+      {/* Banner Header */}
+      <div className="relative min-h-[120px] overflow-hidden rounded-2xl border border-slate-200/80 bg-gradient-to-r from-white via-emerald-50/50 to-emerald-100/60 shadow-2xs sm:min-h-[126px] sm:rounded-3xl">
+        <img
+          src={SAMPUL_SMK}
+          alt="Ilustrasi SMK Negeri 2 Pekanbaru dan siswa"
+          style={{
+            maskImage:
+              "linear-gradient(to left, rgba(0,0,0,1) 66%, rgba(0,0,0,0) 100%)",
+            WebkitMaskImage:
+              "linear-gradient(to left, rgba(0,0,0,1) 66%, rgba(0,0,0,0) 100%)",
+          }}
+          className="pointer-events-none absolute bottom-0 right-0 h-24 w-auto max-w-[44%] object-contain object-right-bottom opacity-90 sm:h-36 sm:max-w-[52%] sm:opacity-100"
+        />
+        <div className="pointer-events-none absolute inset-y-0 left-0 w-[64%] bg-gradient-to-r from-white via-white/95 to-transparent sm:w-3/5 sm:from-white sm:via-emerald-50/40" />
+        <div className="relative px-4 py-4 sm:px-7 sm:py-6">
+          <div className="min-w-0 max-w-[58%] sm:max-w-xl">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100/90 px-2.5 py-1 text-[10px] font-semibold text-emerald-800 sm:gap-2 sm:px-3 sm:text-[11px]">
+              <GraduationCap className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" />
+              <span className="truncate">Peserta PKL</span>
+            </div>
+            <h1 className="mt-2 text-lg font-extrabold tracking-tight text-slate-900 sm:mt-2.5 sm:text-2xl">
+              Akun &amp; Profil Siswa
+            </h1>
+            <p className="mt-1 text-[11px] font-medium leading-snug text-slate-600 sm:text-sm">
+              Kelola identitas, kontak, tempat PKL, dan keamanan akunmu.
+            </p>
+          </div>
         </div>
       </div>
 
-      {/* OVERLAY MOBILE/TABLET */}
-      {isSidebarOpen && (
-        <div
-          className="fixed inset-0 bg-slate-900/40 z-30 lg:hidden backdrop-blur-sm"
-          onClick={() => setIsSidebarOpen(false)}
-        />
+      {/* Peringatan Password Sementara */}
+      {profile?.must_change_password && (
+        <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
+          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+          <div>
+            <p className="font-bold">Ganti Password Sementara Anda</p>
+            <p className="mt-0.5 text-amber-800">
+              Akun Anda masih menggunakan kata sandi awal dari Admin. Segera perbarui pada tab{" "}
+              <span className="font-semibold">Keamanan</span> di bawah ini.
+            </p>
+          </div>
+        </div>
       )}
 
-      <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
-
-      <div className="lg:pl-24">
-        <main className="w-full max-w-6xl mx-auto p-4 sm:p-6 lg:p-8 space-y-5 sm:space-y-6">
-          {/* HEADER */}
-          <header className="flex items-center gap-3">
-            <button
-              onClick={() => setIsSidebarOpen((v) => !v)}
-              aria-label="Buka menu"
-              className="p-2 text-slate-700 hover:text-emerald-700 lg:hidden rounded-xl bg-white shadow-sm border border-slate-200 cursor-pointer transition-all active:scale-95"
+      {/* Grid Utama */}
+      <div
+        style={tinggiKiri ? { "--tinggi-kiri": `${tinggiKiri}px` } : undefined}
+        className="grid gap-4 sm:gap-6 lg:grid-cols-[320px_minmax(0,1fr)] lg:items-start"
+      >
+        {/* Kartu Profil Kiri */}
+        <div ref={kiriRef} className="flex flex-col">
+          <div className="relative flex flex-1 flex-col rounded-2xl border border-slate-200/80 bg-white shadow-2xs sm:rounded-3xl">
+            <div
+              className="relative h-28 overflow-hidden rounded-t-2xl sm:rounded-t-3xl"
+              style={{
+                background: `linear-gradient(120deg, ${tema.a}, ${tema.b})`,
+              }}
             >
-              {isSidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+              <div
+                className="absolute inset-0"
+                style={{
+                  backgroundImage:
+                    "radial-gradient(rgba(255,255,255,.18) 1px, transparent 1px)",
+                  backgroundSize: "16px 16px",
+                }}
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setPalet((v) => !v)}
+              aria-label="Ganti warna sampul"
+              title="Ganti warna sampul"
+              className="absolute right-3 top-3 z-20 flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg bg-white/90 text-slate-700 transition hover:bg-white"
+            >
+              <Palette className="h-4 w-4" />
             </button>
-            <h1 className="text-xl sm:text-2xl font-bold text-slate-900">Profil Saya</h1>
-          </header>
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 sm:gap-6 lg:items-start">
-            {/* KOLOM KIRI */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 gap-5 sm:gap-6 md:items-start">
-              {/* Identitas */}
-              <div className="bg-white p-5 sm:p-6 rounded-3xl shadow-sm border border-slate-100 flex flex-col items-center text-center">
-                <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden border-4 border-emerald-500 mb-4 shadow-md">
-                  <img
-                    src={profile.avatar}
-                    alt="Foto profil"
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-                <h2 className="text-lg font-bold text-slate-900">{STUDENT.nama}</h2>
-                <p className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full mt-1">
-                  {STUDENT.jurusan}
+            {palet && (
+              <div className="absolute right-3 top-14 z-30 w-60 rounded-2xl border border-slate-200 bg-white p-3 shadow-lg">
+                <p className="mb-2 text-[11px] font-semibold text-slate-500">
+                  Warna sampul
                 </p>
-                <p className="text-[11px] text-slate-400 mt-1">NISN: {STUDENT.nisn}</p>
+                <div className="flex flex-wrap gap-2">
+                  {TEMA.map((t) => {
+                    const dipakai = t.a === tema.a && t.b === tema.b;
+                    return (
+                      <button
+                        key={t.nama}
+                        type="button"
+                        title={t.nama}
+                        aria-label={`Warna ${t.nama}`}
+                        onClick={() => simpanPref({ tema: { a: t.a, b: t.b } })}
+                        className={`h-8 w-8 cursor-pointer rounded-full transition ${
+                          dipakai
+                            ? "ring-2 ring-slate-800 ring-offset-2"
+                            : "hover:scale-110"
+                        }`}
+                        style={{
+                          background: `linear-gradient(120deg, ${t.a}, ${t.b})`,
+                        }}
+                      />
+                    );
+                  })}
+                  <label
+                    title="Warna sendiri"
+                    className="relative h-8 w-8 cursor-pointer overflow-hidden rounded-full border border-dashed border-slate-300 bg-slate-50 text-center text-xs leading-8 text-slate-500"
+                  >
+                    +
+                    <input
+                      type="color"
+                      value={/^#[0-9a-f]{6}$/i.test(tema.a) ? tema.a : "#047857"}
+                      onChange={(e) =>
+                        simpanPref({
+                          tema: { a: e.target.value, b: e.target.value },
+                        })
+                      }
+                      className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                    />
+                  </label>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPalet(false)}
+                  className="mt-3 w-full cursor-pointer rounded-lg bg-slate-100 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-200"
+                >
+                  Selesai
+                </button>
+              </div>
+            )}
 
-                <input
-                  ref={fileRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={handleAvatarChange}
-                  className="hidden"
-                />
+            <div className="flex flex-1 flex-col justify-between px-4 pb-5 text-center sm:px-6 sm:pb-6">
+              <div>
+                <div className="relative z-10 -mt-14 flex justify-center">
+                <div className="relative">
+                  <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-full bg-emerald-50 text-3xl font-bold text-emerald-700 ring-4 ring-white">
+                    {fotoAktif ? (
+                      <img
+                        src={fotoAktif}
+                        alt={profile.name || "Foto profil"}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      inisial(profile.name)
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => fileRef.current?.click()}
+                    aria-label="Ubah foto profil"
+                    className="absolute bottom-1 right-1 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-emerald-700 text-white ring-2 ring-white transition hover:bg-emerald-800"
+                  >
+                    <Camera className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+
+              <h2 className="mt-3 break-words text-base font-bold text-slate-900">
+                {profile.name || "Siswa PKL"}
+              </h2>
+              <p className="mt-2 inline-block self-center rounded-full bg-emerald-50 px-3.5 py-1 text-xs font-semibold text-emerald-700">
+                {profile.jurusan || "Kompetensi Keahlian"}
+              </p>
+              <p className="mt-2 text-xs font-medium text-slate-500">
+                NISN: {profile.nisn || "-"}
+              </p>
+
+              <ul className="mt-4 space-y-2 border-t border-slate-100 pt-4 text-left">
+                {[
+                  [GraduationCap, profile.kelas],
+                  [Phone, formatWhatsappId(profile.whatsapp)],
+                  [Mail, profile.email],
+                ].map(([Icon, nilai], i) => (
+                  <li
+                    key={i}
+                    className="flex items-start gap-2.5 text-xs font-medium text-slate-600"
+                  >
+                    <Icon className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+                    <span className="min-w-0 break-words">{nilai || "-"}</span>
+                  </li>
+                ))}
+              </ul>
+              </div>
+
+              <div className="space-y-2 pt-4">
                 <button
                   type="button"
                   onClick={() => fileRef.current?.click()}
-                  className="mt-5 w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
                 >
-                  <Camera className="w-4 h-4" /> Ubah Foto Profil
+                  <Camera className="h-4 w-4" /> Ubah Foto Profil
                 </button>
-                <p className="mt-2 text-[10px] text-slate-400">
+                <button
+                  type="button"
+                  disabled={!fotoAktif}
+                  onClick={handleAvatarRemove}
+                  className={`inline-flex w-full items-center justify-center gap-2 rounded-xl border px-4 py-2 text-xs font-semibold transition ${
+                    fotoAktif
+                      ? "cursor-pointer border-rose-200 bg-white text-rose-600 hover:border-rose-300 hover:bg-rose-50"
+                      : "cursor-not-allowed border-slate-200 bg-white text-slate-400 opacity-50"
+                  }`}
+                >
+                  <Trash2 className="h-4 w-4" /> Hapus Foto
+                </button>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="image/png,image/jpeg"
+                  className="hidden"
+                  onChange={handleAvatarChange}
+                />
+                <p className="text-[11px] font-medium text-slate-400">
                   JPG/PNG, maksimal {MAX_AVATAR_MB} MB (dikompres otomatis)
                 </p>
               </div>
+            </div>
+          </div>
+        </div>
 
-              {/* Lokasi PKL */}
-              <div className="bg-white p-5 rounded-3xl shadow-sm border border-slate-100 space-y-4">
-                <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-                  Status Lokasi PKL
-                </h3>
-                <div className="flex items-center gap-3">
-                  <div className="p-3 bg-sky-100 text-sky-600 rounded-2xl shrink-0">
-                    <Building2 className="w-6 h-6" />
-                  </div>
-                  <div className="min-w-0">
-                    <h4 className="text-sm font-bold text-slate-800">{PKL.perusahaan}</h4>
-                    <p className="text-[11px] text-slate-500">{PKL.kota}</p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-2 text-[11px] text-slate-500">
-                  <MapPin className="w-4 h-4 shrink-0 mt-0.5 text-slate-400" />
-                  <span>{PKL.alamat}</span>
-                </div>
-
-                <a
-                  href={MAPS_LINK}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full py-2 bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-bold rounded-xl flex items-center justify-center gap-2 transition-colors"
+        {/* Kartu Kanan */}
+        <div className="flex min-w-0 flex-col">
+          <div className="flex flex-1 min-w-0 flex-col rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs sm:rounded-3xl sm:p-6">
+            {/* Tablist */}
+            <div
+              className="grid grid-cols-3 gap-1 rounded-2xl bg-slate-100 p-1.5"
+              role="tablist"
+            >
+              {TABS.map(([key, label, Icon]) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === key}
+                  onClick={() => setActiveTab(key)}
+                  className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-1 py-2.5 text-xs font-semibold leading-tight transition ${
+                    activeTab === key
+                      ? "bg-white text-emerald-700 shadow-2xs"
+                      : "text-slate-500 hover:text-slate-700"
+                  }`}
                 >
-                  <ExternalLink className="w-4 h-4" /> Buka di Google Maps
-                </a>
-
-                <div className="space-y-1.5">
-                  <div className="flex justify-between text-[11px] font-semibold">
-                    <span className="text-slate-500">{pkl.status}</span>
-                    <span className="text-emerald-700">{pkl.percent}%</span>
-                  </div>
-                  <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-emerald-500 rounded-full transition-all duration-500"
-                      style={{ width: `${pkl.percent}%` }}
-                    />
-                  </div>
-                </div>
-              </div>
+                  <Icon className="hidden h-4 w-4 sm:block" /> {label}
+                </button>
+              ))}
             </div>
 
-            {/* KOLOM KANAN */}
-            <div className="lg:col-span-2 bg-white p-4 sm:p-6 rounded-3xl shadow-sm border border-slate-100 space-y-6 min-w-0">
-              {/* Tab */}
-              <div role="tablist" className="flex gap-5 border-b border-slate-100 overflow-x-auto">
-                {TABS.map((tab) => (
-                  <button
-                    key={tab.id}
-                    role="tab"
-                    aria-selected={activeTab === tab.id}
-                    onClick={() => setActiveTab(tab.id)}
-                    className={`shrink-0 whitespace-nowrap text-xs sm:text-sm font-bold pb-3 -mb-px border-b-2 transition-all cursor-pointer ${
-                      activeTab === tab.id
-                        ? "text-emerald-600 border-emerald-600"
-                        : "text-slate-400 border-transparent hover:text-slate-600"
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
-
-              {/* TAB 1: BIODATA */}
+            <div
+              className={
+                rataBiodata
+                  ? "flex flex-1 flex-col justify-between gap-3 pt-4"
+                  : "pt-5"
+              }
+            >
+              {/* TAB BIODATA */}
               {activeTab === "biodata" && (
-                <form onSubmit={saveEdit} className="space-y-4" noValidate>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 text-xs">
-                    <InfoCard label="Nama Lengkap" value={STUDENT.nama} />
-                    <InfoCard label="Kelas / Kompetensi" value={STUDENT.kelas} />
-
-                    {isEditing ? (
-                      <>
-                        <Field label="Email" error={errors.email}>
-                          <input
-                            type="email"
-                            value={draft.email}
-                            onChange={(e) => setDraft((d) => ({ ...d, email: e.target.value }))}
-                            className={inputClass(!!errors.email)}
-                            autoComplete="email"
-                          />
-                        </Field>
-                        <Field label="No. WhatsApp" error={errors.whatsapp}>
-                          <input
-                            type="tel"
-                            value={draft.whatsapp}
-                            onChange={(e) => setDraft((d) => ({ ...d, whatsapp: e.target.value }))}
-                            className={inputClass(!!errors.whatsapp)}
-                            autoComplete="tel"
-                          />
-                        </Field>
-                      </>
-                    ) : (
-                      <>
-                        <InfoCard label="Email" value={profile.email} icon={Mail} />
-                        <InfoCard label="No. WhatsApp" value={profile.whatsapp} icon={Phone} />
-                      </>
-                    )}
+                <>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Kotak icon={User} label="Nama Lengkap" warna="emerald">
+                      {profile.name}
+                    </Kotak>
+                    <Kotak icon={IdCard} label="NISN" warna="sky">
+                      {profile.nisn}
+                    </Kotak>
+                    <Kotak
+                      icon={GraduationCap}
+                      label="Kelas / Kompetensi"
+                      warna="emerald"
+                    >
+                      {[profile.kelas, profile.jurusan].filter(Boolean).join(" • ")}
+                    </Kotak>
+                    <Kotak
+                      icon={Mail}
+                      label="Email"
+                      warna="slate"
+                    >
+                      {profile.email}
+                    </Kotak>
+                    <Kotak
+                      icon={Phone}
+                      label="No. WhatsApp"
+                      warna="sky"
+                      aksi={
+                        <button
+                          type="button"
+                          onClick={startEdit}
+                          aria-label="Ubah nomor WhatsApp"
+                          className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-emerald-700 transition hover:bg-emerald-50"
+                        >
+                          <SquarePen className="h-4 w-4" />
+                        </button>
+                      }
+                    >
+                      {formatWhatsappId(profile.whatsapp) || "Belum diisi"}
+                    </Kotak>
                   </div>
 
-                  {isEditing ? (
-                    <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
-                      <button
-                        type="button"
-                        onClick={cancelEdit}
-                        className="py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-colors cursor-pointer"
-                      >
-                        Batal
-                      </button>
-                      <button
-                        type="submit"
-                        className="py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl transition-colors flex items-center justify-center gap-2 cursor-pointer"
-                      >
-                        <Check className="w-4 h-4" /> Simpan Perubahan
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="flex sm:justify-end">
-                      <button
-                        type="button"
-                        onClick={startEdit}
-                        className="w-full sm:w-auto py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-colors flex items-center justify-center gap-2 cursor-pointer"
-                      >
-                        <Pencil className="w-4 h-4" /> Ubah Kontak
-                      </button>
-                    </div>
-                  )}
-                  <p className="text-[11px] text-slate-400">
-                    Nama dan kelas dikelola oleh sekolah. Hubungi admin jika ada yang perlu
-                    dikoreksi.
+                  <p className="rounded-2xl border border-slate-100 p-4 text-xs font-medium leading-relaxed text-slate-500">
+                    Hanya nomor WhatsApp yang bisa kamu ubah sendiri. Nama, NISN, kelas, dan email dikelola oleh sekolah, hubungi admin jika ada yang perlu dikoreksi.
                   </p>
-                </form>
+
+                  <div className="rounded-2xl bg-gradient-to-br from-emerald-50/90 via-slate-50 to-teal-50/70 p-4 ring-1 ring-emerald-100/80">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div>
+                        <p className="text-xs font-bold text-slate-800">
+                          Ringkasan Penempatan PKL
+                        </p>
+                        <p className="mt-0.5 text-[11px] font-medium text-slate-500">
+                          {penempatan
+                            ? `Penempatan aktif di: ${penempatan.perusahaan}`
+                            : "Belum ada penempatan perusahaan aktif."}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab("pkl")}
+                        className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 self-start rounded-xl bg-white px-3.5 py-2 text-xs font-semibold text-emerald-700 shadow-2xs ring-1 ring-emerald-200/70 transition hover:bg-emerald-50 sm:self-center"
+                      >
+                        Lihat Tempat PKL <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </>
               )}
 
-              {/* TAB 2: INSTANSI PKL */}
+              {/* TAB TEMPAT PKL */}
               {activeTab === "pkl" && (
-                <div className="space-y-4 text-xs">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-                    <InfoCard
-                      label="Pembimbing Lapangan (Perusahaan)"
-                      value={PKL.pembimbingLapangan}
-                    />
-                    <InfoCard label="Guru Pembimbing (Sekolah)" value={PKL.guruPembimbing} />
-                  </div>
-                  <InfoCard
-                    label="Periode Pelaksanaan"
-                    icon={CalendarRange}
-                    value={`${formatDate(PKL.mulai)} – ${formatDate(PKL.selesai)}`}
-                  />
-
-                  <div className="rounded-2xl overflow-hidden border border-slate-200">
-                    <iframe
-                      title={`Lokasi ${PKL.perusahaan}`}
-                      src={MAPS_EMBED}
-                      loading="lazy"
-                      referrerPolicy="no-referrer-when-downgrade"
-                      className="w-full h-56 sm:h-64"
-                    />
-                  </div>
-
-                  <div className="p-4 bg-emerald-50 border border-emerald-100 rounded-2xl space-y-3">
-                    <div className="flex justify-between items-center">
-                      <span className="font-bold text-emerald-800">Progres PKL</span>
-                      <span className="font-black text-emerald-800 text-base">{pkl.percent}%</span>
-                    </div>
-                    <div className="h-2.5 bg-white rounded-full overflow-hidden">
-                      <div
-                        className="h-full bg-emerald-500 rounded-full transition-all duration-500"
-                        style={{ width: `${pkl.percent}%` }}
-                      />
-                    </div>
-                    <div className="grid grid-cols-3 gap-2 text-center">
-                      <div>
-                        <p className="font-black text-slate-900 text-base">{pkl.elapsed}</p>
-                        <p className="text-[10px] text-slate-500">Hari berjalan</p>
+                <div className="space-y-4">
+                  {penempatan ? (
+                    <>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <Kotak
+                          icon={Building2}
+                          label="Perusahaan / Instansi PKL"
+                          warna="emerald"
+                        >
+                          {[penempatan.perusahaan, penempatan.bidang_usaha]
+                            .filter(Boolean)
+                            .join(" • ")}
+                        </Kotak>
+                        <Kotak
+                          icon={MapPin}
+                          label="Alamat Perusahaan"
+                          warna="amber"
+                        >
+                          {penempatan.alamat}
+                        </Kotak>
+                        <Kotak
+                          icon={User}
+                          label="Pembimbing Lapangan (Mentor)"
+                          warna="sky"
+                        >
+                          {penempatan.mentor}
+                        </Kotak>
+                        <Kotak
+                          icon={GraduationCap}
+                          label="Guru Pembimbing (Sekolah)"
+                          warna="emerald"
+                        >
+                          {penempatan.guru}
+                        </Kotak>
+                        <Kotak
+                          icon={CalendarRange}
+                          label="Periode Pelaksanaan"
+                          warna="sky"
+                        >
+                          {`${formatDate(penempatan.mulai)} – ${formatDate(penempatan.selesai)}`}
+                        </Kotak>
+                        <Kotak
+                          icon={Clock}
+                          label="Jadwal & Mode Kerja"
+                          warna="amber"
+                        >
+                          {`${penempatan.mode} • ${penempatan.jamMasuk} – ${penempatan.jamPulang} (${penempatan.hariKerja})`}
+                        </Kotak>
                       </div>
-                      <div>
-                        <p className="font-black text-slate-900 text-base">{pkl.remaining}</p>
-                        <p className="text-[10px] text-slate-500">Hari tersisa</p>
-                      </div>
-                      <div>
-                        <p className="font-black text-slate-900 text-base">{pkl.total}</p>
-                        <p className="text-[10px] text-slate-500">Total hari</p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
 
-              {/* TAB 3: KEAMANAN */}
-              {activeTab === "keamanan" && (
-                <form onSubmit={submitPassword} className="space-y-4 max-w-sm" noValidate>
-                  <div className="flex items-start gap-2 p-3 bg-slate-50 rounded-xl text-[11px] text-slate-500">
-                    <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                    <span>Gunakan minimal 8 karakter dengan kombinasi huruf dan angka.</span>
-                  </div>
+                      {mapsUrls && (
+                        <>
+                          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+                            <a
+                              href={mapsUrls.link}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                            >
+                              <ExternalLink className="h-4 w-4" /> Buka di Google Maps
+                            </a>
+                          </div>
 
-                  <Field label="Password Lama" error={pwErrors.old}>
-                    <PasswordInput
-                      value={pw.old}
-                      onChange={updatePw("old")}
-                      show={showPw}
-                      onToggle={() => setShowPw((v) => !v)}
-                      hasError={!!pwErrors.old}
-                      autoComplete="current-password"
-                    />
-                  </Field>
-
-                  <Field label="Password Baru" error={pwErrors.next}>
-                    <PasswordInput
-                      value={pw.next}
-                      onChange={updatePw("next")}
-                      show={showPw}
-                      onToggle={() => setShowPw((v) => !v)}
-                      hasError={!!pwErrors.next}
-                      autoComplete="new-password"
-                    />
-                  </Field>
-
-                  {pw.next && (
-                    <div className="space-y-1">
-                      <div className="grid grid-cols-4 gap-1">
-                        {[0, 1, 2, 3].map((i) => (
-                          <div
-                            key={i}
-                            className={`h-1.5 rounded-full transition-colors ${
-                              i < strength ? STRENGTH[strength].bar : "bg-slate-200"
-                            }`}
+                          <iframe
+                            title={`Peta ${penempatan.perusahaan}`}
+                            src={mapsUrls.embed}
+                            loading="lazy"
+                            referrerPolicy="no-referrer-when-downgrade"
+                            className="h-56 w-full rounded-2xl border border-slate-100"
                           />
-                        ))}
+                        </>
+                      )}
+
+                      <div className="space-y-3 rounded-2xl bg-emerald-50 p-4">
+                        <div className="flex items-center justify-between">
+                          <p className="text-xs font-bold text-emerald-800">
+                            Progres PKL ({pkl.status})
+                          </p>
+                          <span className="text-xs font-extrabold text-emerald-700">
+                            {pkl.percent}%
+                          </span>
+                        </div>
+                        <div className="h-2 overflow-hidden rounded-full bg-white">
+                          <div
+                            className="h-full rounded-full bg-emerald-500 transition-all duration-500"
+                            style={{ width: `${pkl.percent}%` }}
+                          />
+                        </div>
+                        <div className="grid grid-cols-3 gap-2">
+                          <div className="rounded-xl bg-white p-2.5 text-center">
+                            <p className="text-sm font-extrabold text-slate-900">
+                              {pkl.elapsed}
+                            </p>
+                            <p className="text-[11px] font-medium text-slate-400">
+                              Hari berjalan
+                            </p>
+                          </div>
+                          <div className="rounded-xl bg-white p-2.5 text-center">
+                            <p className="text-sm font-extrabold text-slate-900">
+                              {pkl.remaining}
+                            </p>
+                            <p className="text-[11px] font-medium text-slate-400">
+                              Hari tersisa
+                            </p>
+                          </div>
+                          <div className="rounded-xl bg-white p-2.5 text-center">
+                            <p className="text-sm font-extrabold text-slate-900">
+                              {pkl.total}
+                            </p>
+                            <p className="text-[11px] font-medium text-slate-400">
+                              Total hari
+                            </p>
+                          </div>
+                        </div>
                       </div>
-                      <p className="text-[11px] text-slate-500">
-                        Kekuatan: {STRENGTH[strength].label}
+                    </>
+                  ) : (
+                    <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/60 p-8 text-center">
+                      <Building2 className="mx-auto h-8 w-8 text-slate-400" />
+                      <p className="mt-2 text-xs font-bold text-slate-800">
+                        Belum ada penempatan PKL
+                      </p>
+                      <p className="mt-1 text-xs font-medium text-slate-500">
+                        Data penempatan instansi PKL belum ditetapkan oleh Admin sekolah.
                       </p>
                     </div>
                   )}
+                </div>
+              )}
 
-                  <Field label="Konfirmasi Password Baru" error={pwErrors.confirm}>
-                    <PasswordInput
-                      value={pw.confirm}
-                      onChange={updatePw("confirm")}
-                      show={showPw}
-                      onToggle={() => setShowPw((v) => !v)}
-                      hasError={!!pwErrors.confirm}
-                      autoComplete="new-password"
-                    />
-                  </Field>
+              {/* TAB KEAMANAN */}
+              {activeTab === "keamanan" && (
+                <div className="grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_260px]">
+                  <form onSubmit={submitPassword} className="max-w-sm space-y-4" noValidate>
+                    <Field label="Password lama" error={pwErrors.old}>
+                      <PasswordInput
+                        value={pw.old}
+                        onChange={updatePw("old")}
+                        show={showPw.old}
+                        onToggle={() => setShowPw((v) => ({ ...v, old: !v.old }))}
+                        hasError={!!pwErrors.old}
+                        autoComplete="current-password"
+                      />
+                    </Field>
 
-                  <button
-                    type="submit"
-                    className="w-full sm:w-auto py-2.5 px-5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl transition-colors cursor-pointer"
-                  >
-                    Simpan Password
-                  </button>
-                </form>
+                    <Field
+                      label="Password baru"
+                      error={pwErrors.next}
+                      hint="Minimal 8 karakter dan kombinasi huruf serta angka."
+                    >
+                      <PasswordInput
+                        value={pw.next}
+                        onChange={updatePw("next")}
+                        show={showPw.next}
+                        onToggle={() => setShowPw((v) => ({ ...v, next: !v.next }))}
+                        hasError={!!pwErrors.next}
+                        autoComplete="new-password"
+                      />
+                    </Field>
+
+                    {pw.next && (
+                      <div className="space-y-1">
+                        <div className="grid grid-cols-4 gap-1.5">
+                          {[0, 1, 2, 3].map((i) => (
+                            <div
+                              key={i}
+                              className={`h-1.5 rounded-full transition-colors ${
+                                i < strength ? STRENGTH[strength].bar : "bg-slate-200"
+                              }`}
+                            />
+                          ))}
+                        </div>
+                        <p className="text-[11px] font-medium text-slate-500">
+                          Kekuatan sandi:{" "}
+                          <span className="font-semibold text-slate-700">
+                            {STRENGTH[strength].label}
+                          </span>
+                        </p>
+                      </div>
+                    )}
+
+                    <Field label="Ulangi password baru" error={pwErrors.confirm}>
+                      <PasswordInput
+                        value={pw.confirm}
+                        onChange={updatePw("confirm")}
+                        show={showPw.confirm}
+                        onToggle={() => setShowPw((v) => ({ ...v, confirm: !v.confirm }))}
+                        hasError={!!pwErrors.confirm}
+                        autoComplete="new-password"
+                      />
+                    </Field>
+
+                    <button
+                      type="submit"
+                      disabled={savingPw}
+                      className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+                    >
+                      {savingPw && <Loader2 className="h-4 w-4 animate-spin" />}
+                      {savingPw ? "Menyimpan..." : "Simpan password baru"}
+                    </button>
+                  </form>
+
+                  <div className="space-y-3">
+                    <div className="rounded-2xl bg-slate-50 p-4">
+                      <p className="flex items-center gap-2 text-xs font-bold text-slate-700">
+                        <ShieldCheck className="h-4 w-4 text-emerald-700" /> Tips password aman
+                      </p>
+                      <ul className="mt-2 list-disc space-y-1 pl-4 text-xs font-medium text-slate-500">
+                        <li>Minimal 8 karakter</li>
+                        <li>Gabungkan huruf dan angka</li>
+                        <li>Jangan pakai tanggal lahir</li>
+                        <li>Jangan dibagikan ke siapa pun</li>
+                      </ul>
+                    </div>
+
+                    <div
+                      className={`rounded-2xl border p-3.5 text-xs ${
+                        profile?.must_change_password
+                          ? "border-amber-200 bg-amber-50 text-amber-800"
+                          : "border-slate-100 bg-slate-50 text-slate-600"
+                      }`}
+                    >
+                      <p className="font-bold">
+                        {profile?.must_change_password
+                          ? "Status: Menggunakan Sandi Awal"
+                          : "Status: Sandi Pribadi Aktif"}
+                      </p>
+                      <p className="mt-0.5 text-[11px] font-medium">
+                        {profile?.must_change_password
+                          ? "Segera ganti password sementara Anda sekarang."
+                          : "Akun Anda sudah terlindungi dengan kata sandi pribadi."}
+                      </p>
+                    </div>
+                  </div>
+                </div>
               )}
             </div>
           </div>
-        </main>
+        </div>
       </div>
+
+      {/* Modal Ubah Kontak */}
+      {isEditing && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4"
+          onClick={cancelEdit}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl sm:rounded-3xl sm:p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="text-sm font-bold text-slate-900">
+                Ubah No. WhatsApp
+              </h3>
+              <button
+                type="button"
+                onClick={cancelEdit}
+                className="cursor-pointer rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={saveEdit} className="mt-4 space-y-4" noValidate>
+              <Field
+                label="No. WhatsApp"
+                error={errors.whatsapp}
+                hint="Contoh: +62 812-3456-7890"
+              >
+                <input
+                  inputMode="tel"
+                  className={inputClass(!!errors.whatsapp)}
+                  value={draft.whatsapp}
+                  onChange={(e) =>
+                    setDraft((d) => ({ ...d, whatsapp: formatWhatsappId(e.target.value) }))
+                  }
+                  placeholder="Contoh: +62 812-3456-7890"
+                  autoComplete="tel"
+                />
+              </Field>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={cancelEdit}
+                  className="cursor-pointer rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
+                >
+                  <Check className="h-4 w-4" /> Simpan
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Toast Notification */}
+      {toast.show && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-2xl px-4 py-3 text-xs font-semibold text-white shadow-lg ${
+            toast.type === "error" ? "bg-rose-600" : "bg-slate-900"
+          }`}
+        >
+          <CheckCircle2
+            className={`h-4 w-4 ${
+              toast.type === "error" ? "text-white" : "text-emerald-400"
+            }`}
+          />
+          <span>{toast.message}</span>
+        </div>
+      )}
     </div>
   );
 }

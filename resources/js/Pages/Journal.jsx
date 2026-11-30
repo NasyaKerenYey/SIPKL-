@@ -1,6 +1,9 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import Sidebar from "../component/layout/Sidebar";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PKL } from "../utils/profile";
+import { SelectField } from "../component/mentor/ui";
+import useProfile from "../hooks/useProfile";
+import { api } from "../utils/api";
+import { getToken } from "../utils/auth";
 import { fileToCompressedDataUrl } from "../utils/attendance";
 import {
   Bell,
@@ -27,7 +30,7 @@ const MAX_FOTO = 5;
 const MAX_UKURAN_MB = 5;
 
 // Batas minimal panjang isi jurnal (spesifikasi 3.3). Angkanya perlu disepakati dengan sekolah.
-const MIN_KARAKTER = 30;
+const MIN_KARAKTER = 50;
 
 // Status verifikasi mentor (spesifikasi 3.1 dan 3.2)
 const STATUS = {
@@ -97,6 +100,42 @@ const migrate = (list) =>
     : [];
 
 // State yang otomatis tersimpan di localStorage
+const mapStatusFromApi = (rawStatus) => {
+  const s = String(rawStatus || "").toLowerCase();
+  if (["approved", "disetujui", "verified", "completed"].includes(s)) return STATUS.DISETUJUI;
+  if (["revision", "revisi", "rejected", "perlu_revisi"].includes(s)) return STATUS.REVISI;
+  return STATUS.MENUNGGU;
+};
+
+const normalizeJournalItem = (row) => {
+  const desc = row.description || row.activity || row.kegiatan || row.uraian || "";
+  return {
+    id: row.id,
+    tanggal: String(row.local_date || row.tanggal || row.created_at || "").slice(0, 10),
+    uraian: desc,
+    kegiatan: desc,
+    status: mapStatusFromApi(row.review_status === "approved" ? "approved" : row.status),
+    komentarMentor: row.latest_review?.comment || row.review_comment || row.mentor_comment || row.komentarMentor || "",
+  };
+};
+
+const normalizeProjectItem = (row) => {
+  const desc = row.description || row.deskripsi || "";
+  return {
+    id: row.id,
+    tanggal: String(row.started_at || row.tanggal || row.created_at || "").slice(0, 10),
+    namaProject: row.title || row.name || row.namaProject || "",
+    perencanaan: row.perencanaan || desc,
+    pelaksanaan: row.pelaksanaan || desc,
+    catatanInstruktur: row.latest_review?.comment || row.review_comment || row.mentor_comment || row.catatanInstruktur || "-",
+    deskripsi: desc,
+    progress: Number(row.progress ?? (mapStatusFromApi(row.status) === STATUS.DISETUJUI ? 100 : 50)),
+    fotos: Array.isArray(row.photos) ? row.photos : Array.isArray(row.fotos) ? row.fotos : [],
+    status: mapStatusFromApi(row.review_status === "approved" ? "approved" : row.status),
+    komentarMentor: row.latest_review?.comment || row.review_comment || row.mentor_comment || row.komentarMentor || "",
+  };
+};
+
 function usePersistentState(key, initial, transform = (v) => v) {
   const [value, setValue] = useState(() => {
     try {
@@ -183,29 +222,29 @@ function Modal({ title, onClose, children, wide = false }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-3 sm:p-4"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`bg-white w-full ${
-          wide ? "sm:max-w-2xl" : "sm:max-w-lg"
-        } max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl shadow-xl`}
+        className={`bg-white w-[calc(100%-1.5rem)] sm:w-[calc(100%-2rem)] ${
+          wide ? "max-w-2xl" : "max-w-lg"
+        } mx-auto max-h-[90vh] overflow-y-auto rounded-2xl sm:rounded-3xl shadow-2xl`}
       >
-        <div className="sticky top-0 z-10 bg-white flex items-center justify-between px-6 py-4 border-b border-slate-100">
-          <h3 className="text-sm font-bold text-slate-900">{title}</h3>
+        <div className="sticky top-0 z-10 bg-white flex items-center justify-between px-5 sm:px-6 py-3.5 sm:py-4 border-b border-slate-100">
+          <h3 className="text-sm sm:text-base font-bold text-slate-900">{title}</h3>
           <button
             type="button"
             onClick={onClose}
             aria-label="Tutup"
-            className="p-1.5 rounded-full text-slate-500 hover:bg-slate-100 focus:outline-emerald-500 cursor-pointer"
+            className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer"
           >
-            <X className="w-4 h-4" />
+            <X className="w-5 h-5" />
           </button>
         </div>
-        <div className="p-6">{children}</div>
+        <div className="p-4 sm:p-6">{children}</div>
       </div>
     </div>
   );
@@ -237,14 +276,14 @@ function FormActions({ onCancel, submitLabel, disabled = false }) {
       <button
         type="button"
         onClick={onCancel}
-        className="flex-1 px-4 py-2.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+        className="flex-1 px-4 py-2.5 min-h-[44px] rounded-xl border border-slate-300 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer flex items-center justify-center"
       >
         Batal
       </button>
       <button
         type="submit"
         disabled={disabled}
-        className="flex-1 px-4 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs font-bold active:scale-95 transition-transform cursor-pointer"
+        className="flex-1 px-4 py-2.5 min-h-[44px] rounded-xl bg-emerald-800 hover:bg-emerald-900 disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs font-bold active:scale-95 transition-transform cursor-pointer flex items-center justify-center"
       >
         {submitLabel}
       </button>
@@ -410,7 +449,6 @@ function FormProject({ initial, existing, minDate, maxDate, onSubmit, onCancel }
     tanggal: initial?.tanggal ?? maxDate,
     namaProject: initial?.namaProject ?? "",
     perencanaan: initial?.perencanaan ?? "",
-    catatanInstruktur: initial?.catatanInstruktur ?? "",
     pelaksanaan: initial?.pelaksanaan ?? "",
   });
   const [fotos, setFotos] = useState(initial?.fotos ?? []); // { id, url } url = data URL
@@ -476,8 +514,6 @@ function FormProject({ initial, existing, minDate, maxDate, onSubmit, onCancel }
       e.tanggal = "Tanggal harus berada dalam periode PKL kamu.";
     if (!form.namaProject.trim()) e.namaProject = "Nama pekerjaan / project wajib diisi.";
     if (!form.perencanaan.trim()) e.perencanaan = "Perencanaan kegiatan wajib diisi.";
-    if (!form.catatanInstruktur.trim())
-      e.catatanInstruktur = 'Catatan instruktur wajib diisi (isi "-" jika tidak ada).';
 
     if (!pelaksanaan) e.pelaksanaan = "Pelaksanaan kegiatan wajib diisi.";
     else if (pelaksanaan.length < MIN_KARAKTER)
@@ -502,7 +538,7 @@ function FormProject({ initial, existing, minDate, maxDate, onSubmit, onCancel }
       tanggal: form.tanggal,
       namaProject: form.namaProject.trim(),
       perencanaan: form.perencanaan.trim(),
-      catatanInstruktur: form.catatanInstruktur.trim(),
+      catatanInstruktur: initial?.catatanInstruktur ?? "-",
       pelaksanaan: form.pelaksanaan.trim(),
       fotos,
     });
@@ -537,15 +573,6 @@ function FormProject({ initial, existing, minDate, maxDate, onSubmit, onCancel }
           value={form.perencanaan}
           onChange={set("perencanaan")}
           className={inputClass(errors.perencanaan)}
-        />
-      </Field>
-
-      <Field label="Catatan Instruktur" error={errors.catatanInstruktur}>
-        <textarea
-          rows={2}
-          value={form.catatanInstruktur}
-          onChange={set("catatanInstruktur")}
-          className={inputClass(errors.catatanInstruktur)}
         />
       </Field>
 
@@ -739,21 +766,53 @@ function ConfirmDelete({ item, label, onConfirm, onCancel }) {
 /* ============================== HALAMAN UTAMA ============================== */
 
 function JurnalPage() {
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const { profile } = useProfile();
   const [viewMode, setViewMode] = useState("harian"); // 'harian' | 'project'
   const [selectedMonth, setSelectedMonth] = useState("ALL");
   const [selectedStatus, setSelectedStatus] = useState("ALL");
 
-  const [dataHarian, setDataHarian, harianFailed] = usePersistentState(
-    HARIAN_KEY,
-    initialHarian,
-    migrate
-  );
-  const [dataProject, setDataProject, projectFailed] = usePersistentState(
-    PROJECT_KEY,
-    initialProject,
-    migrate
-  );
+  const [dataHarian, setDataHarian] = useState(() => {
+    try {
+      const raw = sessionStorage.getItem("sipkl_cache_harian");
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+  const [dataProject, setDataProject] = useState(() => {
+    try {
+      const raw = sessionStorage.getItem("sipkl_cache_project");
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+  const harianFailed = false;
+  const projectFailed = false;
+
+  const loadJournalEntries = useCallback(async (targetIsHarian) => {
+    if (!getToken()) return;
+    const isTargetHarian = typeof targetIsHarian === "boolean" ? targetIsHarian : true;
+    const url = isTargetHarian ? "/api/student/journals" : "/api/student/projects";
+    const res = await api(url);
+    if (!res.ok) return;
+    const rows = Array.isArray(res.data?.data) ? res.data.data : Array.isArray(res.data) ? res.data : [];
+    if (isTargetHarian) {
+      const mapped = rows.map(normalizeJournalItem);
+      setDataHarian(mapped);
+      try { sessionStorage.setItem("sipkl_cache_harian", JSON.stringify(mapped)); } catch {}
+    } else {
+      const mapped = rows.map(normalizeProjectItem);
+      setDataProject(mapped);
+      try { sessionStorage.setItem("sipkl_cache_project", JSON.stringify(mapped)); } catch {}
+    }
+  }, []);
+
+  useEffect(() => {
+    loadJournalEntries();
+  }, [loadJournalEntries]);
 
   const [formState, setFormState] = useState(null); // { item?: entry } | null
   const [galleryItem, setGalleryItem] = useState(null);
@@ -781,8 +840,9 @@ function JurnalPage() {
   const label = isHarian ? "jurnal harian" : "catatan project";
 
   // Periode PKL dari profil siswa; batas akhir tidak melewati hari ini
-  const minDate = PKL.mulai;
-  const maxDate = PKL.selesai < todayISO() ? PKL.selesai : todayISO();
+  const minDate = profile?.penempatan?.mulai || PKL.mulai;
+  const selesaiPkl = profile?.penempatan?.selesai || PKL.selesai;
+  const maxDate = selesaiPkl < todayISO() ? selesaiPkl : todayISO();
 
   // Pilihan bulan mengikuti masa PKL (bulan terbaru di atas)
   const monthOptions = useMemo(() => buildMonthRange(minDate, maxDate).reverse(), [minDate, maxDate]);
@@ -803,6 +863,7 @@ function JurnalPage() {
     setViewMode(mode);
     setSelectedMonth("ALL");
     setSelectedStatus("ALL");
+    loadJournalEntries(mode === "harian");
   };
 
   /* ---------- EDIT: jurnal disetujui tidak boleh diubah ---------- */
@@ -816,34 +877,70 @@ function JurnalPage() {
 
   /* ---------- CREATE & UPDATE ---------- */
   // Catatan: penguncian ini hanya di tampilan. Saat ada backend, server juga harus menolaknya.
-  const save = (entry) => {
+  const save = async (entry) => {
     const old = formState?.item;
     if (old && isLocked(old)) {
       showToast("Jurnal yang sudah disetujui tidak bisa diubah.", "error");
       setFormState(null);
       return;
     }
-
-    // Entri baru atau yang baru diedit selalu menunggu verifikasi mentor
-    const next = old
-      ? { ...old, ...entry, status: STATUS.MENUNGGU }
-      : { ...entry, status: STATUS.MENUNGGU, komentarMentor: "" };
-
-    setActiveData((prev) => (old ? prev.map((d) => (d.id === next.id ? next : d)) : [next, ...prev]));
+    if (!getToken()) {
+      showToast("Sesi login tidak ditemukan. Silakan login ulang.", "error");
+      return;
+    }
+    const payload = isHarian
+      ? {
+          local_date: entry.tanggal || todayISO(),
+          description: entry.uraian || entry.kegiatan || entry.deskripsi || "",
+          obstacles: entry.kendala || undefined,
+          next_plan: entry.rencana || undefined,
+        }
+      : {
+          title: entry.namaProject || entry.judul || entry.kegiatan || "Catatan Project",
+          description:
+            [
+              entry.perencanaan ? `Perencanaan: ${entry.perencanaan}` : "",
+              entry.pelaksanaan ? `Pelaksanaan: ${entry.pelaksanaan}` : "",
+              entry.deskripsi || entry.kegiatan || "",
+            ]
+              .filter(Boolean)
+              .join("\n\n") || "Catatan kegiatan project PKL.",
+          started_at: entry.tanggal || todayISO(),
+        };
+    const baseUrl = isHarian ? "/api/student/journals" : "/api/student/projects";
+    const res = old
+      ? await api(`${baseUrl}/${old.id}`, { method: "PATCH", body: payload })
+      : await api(baseUrl, { method: "POST", body: payload });
+    if (!res.ok) {
+      showToast(res.data?.message || "Gagal menyimpan ke server.", "error");
+      return;
+    }
+    const savedRow = res.data?.data ?? res.data;
+    if (savedRow && typeof savedRow === "object") {
+      if (isHarian) {
+        const norm = normalizeJournalItem(savedRow);
+        setDataHarian((prev) => old ? prev.map((x) => (x.id === old.id ? norm : x)) : [norm, ...prev]);
+      } else {
+        const norm = normalizeProjectItem(savedRow);
+        setDataProject((prev) => old ? prev.map((x) => (x.id === old.id ? norm : x)) : [norm, ...prev]);
+      }
+    } else {
+      await loadJournalEntries(isHarian);
+    }
     setFormState(null);
     showToast(old ? "Perubahan berhasil disimpan." : "Berhasil disimpan.");
   };
 
   /* ---------- DELETE ---------- */
-  const confirmDelete = () => {
+  const confirmDelete = async () => {
+    if (!deleting) return;
     if (isLocked(deleting)) {
       showToast("Jurnal yang sudah disetujui tidak bisa dihapus.", "error");
       setDeleting(null);
       return;
     }
-    setActiveData((prev) => prev.filter((d) => d.id !== deleting.id));
+    showToast("Data yang sudah terkirim tidak dapat dihapus langsung oleh siswa.", "error");
     setDeleting(null);
-    showToast("Berhasil dihapus.");
   };
 
   const isEdit = !!formState?.item;
@@ -851,7 +948,7 @@ function JurnalPage() {
   const formExisting = activeData.filter((d) => d.id !== formState?.item?.id);
 
   return (
-    <div className="min-h-screen w-full bg-slate-100 font-poppins text-slate-800">
+    <div>
       {/* TOAST */}
       <div
         className={`fixed top-4 right-4 left-4 sm:left-auto z-[70] transition-all duration-300 ${
@@ -869,30 +966,10 @@ function JurnalPage() {
           <span className="text-xs font-medium">{toast.message}</span>
         </div>
       </div>
-
-      {/* OVERLAY MOBILE/TABLET */}
-      {isSidebarOpen && (
-        <div
-          className="fixed inset-0 bg-slate-900/40 z-30 lg:hidden backdrop-blur-sm"
-          onClick={() => setIsSidebarOpen(false)}
-        />
-      )}
-
-      <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
-
-      <div className="lg:pl-24">
-        <main className="w-full max-w-5xl mx-auto p-4 sm:p-6 lg:p-8 space-y-5 sm:space-y-6 pb-28">
+      <div className="space-y-5 sm:space-y-6 pb-24">
           {/* HEADER */}
           <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start gap-3">
-              <button
-                onClick={() => setIsSidebarOpen((v) => !v)}
-                aria-label={isSidebarOpen ? "Tutup menu" : "Buka menu"}
-                aria-expanded={isSidebarOpen}
-                className="p-2 text-slate-700 hover:text-emerald-700 lg:hidden rounded-xl bg-white shadow-sm border border-slate-200 cursor-pointer transition-all active:scale-95"
-              >
-                {isSidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-              </button>
               <div>
                 <h1 className="mt-0.5 text-xl sm:text-2xl font-bold text-slate-900">
                   Jurnal Kegiatan Harian
@@ -903,52 +980,47 @@ function JurnalPage() {
               </div>
             </div>
 
-            <select
+            <SelectField
               value={viewMode}
-              onChange={(e) => handleSwitch(e.target.value)}
+              onChange={(val) => handleSwitch(val)}
+              options={[
+                { value: "harian", label: "Jurnal Kegiatan PKL (Harian)" },
+                { value: "project", label: "Catatan Kegiatan PKL (Project)" },
+              ]}
               aria-label="Pilih jenis catatan"
-              className="w-full sm:w-auto px-4 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-700 shadow-xs focus:outline-emerald-500 cursor-pointer"
-            >
-              <option value="harian">Jurnal Kegiatan PKL (Harian)</option>
-              <option value="project">Catatan Kegiatan PKL (Project)</option>
-            </select>
+              className="w-full sm:w-auto sm:min-w-[245px]"
+            />
           </header>
 
           {/* RIWAYAT */}
           <section className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <h2 className="text-sm sm:text-base font-bold text-slate-900">
                 Riwayat {isHarian ? "Jurnal Kegiatan Harian" : "Catatan Project"}
               </h2>
 
-              <div className="flex items-center gap-2">
-                <select
+              <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
+                <SelectField
                   value={selectedStatus}
-                  onChange={(e) => setSelectedStatus(e.target.value)}
+                  onChange={(val) => setSelectedStatus(val)}
+                  options={[
+                    { value: "ALL", label: "Semua status" },
+                    ...Object.values(STATUS).map((s) => ({ value: s, label: s })),
+                  ]}
                   aria-label="Filter status"
-                  className="px-3 py-1.5 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-600 shadow-xs focus:outline-emerald-500 cursor-pointer"
-                >
-                  <option value="ALL">Semua status</option>
-                  {Object.values(STATUS).map((s) => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  ))}
-                </select>
+                  className="w-full sm:w-auto sm:min-w-[155px]"
+                />
 
-                <select
+                <SelectField
                   value={selectedMonth}
-                  onChange={(e) => setSelectedMonth(e.target.value)}
+                  onChange={(val) => setSelectedMonth(val)}
+                  options={[
+                    { value: "ALL", label: "Semua bulan" },
+                    ...monthOptions.map((key) => ({ value: key, label: monthLabel(key) })),
+                  ]}
                   aria-label="Filter bulan"
-                  className="px-3 py-1.5 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-600 shadow-xs focus:outline-emerald-500 cursor-pointer"
-                >
-                  <option value="ALL">Semua bulan</option>
-                  {monthOptions.map((key) => (
-                    <option key={key} value={key}>
-                      {monthLabel(key)}
-                    </option>
-                  ))}
-                </select>
+                  className="w-full sm:w-auto sm:min-w-[175px]"
+                />
               </div>
             </div>
 
@@ -967,7 +1039,6 @@ function JurnalPage() {
                 </button>
               </div>
             )}
-
             {/* EMPTY STATE */}
             {filtered.length === 0 && (
               <div className="bg-white rounded-3xl border border-dashed border-slate-300 p-10 text-center space-y-2">
@@ -1035,7 +1106,7 @@ function JurnalPage() {
                       {item.namaProject}
                     </Row>
                     <Row label="Perencanaan Kegiatan (Jadwal Kegiatan) :">{item.perencanaan}</Row>
-                    <Row label="Catatan Instruktur :">{item.catatanInstruktur}</Row>
+                    <Row label="Catatan Instruktur :">{item.catatanInstruktur || "-"}</Row>
                     <Row label="Pelaksanaan Kegiatan / Hasil (Uraian Proses Kerja Dan Foto) :">
                       {item.pelaksanaan}
                     </Row>
@@ -1057,18 +1128,17 @@ function JurnalPage() {
                 </article>
               ))}
           </section>
-        </main>
       </div>
 
       {/* TOMBOL TAMBAH */}
       <button
         type="button"
         onClick={() => setFormState({})}
-        className="fixed bottom-6 right-6 sm:bottom-8 sm:right-8 w-14 h-14 bg-emerald-800 hover:bg-emerald-900 text-white rounded-full flex items-center justify-center shadow-lg transition-transform active:scale-95 z-40 cursor-pointer"
+        className="fixed bottom-5 right-5 sm:bottom-8 sm:right-8 w-13 h-13 sm:w-14 sm:h-14 bg-emerald-800 hover:bg-emerald-900 text-white rounded-full flex items-center justify-center shadow-lg transition-transform active:scale-95 z-30 cursor-pointer min-h-[44px] min-w-[44px]"
         title={`Tambah ${label}`}
         aria-label={`Tambah ${label}`}
       >
-        <Plus className="w-7 h-7" />
+        <Plus className="w-6 h-6 sm:w-7 sm:h-7" />
       </button>
 
       {/* MODAL FORM (TAMBAH / EDIT) */}

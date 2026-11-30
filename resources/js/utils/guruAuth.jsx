@@ -1,4 +1,4 @@
-import { getUser, isLoggedIn, clearSession } from "./auth";
+import { getToken, getUser, isLoggedIn, setSession, clearSession } from "./auth";
 import { loadAkun, saveAkun } from "./guruData";
 import { api } from "./api";
 
@@ -9,12 +9,18 @@ export function getGuruSession() {
   const user = getUser();
   if (!user || user.role !== "guru") return null;
 
+  const p = user.profile || {};
   return {
     id: user.id,
-    nama: user.name ?? "Guru Pembimbing",
-    email: user.email ?? "",
+    guruId: p.id ?? null,
+    nama: user.name ?? p.nama ?? "Guru Pembimbing",
+    email: user.email ?? p.email ?? "",
+    nip: p.nip ?? "-",
+    telp: p.no_telp ?? "",
+    mapel: p.bidang_keahlian ?? "Pembimbing PKL",
+    foto: user.avatar_url || user.avatar || "",
     aktif: true,
-    passwordSementara: false,
+    passwordSementara: Boolean(user.must_change_password),
   };
 }
 
@@ -35,10 +41,41 @@ export function loginGuru() {
   };
 }
 
-export function changeGuruPassword(lama, baru) {
+export async function changeGuruPassword(lama, baru) {
   const sesi = getGuruSession();
   if (!sesi)
     return { ok: false, error: "Sesi berakhir. Silakan login kembali." };
+
+  const token = getToken();
+  if (token && !token.endsWith(".dev")) {
+    const res = await api("/api/v1/change-password", {
+      method: "POST",
+      body: {
+        current_password: lama,
+        password: baru,
+        password_confirmation: baru,
+      },
+    });
+
+    if (!res.ok) {
+      const firstErr = res.data?.errors
+        ? Object.values(res.data.errors).flat()[0]
+        : null;
+      return {
+        ok: false,
+        error: firstErr || res.data?.message || "Gagal memperbarui password.",
+      };
+    }
+
+    if (res.data?.data) {
+      setSession(token, res.data.data);
+    } else {
+      const current = getUser();
+      if (current) setSession(token, { ...current, must_change_password: false });
+    }
+    return { ok: true };
+  }
+
   const semua = loadAkun();
   const idx = semua.findIndex((a) => a.email === sesi.email);
   if (idx !== -1) {

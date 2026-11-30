@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { router } from "@inertiajs/react";
 import { Bell, Building2, Menu, X } from "lucide-react";
-import Sidebar from "../component/layout/Sidebar";
 import Logosipkl from "../assets/logo sipkl.png";
 import useAttendance from "../hooks/useAttendance";
 import AttendanceBanner from "../component/attendance/AttendanceBanner";
+import ClockOutModal from "../component/attendance/ClockOutModal";
 import AttendanceModal from "../component/attendance/AttendanceModal";
 import AttendanceSummary from "../component/attendance/AttendanceSummary";
 import AttendanceHistory from "../component/attendance/AttendanceHistory";
@@ -13,7 +13,7 @@ import {
   officeFromPenempatan,
   scheduleFromPenempatan,
 } from "../utils/attendanceRules";
-import useProfile from "../hooks/useProfile";
+import useProfile, { DEFAULT_AVATAR } from "../hooks/useProfile";
 import useJurnalStats from "../hooks/useJurnalStats";
 import Banner from "../assets/bannerskanda.png";
 import BannerM from "../assets/bannerm.png";
@@ -45,11 +45,11 @@ function Donut({ percent, label, color }) {
   const value = Math.min(100, Math.max(0, Math.round(Number(percent) || 0)));
   return (
     <div
-      className="flex flex-col items-center gap-2 group"
+      className="flex flex-col items-center gap-1.5 sm:gap-2 group"
       role="img"
       aria-label={`${label} ${value} persen`}
     >
-      <div className="relative w-16 h-16 sm:w-20 sm:h-20 xl:w-24 xl:h-24 flex items-center justify-center transition-transform group-hover:scale-110">
+      <div className="relative w-14 h-14 sm:w-20 sm:h-20 xl:w-24 xl:h-24 flex items-center justify-center transition-transform group-hover:scale-110">
         <svg className="w-full h-full -rotate-90" viewBox="0 0 36 36" aria-hidden="true">
           <path
             className="text-slate-100"
@@ -74,7 +74,7 @@ function Donut({ percent, label, color }) {
           {value}%
         </span>
       </div>
-      <span className="text-[10px] sm:text-xs font-bold text-slate-800 tracking-wider leading-tight">{label}</span>
+      <span className="text-[9px] sm:text-xs font-bold text-slate-800 tracking-wider leading-tight text-center">{label}</span>
     </div>
   );
 }
@@ -116,9 +116,9 @@ function PenempatanCard({ penempatan }) {
           <p className="text-xs text-slate-500">Tempat PKL aktif</p>
         </div>
       </div>
-      <dl className="grid grid-cols-3 gap-4 sm:gap-8 text-xs">
+      <dl className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-8 text-xs">
         {rows.map(([k, v]) => (
-          <div key={k}>
+          <div key={k} className="flex justify-between sm:block border-b sm:border-b-0 border-slate-50 pb-1 sm:pb-0">
             <dt className="text-slate-500">{k}</dt>
             <dd className="font-semibold text-slate-800">{v}</dd>
           </div>
@@ -129,11 +129,18 @@ function PenempatanCard({ penempatan }) {
 }
 
 /* ---------- Dashboard ---------- */
+const getInitials = (name) => {
+  const parts = String(name || "Siswa").trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return "SP";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[1][0]).toUpperCase();
+};
+
 function Dashboard() {
   const { profile } = useProfile();
   const { toast, showToast } = useToast();
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [showAbsenModal, setShowAbsenModal] = useState(false);
+    const [showAbsenModal, setShowAbsenModal] = useState(false);
+  const [showClockOutModal, setShowClockOutModal] = useState(false);
 
   const {
     now,
@@ -145,6 +152,7 @@ function Dashboard() {
     weekDays,
     history,
     saveAttendance,
+    saveClockOut,
   } = useAttendance({
     schedule: scheduleFromPenempatan(profile?.penempatan),
     office: officeFromPenempatan(profile?.penempatan),
@@ -158,8 +166,8 @@ function Dashboard() {
     profile?.nama ?? profile?.name ?? profile?.namaLengkap ?? profile?.fullName ?? "";
   const penempatan = profile?.penempatan ?? null;
 
-  const handleSave = (data) => {
-    const result = saveAttendance(data);
+  const handleSave = async (data) => {
+    const result = await saveAttendance(data);
 
     if (result.ok) {
       setShowAbsenModal(false);
@@ -186,7 +194,7 @@ function Dashboard() {
   };
 
   return (
-    <div className="min-h-screen w-full bg-slate-100 font-poppins text-slate-800">
+    <div>
       {/* TOAST */}
       <div
         role="status"
@@ -202,30 +210,10 @@ function Dashboard() {
           <span className="text-xs font-medium">{toast.message}</span>
         </div>
       </div>
-
-      {/* OVERLAY MOBILE/TABLET */}
-      {isSidebarOpen && (
-        <div
-          className="fixed inset-0 bg-slate-900/40 z-30 lg:hidden backdrop-blur-sm"
-          onClick={() => setIsSidebarOpen(false)}
-        />
-      )}
-
-      <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
-
-      <div className="lg:pl-24">
-        <main className="w-full max-w-6xl mx-auto p-4 sm:p-6 lg:p-8 space-y-5 sm:space-y-6">
-          {/* HEADER */}
-          <header className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <button
-                onClick={() => setIsSidebarOpen((v) => !v)}
-                aria-label={isSidebarOpen ? "Tutup menu" : "Buka menu"}
-                aria-expanded={isSidebarOpen}
-                className="p-2 text-slate-700 hover:text-emerald-700 lg:hidden rounded-xl bg-white shadow-sm border border-slate-200 cursor-pointer transition-all active:scale-95"
-              >
-                {isSidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-              </button>
+      <div className="space-y-5 sm:space-y-6">
+          {/* HEADER DESKTOP */}
+          <header className="hidden lg:flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 sm:gap-3">
               <img
                 src={Logosipkl}
                 alt="SIPKL"
@@ -233,7 +221,7 @@ function Dashboard() {
               />
             </div>
 
-            <div className="flex items-center gap-3 sm:gap-4">
+            <div className="flex items-center gap-2.5 sm:gap-4">
               <button
                 onClick={handleBell}
                 aria-label={
@@ -241,7 +229,7 @@ function Dashboard() {
                     ? "Notifikasi: ada yang belum diisi hari ini"
                     : "Notifikasi"
                 }
-                className="relative p-2 bg-white rounded-full border border-slate-200 shadow-sm cursor-pointer hover:bg-slate-50 transition-all active:scale-95"
+                className="relative p-2.5 bg-white rounded-full border border-slate-200 shadow-sm cursor-pointer hover:bg-slate-50 transition-all active:scale-95 min-h-[44px] min-w-[44px] flex items-center justify-center shrink-0"
               >
                 <Bell className="w-5 h-5 sm:w-6 sm:h-6 text-slate-700" />
                 {(canFillToday || belumJurnal) && (
@@ -252,13 +240,9 @@ function Dashboard() {
               <button
                 onClick={() => router.visit("/profile")}
                 aria-label="Buka profil"
-                className="w-9 h-9 sm:w-11 sm:h-11 rounded-full overflow-hidden border-2 border-emerald-600 shadow-sm cursor-pointer hover:opacity-90 transition-opacity"
+                className="w-10 h-10 sm:w-11 sm:h-11 rounded-full overflow-hidden border-2 border-emerald-600 shadow-sm cursor-pointer hover:opacity-90 transition-opacity shrink-0 min-h-[44px] min-w-[44px]"
               >
-                <img
-                  src={profile?.avatar}
-                  alt=""
-                  className="w-full h-full object-cover"
-                />
+                {profile?.avatar ? <img src={profile.avatar} alt="Foto profil" className="w-full h-full object-cover" /> : <span>{getInitials(profile?.name)}</span>}
               </button>
             </div>
           </header>
@@ -284,6 +268,26 @@ function Dashboard() {
             todayRecord={todayRecord}
             isSunday={isSunday}
             onFill={() => setShowAbsenModal(true)}
+            onClockOut={() => setShowClockOutModal(true)}
+          />
+
+          <ClockOutModal
+            open={showClockOutModal}
+            todayRecord={todayRecord}
+            onClose={() => setShowClockOutModal(false)}
+            onSave={async (payload) => {
+              const result = await saveClockOut(payload);
+              if (result.ok) {
+                setShowClockOutModal(false);
+                showToast(
+                  result.early
+                    ? "Pengajuan pulang cepat terkirim dan menunggu persetujuan mentor."
+                    : "Absen pulang berhasil dicatat."
+                );
+                return;
+              }
+              showToast(result.message ?? ERROR_MESSAGES[result.reason] ?? "Gagal memproses absen pulang.");
+            }}
           />
 
           <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 sm:gap-6">
@@ -291,7 +295,7 @@ function Dashboard() {
               <AttendanceSummary now={now} weekDays={weekDays} stats={stats} />
             </div>
 
-            <section className="bg-white p-4 sm:p-6 rounded-2xl sm:rounded-3xl shadow-sm border border-slate-100 grid grid-cols-3 gap-2 sm:gap-4 items-start content-center text-center h-full">
+            <section className="bg-white p-4 sm:p-6 rounded-2xl sm:rounded-3xl shadow-sm border border-slate-100 grid grid-cols-3 gap-1 sm:gap-4 items-start content-center text-center h-full">
               <Donut percent={attendancePercent} label="ABSENSI" color="text-emerald-500" />
               <Donut percent={jurnal.harianPercent} label="JURNAL HARIAN" color="text-sky-400" />
               <Donut percent={jurnal.projectPercent} label="JURNAL PROYEK" color="text-purple-300" />
@@ -301,7 +305,6 @@ function Dashboard() {
           <PenempatanCard penempatan={penempatan} />
 
           <AttendanceHistory history={history} limit={4} />
-        </main>
       </div>
 
       <AttendanceModal

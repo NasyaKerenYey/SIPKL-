@@ -5,10 +5,30 @@ export const WEEK_LABELS = ["SEN", "SEL", "RAB", "KAM", "JUM", "SAB"];
 
 // Tailwind butuh nama class utuh, jadi ditulis lengkap di sini
 export const STATUS = {
-  HADIR: { box: "bg-emerald-100/80", badge: "bg-emerald-100 text-emerald-800", check: "text-emerald-500 fill-emerald-100" },
-  SAKIT: { box: "bg-amber-100/80", badge: "bg-amber-100 text-amber-800", check: "text-amber-500 fill-amber-100" },
-  IZIN: { box: "bg-sky-100/80", badge: "bg-sky-100 text-sky-800", check: "text-sky-500 fill-sky-100" },
-  ALPA: { box: "bg-rose-100/80", badge: "bg-rose-100 text-rose-800", check: "text-rose-500 fill-rose-100" },
+  HADIR: {
+    box: "bg-emerald-50/70 border border-emerald-200/90",
+    text: "text-emerald-700",
+    badge: "bg-emerald-100 text-emerald-800",
+    check: "text-emerald-500 fill-emerald-100",
+  },
+  SAKIT: {
+    box: "bg-amber-50/70 border border-amber-200/90",
+    text: "text-amber-700",
+    badge: "bg-amber-100 text-amber-800",
+    check: "text-amber-500 fill-amber-100",
+  },
+  IZIN: {
+    box: "bg-sky-50/70 border border-sky-200/90",
+    text: "text-sky-700",
+    badge: "bg-sky-100 text-sky-800",
+    check: "text-sky-500 fill-sky-100",
+  },
+  ALPA: {
+    box: "bg-rose-50/70 border border-rose-200/90",
+    text: "text-rose-600",
+    badge: "bg-rose-100 text-rose-800",
+    check: "text-rose-500 fill-rose-100",
+  },
 };
 
 // Aturan absensi
@@ -37,16 +57,23 @@ export const formatLongDate = (key) => {
 };
 
 // ---- Pengecil foto (supaya muat di localStorage) ----
-export const MAX_PHOTO_WIDTH = 240;
-export const PHOTO_QUALITY = 0.5;
+export const MAX_PHOTO_WIDTH = 720;
+export const PHOTO_QUALITY = 0.82;
 
 // source = <video> atau <img>
-export const resizeToDataUrl = (source, width, height) => {
+export const resizeToDataUrl = (source, width, height, { mirror = false } = {}) => {
   const scale = Math.min(1, MAX_PHOTO_WIDTH / width);
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(width * scale);
   canvas.height = Math.round(height * scale);
-  canvas.getContext("2d").drawImage(source, 0, 0, canvas.width, canvas.height);
+  const ctx = canvas.getContext("2d");
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  if (mirror) {
+    ctx.translate(canvas.width, 0);
+    ctx.scale(-1, 1);
+  }
+  ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
   return canvas.toDataURL("image/jpeg", PHOTO_QUALITY);
 };
 

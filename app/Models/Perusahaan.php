@@ -13,4 +13,9 @@ class Perusahaan extends Model
     {
         return $this->hasMany(Mentor::class);
     }
+
+    public function workSchedules(): HasMany
+    {
+        return $this->hasMany(CompanyWorkSchedule::class);
+    }
 }

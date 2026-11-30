@@ -1,3 +1,6 @@
+import { api } from "./api";
+import { getToken } from "./auth";
+
 // Data mock guru pembimbing (disimpan di localStorage), pola sama dengan mentorData.jsx.
 // Saat backend (folder /server) siap, ganti isi fungsi-fungsi export di bawah dengan pemanggilan API.
 // Nama fungsi dan bentuk return sengaja dibuat stabil supaya halaman tidak perlu diubah.
@@ -307,9 +310,394 @@ function perkaya(s) {
 }
 
 /* Hanya siswa milik guru yang login yang boleh dibaca. */
-export const getSiswaGuru = (guruId) =>
-  SISWA.filter((s) => s.guruId === guruId).map(perkaya);
+const MOCK_GURU_IDS = new Set(["g1", "g2"]);
+const liveGuruSiswa = new Map();
+const liveGuruLaporan = new Map();
+const inflightGuruSync = new Map();
+const guruCacheKey = (guruId) => `sipkl_guru_siswa_${guruId}`;
+const guruLaporanCacheKey = (guruId) => `sipkl_guru_laporan_${guruId}`;
+
+const isDbGuru = (guruId) =>
+  Boolean(guruId && !MOCK_GURU_IDS.has(guruId) && getToken() && !getToken().endsWith(".dev"));
+
+function readGuruCache(guruId) {
+  if (liveGuruSiswa.has(guruId)) return liveGuruSiswa.get(guruId);
+  try {
+    const raw = sessionStorage.getItem(guruCacheKey(guruId));
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        liveGuruSiswa.set(guruId, parsed);
+        return parsed;
+      }
+    }
+  } catch {
+    /* abaikan */
+  }
+  return null;
+}
+
+function writeGuruCache(guruId, list) {
+  liveGuruSiswa.set(guruId, list);
+  try {
+    sessionStorage.setItem(guruCacheKey(guruId), JSON.stringify(list));
+  } catch {
+    /* abaikan */
+  }
+}
+
+function readGuruLaporanCache(guruId) {
+  if (liveGuruLaporan.has(guruId)) return liveGuruLaporan.get(guruId);
+  try {
+    const raw = sessionStorage.getItem(guruLaporanCacheKey(guruId));
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        liveGuruLaporan.set(guruId, parsed);
+        return parsed;
+      }
+    }
+  } catch {
+    /* abaikan */
+  }
+  return [];
+}
+
+function writeGuruLaporanCache(guruId, list) {
+  liveGuruLaporan.set(guruId, list);
+  try {
+    sessionStorage.setItem(guruLaporanCacheKey(guruId), JSON.stringify(list));
+  } catch {
+    /* abaikan */
+  }
+}
+
+const normalizeTeacherReports = (raw) =>
+  (Array.isArray(raw) ? raw : []).map((r) => ({
+    ...r,
+    siswa: {
+      ...(r.siswa || {}),
+      id: r.penempatanId || r.siswa?.id || "",
+    },
+  }));
+
+export const isGuruInitialLoading = (guruId) =>
+  isDbGuru(guruId) && readGuruCache(guruId) === null;
+
+const mapPlacementStatusGuru = (st) => {
+  const s = String(st || "").toLowerCase();
+  if (s === "completed" || s === "selesai") return "Selesai";
+  if (s === "terminated" || s === "dihentikan") return "Dihentikan";
+  return "Aktif";
+};
+
+function buildGuruNilaiFromAssessment(asmt) {
+  const tpKeys = ["tp1", "tp2", "tp3", "tp4"];
+  if (!asmt) {
+    return {
+      assessmentId: null,
+      status: "Belum Diisi",
+      tp: { tp1: "", tp2: "", tp3: "", tp4: "" },
+      desc: { tp1: "", tp2: "", tp3: "", tp4: "" },
+      iduka: { tp1: null, tp2: null, tp3: null, tp4: null },
+      idukaDesc: { tp1: "", tp2: "", tp3: "", tp4: "" },
+      rekapTp: [],
+      rataIduka: null,
+      rataGuru: null,
+      nilaiRataRata: null,
+      terkunci: false,
+      revisi: 0,
+      aspek: [],
+    };
+  }
+  const scores = Array.isArray(asmt.scores) ? asmt.scores : [];
+  const tp = {};
+  const desc = {};
+  const iduka = {};
+  const idukaDesc = {};
+  let hasGuru = false;
+  let hasIduka = false;
+
+  for (const k of tpKeys) {
+    const gRow = scores.find(
+      (s) => s.category === k && (s.evaluator_role || s.evaluator?.role) === "guru"
+    );
+    const mRow = scores.find(
+      (s) => s.category === k && ["mentor", "admin"].includes(s.evaluator_role || s.evaluator?.role || "mentor")
+    );
+    tp[k] = gRow ? Number(gRow.score) : "";
+    desc[k] = gRow?.comment ?? "";
+    iduka[k] = mRow ? Number(mRow.score) : null;
+    idukaDesc[k] = mRow?.comment ?? "";
+    if (gRow) hasGuru = true;
+    if (mRow) hasIduka = true;
+  }
+
+  const status =
+    asmt.status === "released"
+      ? "Dirilis ke Siswa"
+      : asmt.status === "finalized"
+      ? "Final"
+      : hasGuru && hasIduka
+      ? "Lengkap (IDUKA & Guru)"
+      : hasIduka
+      ? "Menunggu Nilai Guru"
+      : hasGuru
+      ? "Menunggu Nilai IDUKA"
+      : "Belum Diisi";
+
+  return {
+    assessmentId: asmt.id,
+    status,
+    tp,
+    desc,
+    iduka,
+    idukaDesc,
+    rekapTp: Array.isArray(asmt.rekap_tp) ? asmt.rekap_tp : [],
+    rataIduka: asmt.rata_iduka ?? null,
+    rataGuru: asmt.rata_guru ?? null,
+    nilaiRataRata: asmt.nilai_rata_rata ?? asmt.calculated_total ?? null,
+    terkunci:
+      Boolean(asmt.guru_locked) ||
+      asmt.status === "finalized" ||
+      asmt.status === "released" ||
+      Number(
+        asmt.guru_revision_count ??
+          scores
+            .filter((sc) => (sc.evaluator_role || sc.evaluator?.role) === "guru")
+            .reduce((mx, sc) => Math.max(mx, Number(sc.revision_count || 0)), 0)
+      ) >= 1,
+    revisi: Number(
+      asmt.guru_revision_count ??
+        scores
+          .filter((sc) => (sc.evaluator_role || sc.evaluator?.role) === "guru")
+          .reduce((mx, sc) => Math.max(mx, Number(sc.revision_count || 0)), 0)
+    ),
+    sudahDinilaiGuru: hasGuru,
+    aspek: [],
+  };
+}
+
+function mapGuruPlacements(guruId, rawPlacements, rawJournals = [], rawAttendance = [], rawAssessments = []) {
+  return rawPlacements.map((p) => {
+    const status = mapPlacementStatusGuru(p.status);
+    const periode = {
+      mulai: p.start_date || p.pkl_period?.start_date || "2026-07-01",
+      selesai: p.end_date || p.pkl_period?.end_date || "2026-12-31",
+    };
+
+    const sum = p.attendance_summary || {};
+    const riwayatAbsen = rawAttendance
+      .filter((a) => String(a.placement_id) === String(p.id))
+      .map((a) => {
+        const ds = String(a.daily_status || "").toLowerCase();
+    const isLate = a.check_in?.status === "late" || Boolean(a.is_late);
+    const isCheckoutLate =
+      a.checkout_status === "late_attend" || Boolean(a.is_checkout_late);
+    const hasCheckIn = Boolean(a.check_in?.timestamp);
+    const label =
+      ds === "present"
+        ? !hasCheckIn
+          ? "Lupa Masuk"
+          : isLate
+          ? "Terlambat"
+          : "Tepat Waktu"
+        : ds === "sick"
+        ? "Sakit (Sah)"
+        : ds === "leave"
+        ? "Izin (Sah)"
+        : "Alpa";
+        const fmtJamWib = (ts) => {
+          if (!ts) return "-";
+          try {
+            const d = new Date(ts);
+            if (!Number.isNaN(d.getTime())) {
+              return d
+                .toLocaleTimeString("en-GB", {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                  hourCycle: "h23",
+                  timeZone: "Asia/Jakarta",
+                })
+                .slice(0, 5);
+            }
+          } catch {}
+          return String(ts).slice(11, 16) || "-";
+        };
+        return {
+          id: a.id,
+          tanggal: a.local_date || a.attendance_date || a.date || "-",
+          masuk: fmtJamWib(a.check_in?.timestamp),
+          pulang: fmtJamWib(a.check_out?.timestamp),
+          status: label,
+          isLate,
+          isCheckoutLate,
+          checkoutStatus: a.checkout_status || null,
+          lateMinutes: Number(a.late_minutes || 0),
+          checkoutLateMinutes: Number(a.checkout_late_minutes || 0),
+          photo: a.photo_url || a.evidence_url || (a.evidence_id ? `/api/files/${a.evidence_id}` : null),
+          checkOutPhoto:
+            a.checkout_photo_url ||
+            (a.checkout_evidence_id ? `/api/files/${a.checkout_evidence_id}` : null),
+          checkInGps: a.check_in
+            ? {
+                lat: a.check_in.latitude,
+                lng: a.check_in.longitude,
+                distanceMeters: a.check_in.distance_meters,
+              }
+            : null,
+          checkOutGps: a.check_out
+            ? {
+                lat: a.check_out.latitude,
+                lng: a.check_out.longitude,
+                distanceMeters: a.check_out.distance_meters,
+              }
+            : null,
+          note: a.mentor_note || "",
+        };
+      });
+
+    const jurnalSiswa = rawJournals.filter(
+      (j) => String(j.placement_id) === String(p.id)
+    );
+    const disetujuiCount = jurnalSiswa.length
+      ? jurnalSiswa.filter((j) => j.status === "approved").length
+      : Math.max(0, (p.total_journals_count ?? 0) - (p.pending_journals_count ?? 0));
+    const menungguCount = jurnalSiswa.length
+      ? jurnalSiswa.filter((j) => j.status === "pending").length
+      : p.pending_journals_count ?? 0;
+
+    const absensi = {
+      riwayat: riwayatAbsen,
+      ringkasan: {
+        hadir: sum.hadir ?? 0,
+        terlambat: riwayatAbsen.filter((r) => r.status === "Terlambat").length,
+        sakit: sum.sakit ?? 0,
+        izin: sum.izin ?? 0,
+        alpa: sum.alpha ?? 0,
+      },
+    };
+
+    const perhatian = [];
+    if (status === "Aktif") {
+      if (absensi.ringkasan.alpa > 0) perhatian.push(`${absensi.ringkasan.alpa}x alpa`);
+      if (absensi.ringkasan.terlambat >= 2) perhatian.push(`${absensi.ringkasan.terlambat}x terlambat`);
+      if (menungguCount >= 3) perhatian.push(`${menungguCount} jurnal belum diverifikasi`);
+    }
+
+    return {
+      id: String(p.id),
+      placementId: p.id,
+      siswaId: p.siswa_id,
+      nama: p.siswa?.nama || "Siswa PKL",
+      nisn: p.siswa?.nis || "-",
+      kelas: p.siswa?.jurusan || "XII",
+      foto: p.siswa?.foto || "",
+      guruId,
+      perusahaan: {
+        nama: p.perusahaan?.nama || "-",
+        alamat: p.perusahaan?.alamat || "-",
+        kota: "",
+      },
+      mentor: {
+        nama: p.mentor?.nama || "-",
+        telp: p.mentor?.no_telp || "-",
+      },
+      periode,
+      status,
+      absensi,
+      jurnal: {
+        disetujui: disetujuiCount,
+        menunggu: menungguCount,
+        terbaru: jurnalSiswa.slice(0, 5).map((j) => ({
+          tanggal: j.local_date || j.journal_date || j.date || "-",
+          kegiatan: j.description || j.activity || j.title || "-",
+          status: j.status === "approved" ? "Disetujui" : "Menunggu",
+        })),
+      },
+      nilai: buildGuruNilaiFromAssessment(rawAssessments.find((a) => String(a.placement_id) === String(p.id))),
+      perhatian,
+      progress: progressPkl(periode, status),
+    };
+  });
+}
+
+export async function syncGuruFromApi(guruId) {
+  if (!isDbGuru(guruId)) return false;
+  if (inflightGuruSync.has(guruId)) return inflightGuruSync.get(guruId);
+
+  const task = (async () => {
+    // Tahap 1: Ambil placements & reports dulu agar dashboard, daftar siswa, & laporan langsung muncul
+    const [pRes, rRes] = await Promise.all([
+      api("/api/teacher/placements"),
+      api("/api/teacher/reports").catch(() => ({ ok: false })),
+    ]);
+    if (!pRes.ok) return false;
+
+    const rawPlacements = Array.isArray(pRes.data?.data)
+      ? pRes.data.data
+      : Array.isArray(pRes.data)
+      ? pRes.data
+      : [];
+
+    if (rRes?.ok) {
+      const rawReports = Array.isArray(rRes.data?.data)
+        ? rRes.data.data
+        : Array.isArray(rRes.data)
+        ? rRes.data
+        : [];
+      writeGuruLaporanCache(guruId, normalizeTeacherReports(rawReports));
+    }
+
+    writeGuruCache(guruId, mapGuruPlacements(guruId, rawPlacements));
+    notify();
+
+    // Tahap 2: Lengkapi detail jurnal, absensi, & penilaian 4 TP di latar belakang
+    const [jRes, aRes, asmtRes] = await Promise.all([
+      api("/api/teacher/journals").catch(() => ({ ok: false })),
+      api("/api/teacher/attendance").catch(() => ({ ok: false })),
+      api("/api/teacher/assessments").catch(() => ({ ok: false })),
+    ]);
+
+    const rawJournals = Array.isArray(jRes?.data?.data)
+      ? jRes.data.data
+      : Array.isArray(jRes?.data)
+      ? jRes.data
+      : [];
+    const rawAttendance = Array.isArray(aRes?.data?.data)
+      ? aRes.data.data
+      : Array.isArray(aRes?.data)
+      ? aRes.data
+      : [];
+    const rawAssessments = Array.isArray(asmtRes?.data?.data)
+      ? asmtRes.data.data
+      : Array.isArray(asmtRes?.data)
+      ? asmtRes.data
+      : [];
+
+    writeGuruCache(
+      guruId,
+      mapGuruPlacements(guruId, rawPlacements, rawJournals, rawAttendance, rawAssessments)
+    );
+    notify();
+    return true;
+  })().finally(() => {
+    inflightGuruSync.delete(guruId);
+  });
+
+  inflightGuruSync.set(guruId, task);
+  return task;
+}
+
+export const getSiswaGuru = (guruId) => {
+  if (isDbGuru(guruId)) return readGuruCache(guruId) || [];
+  return SISWA.filter((s) => s.guruId === guruId).map(perkaya);
+};
+
 export const getSiswaById = (guruId, siswaId) => {
+  if (isDbGuru(guruId)) {
+    return (readGuruCache(guruId) || []).find((x) => String(x.id) === String(siswaId)) || null;
+  }
   const s = SISWA.find((x) => x.id === siswaId && x.guruId === guruId);
   return s ? perkaya(s) : null;
 };
@@ -317,7 +705,7 @@ export const getSiswaById = (guruId, siswaId) => {
 /* --------------------------------- LAPORAN --------------------------------- */
 // Alur status (dari flow mentor):
 // Baru -> (guru hubungi siswa) -> [Perlu data tambahan -> mentor kirim -> Baru] -> Menunggu admin -> Disetujui / Ditolak / Selesai (oleh admin)
-export const STATUS_KEPUTUSAN = ["Disetujui", "Ditolak", "Selesai"];
+export const STATUS_KEPUTUSAN = ["Disetujui", "Ditolak", "Disetujui admin", "Ditolak admin", "Selesai"];
 export const REKOMENDASI = [
   { value: "Setujui", label: "Mendukung laporan mentor" },
   { value: "Tolak", label: "Tidak mendukung laporan mentor" },
@@ -419,6 +807,9 @@ const LAPORAN_SEED = [
 const loadLaporan = () => read(K_LAPORAN, LAPORAN_SEED);
 
 export function getLaporanGuru(guruId) {
+  if (isDbGuru(guruId)) {
+    return readGuruLaporanCache(guruId);
+  }
   const milik = new Set(
     SISWA.filter((s) => s.guruId === guruId).map((s) => s.id),
   );
@@ -447,6 +838,23 @@ function mutasi(guruId, laporanId, fn) {
 }
 
 export function catatHubungiSiswa(guruId, laporanId, catatan) {
+  if (isDbGuru(guruId)) {
+    if (!minLen(catatan)) return { ok: false, error: "Catatan minimal 10 karakter." };
+    const list = readGuruLaporanCache(guruId).map((item) =>
+      String(item.id) === String(laporanId)
+        ? {
+            ...item,
+            timeline: [
+              ...(item.timeline || []),
+              { waktu: now(), oleh: "Guru", tipe: "hubungi_siswa", teks: catatan.trim() },
+            ],
+          }
+        : item
+    );
+    writeGuruLaporanCache(guruId, list);
+    notify();
+    return { ok: true };
+  }
   return mutasi(guruId, laporanId, (l) => {
     if (l.status !== "Baru")
       return {
@@ -470,7 +878,26 @@ export function catatHubungiSiswa(guruId, laporanId, catatan) {
   });
 }
 
-export function mintaDataTambahan(guruId, laporanId, pertanyaan) {
+export async function mintaDataTambahan(guruId, laporanId, pertanyaan) {
+  if (isDbGuru(guruId)) {
+    if (!minLen(pertanyaan)) return { ok: false, error: "Permintaan minimal 10 karakter." };
+    const res = await api(`/api/teacher/reports/${laporanId}/request-data`, {
+      method: "POST",
+      body: { pertanyaan: pertanyaan.trim() },
+    });
+    if (!res.ok) {
+      return { ok: false, error: res.data?.message || "Gagal meminta data tambahan." };
+    }
+    if (res.data?.data) {
+      const updated = normalizeTeacherReports([res.data.data])[0];
+      const next = readGuruLaporanCache(guruId).map((item) =>
+        String(item.id) === String(laporanId) ? updated : item
+      );
+      writeGuruLaporanCache(guruId, next);
+      notify();
+    }
+    return { ok: true };
+  }
   return mutasi(guruId, laporanId, (l) => {
     if (l.status !== "Baru")
       return {
@@ -497,7 +924,28 @@ export function mintaDataTambahan(guruId, laporanId, pertanyaan) {
   });
 }
 
-export function teruskanKeAdmin(guruId, laporanId, { rekomendasi, catatan }) {
+export async function teruskanKeAdmin(guruId, laporanId, { rekomendasi, catatan }) {
+  if (isDbGuru(guruId)) {
+    const opsi = REKOMENDASI.find((r) => r.value === rekomendasi);
+    if (!opsi) return { ok: false, error: "Pilih salah satu rekomendasi." };
+    if (!minLen(catatan)) return { ok: false, error: "Catatan rekomendasi minimal 10 karakter." };
+    const res = await api(`/api/teacher/reports/${laporanId}/forward`, {
+      method: "POST",
+      body: { rekomendasi, catatan: catatan.trim() },
+    });
+    if (!res.ok) {
+      return { ok: false, error: res.data?.message || "Gagal meneruskan laporan ke admin." };
+    }
+    if (res.data?.data) {
+      const updated = normalizeTeacherReports([res.data.data])[0];
+      const next = readGuruLaporanCache(guruId).map((item) =>
+        String(item.id) === String(laporanId) ? updated : item
+      );
+      writeGuruLaporanCache(guruId, next);
+      notify();
+    }
+    return { ok: true };
+  }
   return mutasi(guruId, laporanId, (l) => {
     if (l.status !== "Baru")
       return {
@@ -600,3 +1048,48 @@ export const fmtWaktu = (iso) =>
         minute: "2-digit",
       })
     : "-";
+
+export async function saveNilaiGuru(guruId, placementId, values) {
+  const tpKeys = ["tp1", "tp2", "tp3", "tp4"];
+  const body = {};
+  for (const k of tpKeys) {
+    const raw = String(values[k] ?? "").trim();
+    const num = Number(raw);
+    if (raw === "" || !Number.isInteger(num) || num < 0 || num > 100) {
+      return { ok: false, error: "Semua skor Tujuan Pembelajaran (TP 1 - TP 4) wajib berupa angka bulat 0 sampai 100." };
+    }
+    body[k] = {
+      score: num,
+      comment: String(values[`desc_${k}`] ?? "").trim() || null,
+    };
+  }
+
+  if (!isDbGuru(guruId)) {
+    return { ok: false, error: "Simpan nilai hanya tersedia untuk akun guru terhubung database." };
+  }
+
+  const siswa = getSiswaById(guruId, placementId);
+  let assessmentId = siswa?.nilai?.assessmentId;
+  if (!assessmentId) {
+    const aRes = await api(`/api/teacher/placements/${placementId}/assessment`);
+    assessmentId = aRes.data?.data?.id;
+  }
+  if (!assessmentId) {
+    return { ok: false, error: "Gagal menyiapkan data penilaian siswa." };
+  }
+
+  const putRes = await api(`/api/teacher/assessments/${assessmentId}/scores/academic`, {
+    method: "PUT",
+    body,
+  });
+
+  if (!putRes.ok) {
+    return {
+      ok: false,
+      error: putRes.data?.message || "Gagal menyimpan nilai Guru Pembimbing.",
+    };
+  }
+
+  await syncGuruFromApi(guruId);
+  return { ok: true };
+}
