@@ -190,6 +190,7 @@ export default function GuruProfil() {
   const [palet, setPalet] = useState(false);
   const [telp, setTelp] = useState("");
   const [galat, setGalat] = useState("");
+  const [savingTelp, setSavingTelp] = useState(false);
   const [tinggiKiri, setTinggiKiri] = useState(0);
   const fileRef = useRef(null);
   const kiriRef = useRef(null);
@@ -270,13 +271,34 @@ export default function GuruProfil() {
     setEdit(true);
   };
 
-  const simpanEdit = (e) => {
+  const simpanEdit = async (e) => {
     e.preventDefault();
+    if (savingTelp) return;
     const formatted = formatWaOtomatis(telp).trim();
     const localDigits = formatted.replace(/\D/g, "").replace(/^62/, "");
     if (localDigits.length < 8 || localDigits.length > 13) {
       return setGalat("Masukkan nomor WhatsApp yang valid (8-13 digit setelah +62).");
     }
+
+    const token = getToken();
+    if (token && !token.endsWith(".dev")) {
+      setSavingTelp(true);
+      try {
+        const res = await api("/api/v1/profile", {
+          method: "PATCH",
+          body: { no_telp: formatted },
+        });
+        if (!res.ok) {
+          return setGalat(res.data?.message || "Gagal menyimpan nomor WhatsApp ke server.");
+        }
+        if (res.data?.data) {
+          setSession(token, res.data.data);
+        }
+      } finally {
+        setSavingTelp(false);
+      }
+    }
+
     if (simpan({ telp: formatted })) {
       setEdit(false);
       show("Nomor WhatsApp diperbarui.");
