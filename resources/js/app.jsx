@@ -8,7 +8,6 @@ import GuruLayout from "./component/layout/GuruLayout";
 import AdminGuard from "./component/AdminGuard";
 import AdminLayout from "./component/layout/AdminLayout";
 import StudentLayout from "./component/layout/StudentLayout";
-import Footer from "./component/layout/Footer";
 
 const NAMA_APP = "SIPKL SMKN 2 Pekanbaru";
 
@@ -62,7 +61,6 @@ const LANDING_LAYOUT = (page) => (
     <>
         <PageTitleSync />
         {page}
-        <Footer />
     </>
 );
 
