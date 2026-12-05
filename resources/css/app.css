@@ -1,8 +1,19 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&display=swap');
 @import "tailwindcss";
 
 @theme {
-  --font-sans: 'Poppins', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Plus Jakarta Sans', 'Poppins', ui-sans-serif, system-ui, sans-serif;
+  --font-jakarta: 'Plus Jakarta Sans', sans-serif;
   --font-poppins: 'Poppins', sans-serif;
+  --color-brand-green: #1B5E3A;
+  --color-brand-green-deep: #0E3B2C;
+  --color-brand-yellow: #F5E000;
+  --color-brand-yellow-soft: #FEF9C3;
+  --color-brand-ink: #12271F;
+  --color-brand-body: #5B6B63;
+  --color-brand-muted: #87948D;
+  --color-brand-line: #E1E6E2;
+  --color-brand-canvas: #F6F7F4;
   --color-bgpink: #e584a9;
   --color-greenmat: #3e7e69;
   --color-grayblek: #2c2c2c;

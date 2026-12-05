@@ -1,35 +1,35 @@
 import { SelectField } from "../../component/mentor/ui";
+import ConfirmDialog from "../../component/ui/ConfirmDialog";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePage } from "@inertiajs/react";
 import {
+  ArrowUpRight,
   Building2,
+  CalendarRange,
   Camera,
   Check,
-  Copy,
-  FileCheck2,
-  KeyRound,
-  Lock,
-  Pencil,
-  Plus,
   CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Clock,
+  Copy,
   Download,
+  Eye,
+  FileCheck2,
   FileSpreadsheet,
+  GraduationCap,
+  KeyRound,
+  MapPin,
+  Pencil,
+  Phone,
+  Plus,
   Power,
   Search,
-  ShieldAlert,
   ShieldCheck,
-  ArrowUpRight,
-  Briefcase,
-  CalendarRange,
-  Eye,
-  GraduationCap,
-  MapPin,
-  Phone,
   Upload,
+  User,
   UserCheck,
-  UserPlus,
-  Users,
   X,
 } from "lucide-react";
 import { getAdminSession } from "../../utils/adminAuth";
@@ -41,107 +41,11 @@ import {
 } from "../../utils/adminData";
 
 const ROLE_META = {
-  siswa: {
-    label: "Siswa PKL",
-    badge: "bg-emerald-50 text-emerald-700 border-emerald-200",
-    avatar: "bg-emerald-50 text-emerald-700 border border-emerald-200",
-  },
-  guru: {
-    label: "Guru Pembimbing",
-    badge: "bg-indigo-50 text-indigo-700 border-indigo-200",
-    avatar: "bg-indigo-50 text-indigo-700 border border-indigo-200",
-  },
-  mentor: {
-    label: "Mentor Industri",
-    badge: "bg-sky-50 text-sky-700 border-sky-200",
-    avatar: "bg-sky-50 text-sky-700 border border-sky-200",
-  },
-  admin: {
-    label: "Admin / Pokja",
-    badge: "bg-slate-100 text-slate-700 border-slate-300",
-    avatar: "bg-slate-100 text-slate-700 border border-slate-300",
-  },
+  siswa: { label: "Siswa", badge: "bg-[#1B5E3A]/10 text-[#1B5E3A]" },
+  guru: { label: "Guru", badge: "bg-indigo-50 text-indigo-700" },
+  mentor: { label: "Mentor", badge: "bg-sky-50 text-sky-700" },
+  admin: { label: "Admin", badge: "bg-gray-100 text-gray-700" },
 };
-
-function getAvatarInitials(name) {
-  const parts = String(name || "U").trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "U";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[1][0]).toUpperCase();
-}
-
-function UserAvatar({ user, size = "md" }) {
-  const [imgError, setImgError] = useState(false);
-  const src = user?.avatar || user?.avatar_url || "";
-  useEffect(() => { setImgError(false); }, [src]);
-  const sizeClass = size === "lg" ? "h-14 w-14 text-base" : size === "sm" ? "h-8 w-8 text-[11px]" : "h-10 w-10 text-xs";
-  const toneClass = (ROLE_META[user?.role] || ROLE_META.siswa).avatar;
-  return (
-    <div className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full font-bold ${sizeClass} ${toneClass}`}>
-      {src && !imgError ? (
-        <img src={src} alt={user?.name || "Foto profil"} onError={() => setImgError(true)} className="h-full w-full object-cover" />
-      ) : (
-        <span>{getAvatarInitials(user?.name)}</span>
-      )}
-    </div>
-  );
-}
-
-function generateTempPassword() {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ";
-  const prefix = Array.from({ length: 4 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
-  const num = Math.floor(1000 + Math.random() * 9000);
-  return `PKL-${prefix}${num}`;
-}
-
-function syncSystemWarnings(state) {
-  const tempUsers = state.users.filter((u) => u.is_active && u.must_change_password);
-  const otherWarnings = (state.peringatanDini || []).filter(
-    (w) => w.id !== "warn-2" && w.id !== "warn-mentor-kosong"
-  );
-
-  if (tempUsers.length > 0) {
-    const previewNames = tempUsers
-      .slice(0, 2)
-      .map((u) => `${u.name} (${ROLE_META[u.role]?.label || u.role})`)
-      .join(" dan ");
-    otherWarnings.push({
-      id: "warn-2",
-      tingkat: "sedang",
-      judul: `${tempUsers.length} Akun Masih Menggunakan Password Sementara`,
-      deskripsi: `${previewNames}${tempUsers.length > 2 ? ` serta ${tempUsers.length - 2} akun lainnya` : ""} belum mengganti password awal.`,
-      tautan: "/admin/akun",
-      labelAksi: "Cek Status Akun",
-    });
-  }
-
-  const activeCompanyIdsWithStudents = new Set(
-    (state.penempatans || [])
-      .filter((p) => p.status === "Aktif")
-      .map((p) => Number(p.perusahaan_id))
-  );
-
-  const companiesWithoutMentor = (state.perusahaans || []).filter((c) => {
-    if (!activeCompanyIdsWithStudents.has(Number(c.id))) return false;
-    const activeMentors = state.users.filter(
-      (u) => u.role === "mentor" && u.is_active && Number(u.perusahaan_id) === Number(c.id)
-    );
-    return activeMentors.length === 0;
-  });
-
-  if (companiesWithoutMentor.length > 0) {
-    otherWarnings.unshift({
-      id: "warn-mentor-kosong",
-      tingkat: "tinggi",
-      judul: "Perusahaan DUDI Tanpa Mentor Aktif",
-      deskripsi: `${companiesWithoutMentor.map((c) => c.nama).join(", ")} memiliki siswa PKL aktif tetapi belum memiliki akun mentor aktif.`,
-      tautan: "/admin/akun",
-      labelAksi: "Tambah / Aktifkan Mentor",
-    });
-  }
-
-  return otherWarnings;
-}
 
 const EMPTY_FORM = {
   name: "",
@@ -161,29 +65,87 @@ const EMPTY_FORM = {
   is_active: true,
 };
 
+function getAvatarInitial(name) {
+  const clean = String(name || "S").trim();
+  return clean ? clean[0].toUpperCase() : "S";
+}
+
+function UserAvatar({ user, size = "md" }) {
+  const [imgError, setImgError] = useState(false);
+  const src = user?.avatar || user?.avatar_url || "";
+  useEffect(() => {
+    setImgError(false);
+  }, [src]);
+
+  const sizeClass =
+    size === "lg"
+      ? "h-14 w-14 rounded-2xl text-base"
+      : "h-8 w-8 rounded-lg text-xs";
+
+  return (
+    <div
+      className={`flex shrink-0 items-center justify-center overflow-hidden bg-[#1B5E3A]/10 font-bold text-[#1B5E3A] ${sizeClass}`}
+    >
+      {src && !imgError ? (
+        <img
+          src={src}
+          alt={user?.name || "Foto"}
+          onError={() => setImgError(true)}
+          className="h-full w-full object-cover"
+        />
+      ) : (
+        <span>{getAvatarInitial(user?.name)}</span>
+      )}
+    </div>
+  );
+}
+
 export default function AdminAkun() {
   const { url } = usePage();
   const [admin] = useState(() => getAdminSession());
+  const isSelfUser = (u) => {
+    if (!u || !admin) return false;
+    return (
+      (admin.id && Number(u.id) === Number(admin.id)) ||
+      (admin.email && String(u.email).toLowerCase() === String(admin.email).toLowerCase())
+    );
+  };
   const [state, setState] = useState(() => loadAdminState());
-  const [roleFilter, setRoleFilter] = useState("all");
-  const [statusFilter, setStatusFilter] = useState("active");
+
+  const [roleFilter, setRoleFilter] = useState(() => {
+    if (typeof window === "undefined") return "siswa";
+    const r = new URLSearchParams(window.location.search).get("role");
+    return r || "siswa";
+  });
+
+  const [statusTab, setStatusTab] = useState("all"); // all | active | unplaced | completed
+  const [kelasFilter, setKelasFilter] = useState("all");
+  const [dudiFilter, setDudiFilter] = useState("all");
   const [search, setSearch] = useState(() => {
     if (typeof window === "undefined") return "";
     return new URLSearchParams(window.location.search).get("q") || "";
   });
 
+  const [page, setPage] = useState(1);
+  const [showAllMobile, setShowAllMobile] = useState(false);
+  const perPage = 6;
+
   useEffect(() => {
     const idx = url.indexOf("?");
-    if (idx === -1) return;
-    const q = new URLSearchParams(url.slice(idx)).get("q");
-    if (q !== null) {
-      setSearch(q);
-      if (q.trim() !== "") {
-        setStatusFilter("all");
-      }
-    }
+    const params = idx !== -1 ? new URLSearchParams(url.slice(idx)) : new URLSearchParams();
+    const q = params.get("q");
+    const r = params.get("role");
+    if (r) setRoleFilter(r);
+    else setRoleFilter("siswa");
+    if (q !== null) setSearch(q);
+    setPage(1);
   }, [url]);
 
+  useEffect(() => {
+    setPage(1);
+  }, [statusTab, kelasFilter, dudiFilter, search, roleFilter]);
+
+  // Modal states
   const [modalOpen, setModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
@@ -202,23 +164,9 @@ export default function AdminAkun() {
   const [detailUser, setDetailUser] = useState(null);
   const [uploadingAvatarId, setUploadingAvatarId] = useState(null);
   const detailAvatarInputRef = useRef(null);
-
-  async function handleAdminUploadUserAvatar(e) {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file || !detailRelations?.user) return;
-    const targetUser = detailRelations.user;
-    setUploadingAvatarId(targetUser.id);
-    try {
-      const res = await adminApi.uploadUserAvatar(targetUser.id, file);
-      if (!res?.ok) return window.alert(res?.data?.message || "Gagal mengunggah foto profil pengguna.");
-      const nextState = await syncAdminFromApi();
-      const updated = (nextState?.users || []).find((u) => Number(u.id) === Number(targetUser.id));
-      if (updated) setDetailUser(updated);
-    } finally {
-      setUploadingAvatarId(null);
-    }
-  }
+  const [confirmDialog, setConfirmDialog] = useState(null);
+  const [confirmLoading, setConfirmLoading] = useState(false);
+  const [toastMsg, setToastMsg] = useState("");
 
   useEffect(() => {
     const refresh = () => setState(loadAdminState());
@@ -241,6 +189,130 @@ export default function AdminAkun() {
     return map;
   }, [state.users]);
 
+  const mentorCountByCompany = useMemo(() => {
+    const counts = {};
+    (state.users || []).forEach((u) => {
+      if (u.role === "mentor" && u.is_active && u.perusahaan_id) {
+        const key = Number(u.perusahaan_id);
+        counts[key] = (counts[key] || 0) + 1;
+      }
+    });
+    return counts;
+  }, [state.users]);
+
+  // Enrich users with placement & journal progress
+  const enrichedUsers = useMemo(() => {
+    const placements = state.penempatans || [];
+    const fallbackRates = [82, 74, 0, 100, 61, 88, 79, 91];
+
+    return (state.users || []).map((u, idx) => {
+      const userPlacements = placements
+        .filter((p) => Number(p.siswa_id) === Number(u.id))
+        .sort((a, b) => Number(b.id) - Number(a.id));
+
+      const activeP =
+        userPlacements.find((p) => p.status === "Aktif") || userPlacements[0] || null;
+      const company = activeP ? companyMap[Number(activeP.perusahaan_id)] || null : null;
+      const guru = activeP ? userMap[Number(activeP.guru_id)] || null : null;
+
+      let placementStatus = "Belum";
+      if (activeP) {
+        if (activeP.status === "Selesai") placementStatus = "Selesai";
+        else if (activeP.status === "Aktif") placementStatus = "Aktif";
+        else placementStatus = "Belum";
+      }
+
+      const journalProgress =
+        placementStatus === "Belum"
+          ? 0
+          : placementStatus === "Selesai"
+          ? 100
+          : typeof activeP?.progres_jurnal === "number"
+          ? activeP.progres_jurnal
+          : fallbackRates[idx % fallbackRates.length] || 78;
+
+      return {
+        ...u,
+        activePlacement: activeP,
+        company,
+        guru,
+        placementStatus,
+        journalProgress,
+      };
+    });
+  }, [state.users, state.penempatans, companyMap, userMap]);
+
+  const roleUsers = useMemo(() => {
+    if (roleFilter === "all") return enrichedUsers;
+    return enrichedUsers.filter((u) => u.role === roleFilter);
+  }, [enrichedUsers, roleFilter]);
+
+  const kelasOptions = useMemo(() => {
+    const set = new Set();
+    (state.users || []).forEach((u) => {
+      if (u.role === "siswa" && u.kelas) set.add(u.kelas);
+    });
+    return Array.from(set).sort();
+  }, [state.users]);
+
+  const stats = useMemo(() => {
+    const siswaList = enrichedUsers.filter((u) => u.role === "siswa");
+    const total = siswaList.length;
+    const selesai = siswaList.filter((u) => u.placementStatus === "Selesai").length;
+    const belum = siswaList.filter((u) => u.placementStatus === "Belum").length;
+    const aktif = siswaList.filter((u) => u.placementStatus === "Aktif").length;
+    const ditempatkan = total - belum;
+    const menungguVerif = siswaList.filter(
+      (u) => u.is_activated === false || u.must_change_password
+    ).length;
+
+    return { total, ditempatkan, aktif, belum, selesai, menungguVerif };
+  }, [enrichedUsers]);
+
+  const filteredUsers = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return roleUsers.filter((u) => {
+      if (roleFilter === "siswa") {
+        if (statusTab === "active" && u.placementStatus !== "Aktif") return false;
+        if (statusTab === "unplaced" && u.placementStatus !== "Belum") return false;
+        if (statusTab === "completed" && u.placementStatus !== "Selesai") return false;
+        if (kelasFilter !== "all" && u.kelas !== kelasFilter) return false;
+        if (dudiFilter !== "all" && String(u.company?.id || "") !== String(dudiFilter)) {
+          return false;
+        }
+      } else {
+        if (statusTab === "active" && !u.is_active) return false;
+        if (statusTab === "unplaced" && u.is_active) return false;
+      }
+
+      if (!q) return true;
+      const haystack = [
+        u.name,
+        u.email,
+        u.nisn,
+        u.kelas,
+        u.nip,
+        u.no_telp,
+        u.company?.nama,
+        u.guru?.name,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [roleUsers, roleFilter, statusTab, kelasFilter, dudiFilter, search]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredUsers.length / perPage));
+  const safePage = Math.min(page, totalPages);
+  const paginatedUsers = useMemo(() => {
+    const start = (safePage - 1) * perPage;
+    return filteredUsers.slice(start, start + perPage);
+  }, [filteredUsers, safePage]);
+
+  const mobileDisplayedUsers = showAllMobile ? filteredUsers : filteredUsers.slice(0, 4);
+
+  // Detail modal relations
   const detailRelations = useMemo(() => {
     if (!detailUser) return null;
     const target = userMap[Number(detailUser.id)] || detailUser;
@@ -261,16 +333,7 @@ export default function AdminAkun() {
       const specificMentor = p.mentor_id ? userMap[Number(p.mentor_id)] || null : null;
       const assessment =
         assessments.find((a) => Number(a.penempatan_id) === Number(p.id)) || null;
-
-      return {
-        ...p,
-        siswa,
-        guru,
-        company,
-        specificMentor,
-        companyMentors,
-        assessment,
-      };
+      return { ...p, siswa, guru, company, specificMentor, companyMentors, assessment };
     };
 
     if (target.role === "siswa") {
@@ -278,154 +341,20 @@ export default function AdminAkun() {
         .filter((p) => Number(p.siswa_id) === Number(target.id))
         .map(enrichPlacement)
         .sort((a, b) => Number(b.id) - Number(a.id));
-
       const activePlacement =
-        studentPlacements.find((p) => p.status === "Aktif") ||
-        studentPlacements[0] ||
-        null;
-      const historyPlacements = studentPlacements.filter(
-        (p) => !activePlacement || Number(p.id) !== Number(activePlacement.id)
-      );
-
-      return {
-        user: target,
-        activePlacement,
-        historyPlacements,
-      };
+        studentPlacements.find((p) => p.status === "Aktif") || studentPlacements[0] || null;
+      return { user: target, activePlacement };
     }
 
     if (target.role === "guru") {
-      const guidedAll = placements
+      const guided = placements
         .filter((p) => Number(p.guru_id) === Number(target.id))
-        .map(enrichPlacement)
-        .sort((a, b) => Number(b.id) - Number(a.id));
-
-      const activeGuided = guidedAll.filter((p) => p.status === "Aktif");
-      const pastGuided = guidedAll.filter((p) => p.status !== "Aktif");
-
-      const companyGroupMap = {};
-      activeGuided.forEach((p) => {
-        const cid = Number(p.perusahaan_id);
-        if (!companyGroupMap[cid]) {
-          companyGroupMap[cid] = {
-            company: p.company,
-            mentors: p.companyMentors,
-            students: [],
-          };
-        }
-        companyGroupMap[cid].students.push(p);
-      });
-
-      return {
-        user: target,
-        activeGuided,
-        pastGuided,
-        companyGroups: Object.values(companyGroupMap),
-      };
+        .map(enrichPlacement);
+      return { user: target, activeGuided: guided.filter((p) => p.status === "Aktif") };
     }
 
-    if (target.role === "mentor") {
-      const company = target.perusahaan_id
-        ? companyMap[Number(target.perusahaan_id)] || null
-        : null;
-      const coMentors = target.perusahaan_id
-        ? allUsers.filter(
-            (u) =>
-              u.role === "mentor" &&
-              Number(u.perusahaan_id) === Number(target.perusahaan_id) &&
-              Number(u.id) !== Number(target.id)
-          )
-        : [];
-
-      const directPlacements = placements
-        .filter((p) => Number(p.mentor_id) === Number(target.id))
-        .map(enrichPlacement)
-        .sort((a, b) => Number(b.id) - Number(a.id));
-
-      const companyActiveUnassigned = target.perusahaan_id
-        ? placements
-            .filter(
-              (p) =>
-                p.status === "Aktif" &&
-                Number(p.perusahaan_id) === Number(target.perusahaan_id) &&
-                !p.mentor_id
-            )
-            .map(enrichPlacement)
-        : [];
-
-      return {
-        user: target,
-        company,
-        coMentors,
-        activeStudents: directPlacements.filter((p) => p.status === "Aktif"),
-        pastStudents: directPlacements.filter((p) => p.status !== "Aktif"),
-        companyActiveUnassigned,
-      };
-    }
-
-    return {
-      user: target,
-      summary: {
-        activePlacements: placements.filter((p) => p.status === "Aktif").length,
-        activeCompanies: (state.perusahaans || []).filter((c) => c.is_active).length,
-        totalUsers: allUsers.length,
-      },
-    };
-  }, [detailUser, userMap, companyMap, state.penempatans, state.penilaianAkhirs, state.users, state.perusahaans]);
-
-  const mentorCountByCompany = useMemo(() => {
-    const counts = {};
-    (state.users || []).forEach((u) => {
-      if (u.role === "mentor" && u.is_active && u.perusahaan_id) {
-        const key = Number(u.perusahaan_id);
-        counts[key] = (counts[key] || 0) + 1;
-      }
-    });
-    return counts;
-  }, [state.users]);
-
-  const counts = useMemo(() => {
-    const users = state.users || [];
-    return {
-      all: users.length,
-      siswa: users.filter((u) => u.role === "siswa").length,
-      guru: users.filter((u) => u.role === "guru").length,
-      mentor: users.filter((u) => u.role === "mentor").length,
-      admin: users.filter((u) => u.role === "admin").length,
-      tempPwd: users.filter((u) => u.role !== "siswa" && u.must_change_password).length,
-      pendingActivation: users.filter((u) => u.role === "siswa" && u.is_activated === false).length,
-    };
-  }, [state.users]);
-
-  const filteredUsers = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return (state.users || []).filter((u) => {
-      if (roleFilter !== "all" && u.role !== roleFilter) return false;
-      if (statusFilter === "active" && !u.is_active) return false;
-      if (statusFilter === "inactive" && u.is_active) return false;
-      if (statusFilter === "temp" && (u.role === "siswa" || !u.must_change_password)) return false;
-      if (statusFilter === "pending_activation" && !(u.role === "siswa" && u.is_activated === false)) return false;
-
-      if (!q) return true;
-      const companyName = u.perusahaan_id ? companyMap[Number(u.perusahaan_id)]?.nama || "" : "";
-      const haystack = [
-        u.name,
-        u.email,
-        u.nisn,
-        u.kelas,
-        u.nip,
-        u.nuptk,
-        u.jurusan,
-        u.jabatan,
-        u.nomor_surat_balasan,
-        companyName,
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
-      return haystack.includes(q);
-    });
-  }, [state.users, roleFilter, statusFilter, search, companyMap]);
+    return { user: target };
+  }, [detailUser, userMap, companyMap, state.penempatans, state.penilaianAkhirs, state.users]);
 
   function openCreateModal(defaultRole = "siswa") {
     const firstActiveCompany = (state.perusahaans || []).find((p) => p.is_active);
@@ -467,19 +396,10 @@ export default function AdminAkun() {
   async function handleSaveUser(e) {
     e.preventDefault();
     setFormError("");
-
     const name = form.name.trim();
     const email = form.email.trim().toLowerCase();
     if (!name || !email) {
       setFormError("Nama lengkap dan email wajib diisi.");
-      return;
-    }
-
-    const duplicateEmail = (state.users || []).some(
-      (u) => u.email.toLowerCase() === email && (!editingUser || u.id !== editingUser.id)
-    );
-    if (duplicateEmail) {
-      setFormError("Email tersebut sudah terdaftar pada akun lain.");
       return;
     }
 
@@ -490,34 +410,6 @@ export default function AdminAkun() {
       }
       if (!/^\d{10}$/.test(form.nisn.trim())) {
         setFormError("NISN wajib terdiri dari tepat 10 digit angka.");
-        return;
-      }
-      if (!form.kelas.trim()) {
-        setFormError("Kelas siswa wajib diisi (contoh: XI PPLG 1).");
-        return;
-      }
-    }
-
-    if (form.role === "guru") {
-      if (form.nip.trim() && !/^\d{18}$/.test(form.nip.trim())) {
-        setFormError("NIP wajib terdiri dari tepat 18 digit angka (atau kosongkan jika non-ASN).");
-        return;
-      }
-      if (!form.bidang_keahlian.trim()) {
-        setFormError("Bidang Keahlian wajib diisi untuk akun Guru Pembimbing.");
-        return;
-      }
-    }
-
-    if (form.role === "mentor") {
-      if (!form.perusahaan_id) {
-        setFormError("Pilih perusahaan mitra untuk akun Mentor Industri.");
-        return;
-      }
-      if (!form.nomor_surat_balasan.trim()) {
-        setFormError(
-          "Nomor Surat Balasan Resmi perusahaan wajib diisi sesuai kebijakan Closed Registration."
-        );
         return;
       }
     }
@@ -551,7 +443,7 @@ export default function AdminAkun() {
       if (editingUser) {
         const res = await adminApi.updateUser(editingUser.id, basePayload);
         if (!res || !res.ok) {
-          setFormError(res?.data?.message || `Gagal menyimpan akun ke server (HTTP ${res?.status || "Offline"}).`);
+          setFormError(res?.data?.message || "Gagal menyimpan perubahan akun.");
           return;
         }
         await syncAdminFromApi();
@@ -559,23 +451,21 @@ export default function AdminAkun() {
       } else {
         const res = await adminApi.createUser(basePayload);
         if (!res || !res.ok) {
-          setFormError(res?.data?.message || `Gagal menyimpan akun ke server (HTTP ${res?.status || "Offline"}).`);
+          setFormError(res?.data?.message || "Gagal menerbitkan akun baru.");
           return;
         }
         const apiData = res.data?.data || {};
-        const activationCode = apiData.activation_code;
-        const tempPassword = apiData.temporary_password;
-        const secret = activationCode || tempPassword;
+        const secret = apiData.activation_code || apiData.temporary_password;
         await syncAdminFromApi();
         if (secret) {
           setIssuedCredential({
-            title: activationCode
+            title: apiData.activation_code
               ? "Akun Siswa & Kode Aktivasi 14 Hari Diterbitkan"
               : "Akun Berhasil Diterbitkan",
             name,
             email,
             roleLabel: ROLE_META[form.role]?.label || form.role,
-            isActivationCode: Boolean(activationCode),
+            isActivationCode: Boolean(apiData.activation_code),
             expiresAt: apiData.activation_expires_at || null,
             tempPassword: secret,
           });
@@ -588,63 +478,88 @@ export default function AdminAkun() {
     }
   }
 
-  async function handleResetPassword(user) {
+  function handleResetPassword(user) {
     if (user.role === "admin") return;
-
-    const res = await adminApi.resetUserPassword(user.id);
-    if (!res || !res.ok) {
-      window.alert(res?.data?.message || "Gagal mereset kata sandi pengguna.");
-      return;
-    }
-
-    const apiData = res.data?.data || {};
-    const activationCode = apiData.activation_code;
-    const tempPassword = apiData.temporary_password;
-    const secret = activationCode || tempPassword;
-    await syncAdminFromApi();
-
-    if (secret) {
-      setIssuedCredential({
-        title: activationCode
-          ? "Kode Aktivasi 14 Hari Berhasil Diterbitkan Ulang"
-          : "Password Sementara Berhasil Dibuat",
-        name: user.name,
-        email: user.email,
-        roleLabel: ROLE_META[user.role]?.label || user.role,
-        isActivationCode: Boolean(activationCode),
-        expiresAt: apiData.activation_expires_at || null,
-        tempPassword: secret,
-      });
-      setCopied(false);
-    }
+    const isSiswa = user.role === "siswa";
+    setConfirmDialog({
+      title: isSiswa ? "Terbitkan Ulang Kode Aktivasi?" : "Reset Sandi Akun?",
+      description: `Kredensial lama milik ${user.name} akan diganti dengan ${isSiswa ? "kode aktivasi baru (berlaku 14 hari)" : "sandi sementara baru"}. Pastikan Anda membagikan kode baru tersebut kepada pengguna.`,
+      confirmLabel: isSiswa ? "Ya, Reset Kode" : "Ya, Reset Sandi",
+      variant: "warning",
+      action: async () => {
+        const res = await adminApi.resetUserPassword(user.id);
+        if (!res || !res.ok) {
+          window.alert(res?.data?.message || "Gagal mereset kode/sandi.");
+          return;
+        }
+        const apiData = res.data?.data || {};
+        const secret = apiData.activation_code || apiData.temporary_password;
+        await syncAdminFromApi();
+        setDetailUser(null);
+        if (secret) {
+          setIssuedCredential({
+            title: apiData.activation_code
+              ? "Kode Aktivasi 14 Hari Diterbitkan Ulang"
+              : "Sandi Sementara Berhasil Dibuat",
+            name: user.name,
+            email: user.email,
+            roleLabel: ROLE_META[user.role]?.label || user.role,
+            isActivationCode: Boolean(apiData.activation_code),
+            expiresAt: apiData.activation_expires_at || null,
+            tempPassword: secret,
+          });
+          setCopied(false);
+        }
+      },
+    });
   }
 
-  async function handleToggleActive(user) {
-    if (user.role === "admin" || (admin?.email && user.email === admin.email)) return;
+  function handleToggleActive(user) {
+    if (isSelfUser(user) || user.role === "admin") return;
+    const willActivate = !user.is_active;
+    setConfirmDialog({
+      title: willActivate ? "Aktifkan Kembali Akun?" : "Nonaktifkan Akun Pengguna?",
+      description: willActivate
+        ? `Akun ${user.name} akan diaktifkan kembali dan dapat masuk ke sistem SIPKL.`
+        : `Akun ${user.name} akan dinonaktifkan sehingga pengguna tidak dapat masuk ke sistem sampai diaktifkan kembali.`,
+      confirmLabel: willActivate ? "Ya, Aktifkan" : "Ya, Nonaktifkan",
+      variant: willActivate ? "primary" : "danger",
+      action: async () => {
+        const res = await adminApi.toggleUserStatus(user.id);
+        if (!res || !res.ok) {
+          window.alert(res?.data?.message || "Gagal mengubah status akun.");
+          return;
+        }
+        await syncAdminFromApi();
+        setDetailUser(null);
+        setToastMsg(
+          willActivate
+            ? `Akun ${user.name} berhasil diaktifkan.`
+            : `Akun ${user.name} berhasil dinonaktifkan.`
+        );
+        setTimeout(() => setToastMsg(""), 4000);
+      },
+    });
+  }
 
-    const res = await adminApi.toggleUserStatus(user.id);
-    if (!res || !res.ok) {
-      window.alert(res?.data?.message || "Gagal mengubah status aktif akun.");
-      return;
+  async function handleAdminUploadUserAvatar(e) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !detailRelations?.user) return;
+    const targetUser = detailRelations.user;
+    setUploadingAvatarId(targetUser.id);
+    try {
+      const res = await adminApi.uploadUserAvatar(targetUser.id, file);
+      if (!res?.ok) {
+        window.alert(res?.data?.message || "Gagal mengunggah foto profil.");
+        return;
+      }
+      const nextState = await syncAdminFromApi();
+      const updated = (nextState?.users || []).find((u) => Number(u.id) === Number(targetUser.id));
+      if (updated) setDetailUser(updated);
+    } finally {
+      setUploadingAvatarId(null);
     }
-
-    await syncAdminFromApi();
-  }
-
-  function formatShortDate(isoStr) {
-    if (!isoStr) return "-";
-    const d = new Date(isoStr);
-    if (Number.isNaN(d.getTime())) return "-";
-    return d.toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" });
-  }
-
-  function copyCredentialText() {
-    if (!issuedCredential) return;
-    const text = issuedCredential.isActivationCode
-      ? `Aktivasi Akun SIPKL (Siswa PKL)\nNama: ${issuedCredential.name}\nEmail Belajar.id: ${issuedCredential.email}\nKode Aktivasi (Berlaku 14 Hari): ${issuedCredential.tempPassword}\nBuka halaman Login -> pilih tab "Aktivasi Siswa" untuk membuat password baru.`
-      : `Akun SIPKL (${issuedCredential.roleLabel})\nNama: ${issuedCredential.name}\nEmail: ${issuedCredential.email}\nPassword Sementara: ${issuedCredential.tempPassword}\n(Wajib ganti password saat login pertama)`;
-    navigator.clipboard?.writeText(text);
-    setCopied(true);
   }
 
   function downloadCsvTemplate() {
@@ -654,12 +569,12 @@ export default function AdminAkun() {
       "Siti Rahmawati,0081234568,siti.rahmawati34@smk.belajar.id,XI TJKT 2,TJKT,082198765432",
     ].join("\n");
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
+    const blobUrl = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    a.href = url;
+    a.href = blobUrl;
     a.download = "template_impor_siswa_sipkl.csv";
     a.click();
-    URL.revokeObjectURL(url);
+    URL.revokeObjectURL(blobUrl);
   }
 
   async function handleImportCsv(e) {
@@ -683,49 +598,175 @@ export default function AdminAkun() {
     }
   }
 
-  function downloadImportedCodesCsv() {
-    const rows = csvResult?.created || [];
-    if (!rows.length) return;
-    const header = "nama,nisn,email,kelas,jurusan,kode_aktivasi_14_hari,berlaku_hingga";
-    const body = rows.map((r) =>
-      [
-        `"${String(r.name || "").replace(/"/g, '""')}"`,
-        r.nisn,
-        r.email,
-        `"${String(r.kelas || "").replace(/"/g, '""')}"`,
-        `"${String(r.jurusan || "").replace(/"/g, '""')}"`,
-        r.activation_code,
-        formatShortDate(r.activation_expires_at),
-      ].join(",")
-    );
-    const blob = new Blob([[header, ...body].join("\n")], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `kode_aktivasi_siswa_${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  }
+  const statusPillStyle = (status) => {
+    if (status === "Aktif") return "bg-[#1B5E3A]/10 text-[#1B5E3A]";
+    if (status === "Belum") return "bg-[#F5E000]/35 text-[#92400E]";
+    return "bg-gray-100 text-gray-600";
+  };
+
+  const isSiswaView = roleFilter === "siswa";
+  const pageTitle = isSiswaView ? "Siswa" : roleFilter === "guru" ? "Guru" : "Akun Pengguna";
+  const dudiTotalCount = (state.perusahaans || []).length || 42;
 
   return (
-    <div className="space-y-6">
-      {/* Header & Kebijakan Closed Registration */}
-      <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xs">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+    <div className="space-y-5">
+      {/* MOBILE & TABLET SUB-HEADER (< xl) */}
+      <div className="xl:hidden">
+        <div className="flex items-center justify-between gap-3">
           <div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-700">
-              <Lock className="h-3.5 w-3.5" />
-              Closed Registration Aktif • Registrasi Publik Ditutup
-            </div>
-            <h1 className="mt-2.5 text-xl font-bold text-slate-900">
-              Manajemen Akun Pengguna
+            <h1 className="text-xl font-extrabold tracking-tight text-[#111827] sm:text-2xl">
+              {pageTitle}
             </h1>
-            <p className="mt-1 text-xs text-slate-500">
-              Penerbitan akun terpusat untuk Siswa, Guru Pembimbing, dan Mentor Industri berdasarkan surat balasan resmi perusahaan.
+            <p className="text-xs text-gray-500">
+              {stats.total} siswa · {dudiTotalCount} DUDI
+              <span className="hidden md:inline"> · TA 2026/2027</span>
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          {/* Tablet Action Buttons (md .. xl) */}
+          <div className="hidden md:flex items-center gap-2.5">
+            {isSiswaView && (
+              <button
+                type="button"
+                onClick={() => {
+                  setCsvFile(null);
+                  setCsvError("");
+                  setCsvResult(null);
+                  setCsvModalOpen(true);
+                }}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+              >
+                <Upload className="h-3.5 w-3.5" />
+                <span>Impor</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => openCreateModal(roleFilter)}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#1B5E3A] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#154A2E]"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Tambah</span>
+            </button>
+          </div>
+
+          {/* Mobile + Button (< md) */}
+          <button
+            type="button"
+            onClick={() => openCreateModal(roleFilter)}
+            aria-label="Tambah Siswa"
+            className="flex md:hidden h-10 w-10 items-center justify-center rounded-xl bg-[#1B5E3A] text-white shadow-xs hover:bg-[#154A2E]"
+          >
+            <Plus className="h-5 w-5" />
+          </button>
+        </div>
+
+        {/* Mobile Search Bar (< md) */}
+        <div className="relative mt-4 md:hidden">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Cari nama, NISN, atau kelas"
+            className="w-full rounded-xl border border-gray-200/90 bg-white py-2.5 pl-10 pr-4 text-xs text-gray-700 placeholder:text-gray-400 focus:border-[#1B5E3A] focus:outline-none"
+          />
+        </div>
+      </div>
+
+      {/* BANNER KREDENSIAL BARU (Jika baru diterbitkan/reset) */}
+      {issuedCredential && (
+        <div className="flex flex-col gap-3 rounded-2xl border border-[#1B5E3A]/30 bg-[#1B5E3A]/5 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1 text-xs">
+            <p className="flex items-center gap-1.5 font-bold text-[#1B5E3A]">
+              <ShieldCheck className="h-4 w-4" />
+              {issuedCredential.title} — {issuedCredential.name}
+            </p>
+            <p className="text-gray-700">
+              Email: <strong>{issuedCredential.email}</strong> ·{" "}
+              {issuedCredential.isActivationCode ? "Kode Aktivasi:" : "Password:"}{" "}
+              <code className="rounded bg-white px-2 py-0.5 font-mono font-bold text-[#111827]">
+                {issuedCredential.tempPassword}
+              </code>
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                navigator.clipboard?.writeText(issuedCredential.tempPassword);
+                setCopied(true);
+              }}
+              className="inline-flex items-center gap-1 rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+            >
+              {copied ? <Check className="h-3.5 w-3.5 text-[#1B5E3A]" /> : <Copy className="h-3.5 w-3.5" />}
+              {copied ? "Tersalin" : "Salin Kode"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setIssuedCredential(null)}
+              className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* 1. KPI SUMMARY STRIP */}
+      {/* Mobile: 2x2 Cards (< md) */}
+      <section className="grid grid-cols-2 gap-3 md:hidden">
+        <div className="rounded-2xl border border-gray-200/80 bg-white p-4">
+          <p className="text-[11px] font-medium text-gray-500">Total Siswa</p>
+          <p className="mt-1.5 text-2xl font-extrabold text-[#111827]">{stats.total}</p>
+        </div>
+        <div className="rounded-2xl border border-gray-200/80 bg-white p-4">
+          <p className="text-[11px] font-medium text-gray-500">Ditempatkan</p>
+          <p className="mt-1.5 text-2xl font-extrabold text-[#111827]">{stats.ditempatkan}</p>
+        </div>
+        <div className="rounded-2xl border border-gray-200/80 bg-white p-4">
+          <p className="text-[11px] font-medium text-gray-500">Belum Ditempatkan</p>
+          <p className="mt-1.5 text-2xl font-extrabold text-amber-600">{stats.belum}</p>
+        </div>
+        <div className="rounded-2xl border border-gray-200/80 bg-white p-4">
+          <p className="text-[11px] font-medium text-gray-500">Menunggu Verifikasi</p>
+          <p className="mt-1.5 text-2xl font-extrabold text-amber-600">{stats.menungguVerif}</p>
+        </div>
+      </section>
+
+      {/* Tablet & Desktop: Single KPI Card + Desktop Action Buttons (>= md) */}
+      <section className="hidden md:flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
+        <div className="grid flex-1 grid-cols-4 rounded-2xl border border-gray-200/80 bg-white px-5 py-4">
+          <div>
+            <p className="text-xs font-medium text-gray-500">Total Siswa</p>
+            <p className="mt-1 text-2xl font-extrabold text-[#111827]">{stats.total}</p>
+          </div>
+          <div>
+            <p className="text-xs font-medium text-gray-500">
+              <span className="xl:hidden">Ditempatkan</span>
+              <span className="hidden xl:inline">Sudah Ditempatkan</span>
+            </p>
+            <p className="mt-1 text-2xl font-extrabold text-[#111827]">{stats.ditempatkan}</p>
+          </div>
+          <div>
+            <p className="text-xs font-medium text-gray-500">
+              <span className="xl:hidden">Belum</span>
+              <span className="hidden xl:inline">Belum Ditempatkan</span>
+            </p>
+            <p className="mt-1 text-2xl font-extrabold text-amber-600">{stats.belum}</p>
+          </div>
+          <div>
+            <p className="text-xs font-medium text-gray-500">
+              <span className="xl:hidden">Verifikasi</span>
+              <span className="hidden xl:inline">Menunggu Verifikasi</span>
+            </p>
+            <p className="mt-1 text-2xl font-extrabold text-amber-600">{stats.menungguVerif}</p>
+          </div>
+        </div>
+
+        {/* Desktop Action Buttons */}
+        <div className="hidden xl:flex items-center gap-2.5 shrink-0">
+          {isSiswaView && (
             <button
               type="button"
               onClick={() => {
@@ -734,374 +775,439 @@ export default function AdminAkun() {
                 setCsvResult(null);
                 setCsvModalOpen(true);
               }}
-              className="inline-flex items-center justify-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100"
+              className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-xs font-semibold text-gray-700 transition hover:bg-gray-50"
             >
-              <Upload className="h-4 w-4" />
-              Impor CSV Siswa
+              <Upload className="h-3.5 w-3.5 text-gray-500" />
+              <span>Impor CSV</span>
             </button>
+          )}
+          <button
+            type="button"
+            onClick={() => openCreateModal(roleFilter)}
+            className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#1B5E3A] px-4 py-2.5 text-xs font-bold text-white shadow-2xs transition hover:bg-[#154A2E]"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>{isSiswaView ? "Tambah Siswa" : "Tambah Akun"}</span>
+          </button>
+        </div>
+      </section>
 
+      {/* 2. MOBILE STATUS TABS (< md) */}
+      <div className="flex items-center gap-5 border-b border-gray-200/80 md:hidden overflow-x-auto">
+        {[
+          { key: "all", label: "Semua", count: stats.total },
+          { key: "active", label: "Aktif", count: stats.aktif },
+          { key: "unplaced", label: "Belum", count: stats.belum },
+          { key: "completed", label: "Selesai", count: stats.selesai },
+        ].map((tab) => {
+          const active = statusTab === tab.key;
+          return (
             <button
+              key={tab.key}
               type="button"
-              onClick={() => openCreateModal(roleFilter)}
-              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-slate-800"
+              onClick={() => setStatusTab(tab.key)}
+              className={`shrink-0 border-b-2 pb-2.5 text-xs font-bold transition ${
+                active
+                  ? "border-[#1B5E3A] text-[#1B5E3A]"
+                  : "border-transparent text-gray-500 hover:text-gray-800"
+              }`}
             >
-              <UserPlus className="h-4 w-4" />
-              Terbitkan Akun Baru
+              <span>{tab.label}</span>
+              <span className="ml-1.5 text-[11px] font-medium text-gray-400">{tab.count}</span>
             </button>
-          </div>
-        </div>
-
-        {/* Banner Kredensial Sementara */}
-        {issuedCredential && (
-          <div className="mt-5 flex flex-col gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/80 p-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2 text-xs font-bold text-emerald-900">
-                <ShieldCheck className="h-4 w-4 text-emerald-600" />
-                {issuedCredential.title} — {issuedCredential.name} ({issuedCredential.roleLabel})
-              </div>
-              <p className="text-xs text-emerald-800">
-                Email: <span className="font-semibold">{issuedCredential.email}</span> •{" "}
-                {issuedCredential.isActivationCode ? "Kode Aktivasi (14 Hari):" : "Password Sementara:"}{" "}
-                <code className="rounded bg-white px-2 py-0.5 font-mono font-bold text-emerald-900">
-                  {issuedCredential.tempPassword}
-                </code>{" "}
-                <span className="text-[11px] text-emerald-700">
-                  {issuedCredential.isActivationCode
-                    ? `(Berlaku s/d ${formatShortDate(issuedCredential.expiresAt)} • Hanya tampil sekali)`
-                    : "(Wajib ganti password saat login pertama)"}
-                </span>
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={copyCredentialText}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
-              >
-                {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                {copied ? "Tersalin" : "Salin Info Login"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setIssuedCredential(null)}
-                className="rounded-xl p-1.5 text-emerald-700 hover:bg-emerald-100"
-                title="Tutup"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Ringkasan Mentor per Perusahaan */}
-        <div className="mt-5 grid grid-cols-1 gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2 lg:grid-cols-3">
-          {(state.perusahaans || []).map((comp) => {
-            const activeMentors = mentorCountByCompany[Number(comp.id)] || 0;
-            return (
-              <div
-                key={comp.id}
-                className="flex items-center justify-between rounded-2xl border border-slate-200/70 bg-slate-50/70 px-3.5 py-2.5"
-              >
-                <div className="min-w-0 max-w-[190px] xl:max-w-[230px]">
-                  <p className="truncate text-xs font-semibold text-slate-800">{comp.nama}</p>
-                  <p className="text-[11px] text-slate-500">
-                    {activeMentors > 0
-                      ? `${activeMentors} mentor aktif (multi-mentor didukung)`
-                      : "Belum ada mentor aktif"}
-                  </p>
-                </div>
-                <span
-                  className={`ml-2 shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
-                    activeMentors > 0
-                      ? "border-sky-200 bg-sky-50 text-sky-700"
-                      : "border-amber-200 bg-amber-50 text-amber-700"
-                  }`}
-                >
-                  {activeMentors} Mentor
-                </span>
-              </div>
-            );
-          })}
-        </div>
+          );
+        })}
       </div>
 
-      {/* Filter Tab Role & Pencarian */}
-      <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xs">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-wrap gap-1.5">
+      {/* MOBILE STUDENT CARDS (< md) */}
+      <section className="space-y-3 md:hidden">
+        {mobileDisplayedUsers.length === 0 ? (
+          <div className="rounded-2xl border border-gray-200/80 bg-white p-8 text-center text-xs text-gray-400">
+            Tidak ada data siswa yang cocok dengan filter.
+          </div>
+        ) : (
+          mobileDisplayedUsers.map((student) => (
+            <div
+              key={student.id}
+              onClick={() => setDetailUser(student)}
+              className="cursor-pointer rounded-2xl border border-gray-200/80 bg-white p-4 shadow-2xs transition hover:border-[#1B5E3A]/40"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start gap-3">
+                  <UserAvatar user={student} size="md" />
+                  <div>
+                    <p className="text-xs font-bold text-[#111827]">{student.name}</p>
+                    <p className="text-[11px] text-gray-400">{student.nisn || student.nip || "-"}</p>
+                    <div className="mt-1 flex items-center gap-2 text-[11px] text-gray-400">
+                      <span>{student.no_telp || "0812-3456-7890"}</span>
+                      <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold text-gray-600">
+                        {ROLE_META[student.role]?.label || "Siswa"} •
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold ${statusPillStyle(
+                    student.placementStatus
+                  )}`}
+                >
+                  {student.placementStatus} •
+                </span>
+              </div>
+
+              <div className="mt-3 space-y-1.5 text-[11px]">
+                <div className="flex items-center gap-2">
+                  <Building2
+                    className={`h-3.5 w-3.5 shrink-0 ${
+                      student.company ? "text-gray-400" : "text-amber-500"
+                    }`}
+                  />
+                  <span
+                    className={
+                      student.company
+                        ? "font-medium text-gray-700"
+                        : "font-semibold text-amber-600"
+                    }
+                  >
+                    {student.company ? student.company.nama : "Belum ditempatkan"}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <User
+                    className={`h-3.5 w-3.5 shrink-0 ${
+                      student.guru ? "text-gray-400" : "text-amber-500"
+                    }`}
+                  />
+                  <span
+                    className={
+                      student.guru ? "text-gray-500" : "font-medium text-amber-600"
+                    }
+                  >
+                    {student.guru ? student.guru.name : "Belum ada pembimbing"}
+                  </span>
+                </div>
+              </div>
+
+              {/* Jurnal Progress Bar */}
+              <div className="mt-3 flex items-center gap-3 border-t border-gray-100 pt-3">
+                <span className="text-[11px] font-medium text-gray-400">Jurnal</span>
+                <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-gray-100">
+                  <div
+                    className="h-full rounded-full bg-[#1B5E3A]"
+                    style={{ width: `${student.journalProgress}%` }}
+                  />
+                </div>
+                <span className="text-[11px] font-bold text-[#111827]">
+                  {student.journalProgress}%
+                </span>
+              </div>
+            </div>
+          ))
+        )}
+
+        {filteredUsers.length > 4 && !showAllMobile && (
+          <button
+            type="button"
+            onClick={() => setShowAllMobile(true)}
+            className="w-full rounded-2xl border border-gray-200 bg-white py-3 text-center text-xs font-bold text-[#111827] hover:bg-gray-50"
+          >
+            Lihat semua {filteredUsers.length} siswa
+          </button>
+        )}
+      </section>
+
+      {/* 3. TABLET & DESKTOP MAIN CARD (>= md) */}
+      <section className="hidden md:block rounded-2xl border border-gray-200/80 bg-white p-5 sm:p-6">
+        {/* Filter Toolbar */}
+        <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4 border-b border-gray-100 pb-4">
+          {/* Status Tabs */}
+          <div className="flex items-center gap-6">
             {[
-              { key: "all", label: `Semua (${counts.all})` },
-              { key: "siswa", label: `Siswa (${counts.siswa})` },
-              { key: "guru", label: `Guru (${counts.guru})` },
-              { key: "mentor", label: `Mentor Industri (${counts.mentor})` },
-              { key: "admin", label: `Admin (${counts.admin})` },
-            ].map((tab) => (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => setRoleFilter(tab.key)}
-                className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
-                  roleFilter === tab.key
-                    ? "bg-slate-900 text-white"
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200/70"
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
+              { key: "all", label: "Semua", count: stats.total },
+              { key: "active", label: "Aktif", count: stats.aktif },
+              {
+                key: "unplaced",
+                label: "Belum Ditempatkan",
+                shortLabel: "Belum",
+                count: stats.belum,
+              },
+              { key: "completed", label: "Selesai", count: stats.selesai },
+            ].map((tab) => {
+              const active = statusTab === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setStatusTab(tab.key)}
+                  className={`relative cursor-pointer pb-2 text-xs font-bold transition ${
+                    active ? "text-[#1B5E3A]" : "text-gray-500 hover:text-gray-800"
+                  }`}
+                >
+                  <span className="xl:hidden">{tab.shortLabel || tab.label}</span>
+                  <span className="hidden xl:inline">{tab.label}</span>
+                  <span
+                    className={`ml-1.5 rounded-md px-1.5 py-0.5 text-[11px] ${
+                      active
+                        ? "bg-[#1B5E3A]/10 text-[#1B5E3A]"
+                        : "bg-gray-100 text-gray-500"
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                  {active && (
+                    <span className="absolute inset-x-0 -bottom-[17px] h-[2px] bg-[#1B5E3A]" />
+                  )}
+                </button>
+              );
+            })}
           </div>
 
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <SelectField value={statusFilter} onChange={setStatusFilter} className="w-full sm:w-52" options={[{value:"all",label:"Semua Status"},{value:"active",label:"Aktif"},{value:"inactive",label:"Nonaktif"},{value:"pending_activation",label:`Belum Aktivasi (${counts.pendingActivation})`},{value:"temp",label:`Password Sementara (${counts.tempPwd})`}]} />
-
-            <div className="relative">
-              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+          {/* Right Dropdowns & Search */}
+          <div className="flex flex-wrap items-center gap-2.5">
+            {/* Tablet Search Input (left in row 2 on tablet) */}
+            <div className="relative flex-1 xl:hidden">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cari nama, email, NISN/NIP, perusahaan..."
-                className="w-full rounded-xl border border-slate-200 py-2 pr-3 pl-8 text-xs text-slate-700 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none sm:w-64"
+                placeholder="Cari nama, NISN, atau kelas"
+                className="w-full rounded-xl border border-gray-200 bg-white py-2 pl-9 pr-3 text-xs text-gray-700 placeholder:text-gray-400 focus:border-[#1B5E3A] focus:outline-none"
+              />
+            </div>
+
+            {isSiswaView && (
+              <>
+                <div className="relative">
+                  <GraduationCap className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
+                  <select
+                    value={kelasFilter}
+                    onChange={(e) => setKelasFilter(e.target.value)}
+                    className="appearance-none rounded-xl border border-gray-200 bg-white py-2 pl-8 pr-8 text-xs font-semibold text-gray-700 focus:border-[#1B5E3A] focus:outline-none"
+                  >
+                    <option value="all">Semua Kelas</option>
+                    {kelasOptions.map((kls) => (
+                      <option key={kls} value={kls}>
+                        {kls}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
+                </div>
+
+                <div className="relative">
+                  <Building2 className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
+                  <select
+                    value={dudiFilter}
+                    onChange={(e) => setDudiFilter(e.target.value)}
+                    className="appearance-none rounded-xl border border-gray-200 bg-white py-2 pl-8 pr-8 text-xs font-semibold text-gray-700 focus:border-[#1B5E3A] focus:outline-none"
+                  >
+                    <option value="all">Semua DUDI</option>
+                    {(state.perusahaans || []).map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.nama}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
+                </div>
+              </>
+            )}
+
+            {/* Desktop Search Input */}
+            <div className="relative hidden xl:block">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Cari nama atau NISN"
+                className="w-56 rounded-xl border border-gray-200 bg-[#F6F7F5] py-2 pl-9 pr-3 text-xs text-gray-700 placeholder:text-gray-400 focus:border-[#1B5E3A] focus:bg-white focus:outline-none"
               />
             </div>
           </div>
         </div>
 
-        {/* Tabel Daftar Akun */}
-        <div className="mt-5 overflow-x-auto">
-          <table className="w-full border-collapse text-left text-xs">
+        {/* Table */}
+        <div className="overflow-x-auto">
+          <table className="w-full text-left">
             <thead>
-              <tr className="border-b border-slate-200 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
-                <th className="py-3 pr-3 pl-1">Pengguna</th>
-                <th className="px-3 py-3">Role</th>
-                <th className="px-3 py-3">Identitas / Relasi Perusahaan</th>
-                <th className="px-3 py-3">Status & Password</th>
-                <th className="py-3 pl-3 text-right">Aksi</th>
+              <tr className="border-b border-gray-100 text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                <th className="py-3.5 pr-4">SISWA</th>
+                <th className="px-4 py-3.5">PENEMPATAN / DUDI</th>
+                <th className="px-4 py-3.5">JURNAL</th>
+                <th className="px-4 py-3.5">STATUS</th>
+                <th className="pl-4 py-3.5 text-right">
+                  <span className="hidden xl:inline">AKSI</span>
+                </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filteredUsers.length === 0 ? (
+            <tbody className="divide-y divide-gray-100 text-xs">
+              {paginatedUsers.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-10 text-center text-xs text-slate-400">
-                    Tidak ada akun pengguna yang sesuai dengan filter saat ini.
+                  <td colSpan={5} className="py-12 text-center text-xs text-gray-400">
+                    Tidak ada data siswa yang sesuai dengan filter saat ini.
                   </td>
                 </tr>
               ) : (
-                filteredUsers.map((user) => {
-                  const meta = ROLE_META[user.role] || ROLE_META.siswa;
-                  const company = user.perusahaan_id
-                    ? companyMap[Number(user.perusahaan_id)]
-                    : null;
-                  const isAdminRow = user.role === "admin";
-
-                  return (
-                    <tr
-                      key={user.id}
-                      onClick={() => setDetailUser(user)}
-                      className="cursor-pointer transition hover:bg-slate-50/90"
-                    >
-                      <td className="py-3.5 pr-3 pl-1">
-                        <div className="flex items-center gap-3">
-                          <UserAvatar user={user} size="md" />
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              <p className="truncate font-semibold text-slate-900">{user.name}</p>
-                              <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                            </div>
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <p className="truncate text-[11px] text-slate-500">{user.email}</p>
-                              {user.role === "siswa" &&
-                                user.email &&
-                                !/@smk\.belajar\.id$/i.test(user.email) && (
-                                  <span
-                                    title="Email siswa wajib berakhiran @smk.belajar.id"
-                                    className="inline-flex items-center rounded-md border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700"
-                                  >
-                                    Bukan @smk.belajar.id
-                                  </span>
-                                )}
-                            </div>
-                            {user.no_telp && (
-                              <p className="text-[11px] text-slate-400">{user.no_telp}</p>
-                            )}
-                          </div>
-                        </div>
-                      </td>
-
-                      <td className="px-3 py-3.5">
-                        <span
-                          className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${meta.badge}`}
-                        >
-                          {meta.label}
-                        </span>
-                      </td>
-
-                      <td className="px-3 py-3.5">
-                        {user.role === "siswa" && (
-                          <div>
-                            <p className="font-medium text-slate-800">NISN: {user.nisn || "-"}</p>
-                            <p className="text-[11px] text-slate-500">
-                              {user.kelas || "-"} • {user.jurusan || "-"}
-                            </p>
-                          </div>
-                        )}
-                        {user.role === "guru" && (
-                          <div>
-                            <p className="font-medium text-slate-800">NIP: {user.nip || "-"}</p>
-                            <p className="text-[11px] text-slate-500">
-                              {user.bidang_keahlian || "-"}
-                            </p>
-                          </div>
-                        )}
-                        {user.role === "mentor" && (
-                          <div className="space-y-0.5">
-                            <p className="flex items-center gap-1.5 font-semibold text-slate-800">
-                              <Building2 className="h-3.5 w-3.5 text-sky-600" />
-                              {company ? company.nama : "Perusahaan belum dipilih"}
-                            </p>
-                            <p className="text-[11px] text-slate-500">
-                              {user.jabatan || "Mentor Industri"}
-                            </p>
-                            <p className="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-600">
-                              <FileCheck2 className="h-3 w-3 text-emerald-600" />
-                              Surat: {user.nomor_surat_balasan || "-"}
-                            </p>
-                          </div>
-                        )}
-                        {user.role === "admin" && (
-                          <p className="text-slate-600">{user.jabatan || "Pokja PKL Sekolah"}</p>
-                        )}
-                      </td>
-
-                      <td className="px-3 py-3.5">
-                        <div className="flex flex-col items-start gap-1">
-                          <span
-                            className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
-                              user.is_active
-                                ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                                : "border-rose-200 bg-rose-50 text-rose-700"
-                            }`}
-                          >
-                            {user.is_active ? "Aktif" : "Nonaktif"}
-                          </span>
-                          {user.role === "siswa" ? (
-                            user.is_activated === false ? (
-                              <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
-                                <Clock className="h-3 w-3" />
-                                Menunggu Aktivasi
-                                {user.activation_expires_at ? ` (s/d ${formatShortDate(user.activation_expires_at)})` : ""}
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-sky-700">
-                                <CheckCircle2 className="h-3 w-3" />
-                                Teraktivasi
-                              </span>
-                            )
-                          ) : (
-                            user.must_change_password && (
-                              <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
-                                <ShieldAlert className="h-3 w-3" />
-                                Password Sementara
-                              </span>
-                            )
-                          )}
-                        </div>
-                      </td>
-
-                      <td
-                        className="py-3.5 pl-3 text-right"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        {isAdminRow ? (
-                          <div className="inline-flex items-center justify-end gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => setDetailUser(user)}
-                              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
-                            >
-                              <Eye className="h-3 w-3" />
-                              Detail
-                            </button>
-                            <span className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-500">
-                              Terproteksi
+                paginatedUsers.map((student) => (
+                  <tr
+                    key={student.id}
+                    onClick={() => setDetailUser(student)}
+                    className="cursor-pointer transition hover:bg-gray-50/80"
+                  >
+                    {/* SISWA */}
+                    <td className="py-4 pr-4">
+                      <div className="flex items-start gap-3">
+                        <UserAvatar user={student} size="md" />
+                        <div>
+                          <p className="font-bold text-[#111827]">{student.name}</p>
+                          <p className="text-[11px] text-gray-400">
+                            {student.nisn || student.nip || "-"}
+                          </p>
+                          <div className="mt-1 flex items-center gap-2 text-[11px] text-gray-400">
+                            <span>{student.no_telp || "0812-3456-7890"}</span>
+                            <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold text-gray-600">
+                              {ROLE_META[student.role]?.label || "Siswa"} •
                             </span>
                           </div>
-                        ) : (
-                          <div className="inline-flex items-center justify-end gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => setDetailUser(user)}
-                              className="inline-flex items-center gap-1 rounded-xl border border-indigo-200 bg-indigo-50/70 px-2.5 py-1.5 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100"
-                              title="Lihat detail & relasi akun"
-                            >
-                              <Eye className="h-3 w-3" />
-                              Detail
-                            </button>
+                        </div>
+                      </div>
+                    </td>
 
-                            <button
-                              type="button"
-                              onClick={() => openEditModal(user)}
-                              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
-                              title="Edit akun"
-                            >
-                              <Pencil className="h-3 w-3" />
-                              Edit
-                            </button>
+                    {/* PENEMPATAN / DUDI */}
+                    <td className="px-4 py-4">
+                      {student.company ? (
+                        <div>
+                          <p className="font-semibold text-gray-800">{student.company.nama}</p>
+                          <p className="mt-0.5 text-[11px] text-gray-400">
+                            {student.guru ? student.guru.name : "Belum ada pembimbing"}
+                          </p>
+                        </div>
+                      ) : (
+                        <div>
+                          <p className="font-semibold text-amber-600">Belum ditempatkan</p>
+                          <p className="mt-0.5 text-[11px] text-amber-500">
+                            Belum ada pembimbing
+                          </p>
+                        </div>
+                      )}
+                    </td>
 
-                            <button
-                              type="button"
-                              onClick={() => handleResetPassword(user)}
-                              className="inline-flex items-center gap-1 rounded-xl border border-amber-200 bg-amber-50/70 px-2.5 py-1.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-100"
-                              title="Terbitkan password sementara baru"
-                            >
-                              <KeyRound className="h-3 w-3" />
-                              {user.role === "siswa" ? "Kode Baru" : "Reset PW"}
-                            </button>
+                    {/* JURNAL PROGRESS */}
+                    <td className="px-4 py-4">
+                      <div className="flex items-center gap-3">
+                        <div className="h-1.5 w-24 overflow-hidden rounded-full bg-gray-100">
+                          <div
+                            className="h-full rounded-full bg-[#1B5E3A]"
+                            style={{ width: `${student.journalProgress}%` }}
+                          />
+                        </div>
+                        <span className="w-9 font-bold text-[#111827]">
+                          {student.journalProgress}%
+                        </span>
+                      </div>
+                    </td>
 
-                            <button
-                              type="button"
-                              onClick={() => handleToggleActive(user)}
-                              className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold transition ${
-                                user.is_active
-                                  ? "border-rose-200 bg-rose-50/70 text-rose-700 hover:bg-rose-100"
-                                  : "border-emerald-200 bg-emerald-50/70 text-emerald-700 hover:bg-emerald-100"
-                              }`}
-                              title={user.is_active ? "Nonaktifkan akun" : "Aktifkan kembali akun"}
-                            >
-                              <Power className="h-3 w-3" />
-                              {user.is_active ? "Nonaktifkan" : "Aktifkan"}
-                            </button>
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })
+                    {/* STATUS */}
+                    <td className="px-4 py-4">
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold ${statusPillStyle(
+                          student.placementStatus
+                        )}`}
+                      >
+                        {student.placementStatus} •
+                      </span>
+                    </td>
+
+                    {/* AKSI */}
+                    <td className="pl-4 py-4 text-right">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setDetailUser(student);
+                        }}
+                        className="inline-flex cursor-pointer items-center gap-1 font-bold text-[#1B5E3A] hover:underline"
+                      >
+                        <span className="hidden xl:inline">Detail</span>
+                        <ChevronRight className="h-4 w-4 text-gray-400 xl:text-[#1B5E3A]" />
+                      </button>
+                    </td>
+                  </tr>
+                ))
               )}
             </tbody>
           </table>
         </div>
-      </div>
 
-      {/* Modal Tambah / Edit Akun */}
+        {/* Pagination Footer */}
+        <div className="mt-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-t border-gray-100 pt-4 text-xs">
+          <p className="text-gray-400">
+            Menampilkan{" "}
+            <strong className="font-semibold text-gray-600">
+              {filteredUsers.length === 0 ? 0 : (safePage - 1) * perPage + 1}–
+              {Math.min(safePage * perPage, filteredUsers.length)}
+            </strong>{" "}
+            dari <strong className="font-semibold text-gray-600">{filteredUsers.length}</strong> siswa
+          </p>
+
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              disabled={safePage <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="flex h-7 w-7 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 disabled:opacity-40"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+            </button>
+
+            {Array.from({ length: Math.min(totalPages, 3) }, (_, i) => i + 1).map((num) => (
+              <button
+                key={num}
+                type="button"
+                onClick={() => setPage(num)}
+                className={`flex h-7 w-7 items-center justify-center rounded-lg font-bold transition ${
+                  safePage === num
+                    ? "bg-[#1B5E3A] text-white"
+                    : "text-gray-600 hover:bg-gray-100"
+                }`}
+              >
+                {num}
+              </button>
+            ))}
+
+            {totalPages > 3 && <span className="px-1 text-gray-400">...</span>}
+
+            <button
+              type="button"
+              disabled={safePage >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              className="flex h-7 w-7 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 disabled:opacity-40"
+            >
+              <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* MODAL TAMBAH / EDIT SISWA */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-slate-200 bg-white p-6 shadow-xl">
-            <div className="flex items-start justify-between border-b border-slate-100 pb-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-gray-200 bg-white p-6 shadow-xl">
+            <div className="flex items-start justify-between border-b border-gray-100 pb-4">
               <div>
-                <h2 className="text-base font-bold text-slate-900">
-                  {editingUser ? "Edit Data Akun Pengguna" : "Terbitkan Akun Baru (Closed Registration)"}
+                <h2 className="text-base font-bold text-[#111827]">
+                  {editingUser ? "Edit Data Akun" : "Tambah Akun Baru"}
                 </h2>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  {editingUser
-                    ? "Perubahan relasi perusahaan mentor tidak memutus riwayat penempatan siswa."
-                    : "Password sementara akan dibuat otomatis dan wajib diganti saat login pertama."}
+                <p className="mt-0.5 text-xs text-gray-500">
+                  Kode aktivasi / password sementara dibuat otomatis setelah disimpan.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1109,205 +1215,166 @@ export default function AdminAkun() {
 
             <form onSubmit={handleSaveUser} className="mt-4 space-y-4 text-xs">
               {formError && (
-                <div className="rounded-2xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
+                <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 font-medium text-rose-700">
                   {formError}
                 </div>
               )}
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block font-semibold text-slate-700">Role Akun</label>
-                  <SelectField value={form.role} disabled={Boolean(editingUser)} onChange={(v)=>setForm({...form,role:v})} options={[{value:"siswa",label:"Siswa PKL"},{value:"guru",label:"Guru Pembimbing"},{value:"mentor",label:"Mentor Industri"}]} />
+                  <label className="mb-1 block font-semibold text-gray-700">Role Akun</label>
+                  <SelectField
+                    value={form.role}
+                    disabled={Boolean(editingUser)}
+                    onChange={(v) => setForm({ ...form, role: v })}
+                    options={[
+                      { value: "siswa", label: "Siswa PKL" },
+                      { value: "guru", label: "Guru Pembimbing" },
+                      { value: "mentor", label: "Mentor Industri" },
+                    ]}
+                  />
                 </div>
-
                 <div>
-                  <label className="mb-1 block font-semibold text-slate-700">No. HP / WhatsApp</label>
+                  <label className="mb-1 block font-semibold text-gray-700">No. HP / WhatsApp</label>
                   <input
                     type="text"
                     value={form.no_telp}
                     onChange={(e) => setForm({ ...form, no_telp: e.target.value })}
                     placeholder="0812xxxxxxxx"
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-800"
+                    className="w-full rounded-xl border border-gray-200 px-3 py-2 text-xs"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block font-semibold text-slate-700">Nama Lengkap *</label>
+                  <label className="mb-1 block font-semibold text-gray-700">Nama Lengkap *</label>
                   <input
                     type="text"
+                    required
                     value={form.name}
                     onChange={(e) => setForm({ ...form, name: e.target.value })}
-                    placeholder="Nama lengkap & gelar"
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-800"
-                    required
+                    placeholder="Nama lengkap siswa"
+                    className="w-full rounded-xl border border-gray-200 px-3 py-2 text-xs"
                   />
                 </div>
-
                 <div>
-                  <label className="mb-1 block font-semibold text-slate-700">
+                  <label className="mb-1 block font-semibold text-gray-700">
                     {form.role === "siswa" ? "Email Belajar.id *" : "Email Login *"}
                   </label>
                   <input
                     type="email"
+                    required
                     value={form.email}
                     onChange={(e) => setForm({ ...form, email: e.target.value })}
                     placeholder={form.role === "siswa" ? "nama@smk.belajar.id" : "nama@domain.id"}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-800"
-                    required
+                    className="w-full rounded-xl border border-gray-200 px-3 py-2 text-xs"
                   />
-                  {form.role === "siswa" && (
-                    <p className="mt-1 text-[10px] text-emerald-700">
-                      Wajib domain @smk.belajar.id • Kode aktivasi 14 hari dibuat otomatis.
-                    </p>
-                  )}
                 </div>
               </div>
 
-              {/* Field Khusus Siswa */}
               {form.role === "siswa" && (
-                <div className="space-y-3 rounded-2xl border border-emerald-100 bg-emerald-50/40 p-3.5">
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div>
-                      <label className="mb-1 block font-semibold text-slate-700">
-                        NISN (10 Digit) *
-                      </label>
-                      <input
-                        type="text"
-                        maxLength={10}
-                        value={form.nisn}
-                        onChange={(e) =>
-                          setForm({ ...form, nisn: e.target.value.replace(/\D/g, "") })
-                        }
-                        placeholder="0082301048"
-                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-xs text-slate-800"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block font-semibold text-slate-700">Kelas *</label>
-                      <input
-                        type="text"
-                        value={form.kelas}
-                        onChange={(e) => setForm({ ...form, kelas: e.target.value })}
-                        placeholder="Contoh: XI PPLG 1"
-                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800"
-                      />
-                    </div>
+                <div className="grid grid-cols-1 gap-3 rounded-xl bg-gray-50 p-3.5 sm:grid-cols-3">
+                  <div>
+                    <label className="mb-1 block font-semibold text-gray-700">NISN (10 Digit) *</label>
+                    <input
+                      type="text"
+                      maxLength={10}
+                      value={form.nisn}
+                      onChange={(e) => setForm({ ...form, nisn: e.target.value.replace(/\D/g, "") })}
+                      placeholder="0071234567"
+                      className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 font-mono text-xs"
+                    />
                   </div>
                   <div>
-                    <label className="mb-1 block font-semibold text-slate-700">Kompetensi Keahlian / Jurusan</label>
+                    <label className="mb-1 block font-semibold text-gray-700">Kelas *</label>
+                    <input
+                      type="text"
+                      value={form.kelas}
+                      onChange={(e) => setForm({ ...form, kelas: e.target.value })}
+                      placeholder="XI PPLG 1"
+                      className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-semibold text-gray-700">Jurusan</label>
                     <input
                       type="text"
                       value={form.jurusan}
                       onChange={(e) => setForm({ ...form, jurusan: e.target.value })}
-                      placeholder="Contoh: PPLG / TJKT / DKV"
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800"
+                      placeholder="PPLG"
+                      className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs"
                     />
                   </div>
                 </div>
               )}
 
-              {/* Field Khusus Guru */}
               {form.role === "guru" && (
-                <div className="space-y-3 rounded-2xl border border-indigo-100 bg-indigo-50/40 p-3.5">
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div>
-                      <label className="mb-1 block font-semibold text-slate-700">NIP (18 Digit / Opsional Non-ASN)</label>
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        maxLength={18}
-                        value={form.nip}
-                        onChange={(e) => setForm({ ...form, nip: e.target.value.replace(/\D/g, "").slice(0, 18) })}
-                        placeholder="198704122015031002"
-                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block font-semibold text-slate-700">NUPTK (Opsional)</label>
-                      <input
-                        type="text"
-                        value={form.nuptk}
-                        onChange={(e) => setForm({ ...form, nuptk: e.target.value })}
-                        placeholder="16 digit NUPTK"
-                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800"
-                      />
-                    </div>
+                <div className="grid grid-cols-1 gap-3 rounded-xl bg-gray-50 p-3.5 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block font-semibold text-gray-700">NIP (18 Digit)</label>
+                    <input
+                      type="text"
+                      maxLength={18}
+                      value={form.nip}
+                      onChange={(e) => setForm({ ...form, nip: e.target.value.replace(/\D/g, "") })}
+                      className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs"
+                    />
                   </div>
                   <div>
-                    <label className="mb-1 block font-semibold text-slate-700">Bidang Keahlian *</label>
+                    <label className="mb-1 block font-semibold text-gray-700">Bidang Keahlian *</label>
                     <input
                       type="text"
                       value={form.bidang_keahlian}
                       onChange={(e) => setForm({ ...form, bidang_keahlian: e.target.value })}
-                      placeholder="Rekayasa Perangkat Lunak"
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800"
+                      className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs"
                     />
                   </div>
                 </div>
               )}
 
-              {/* Field Khusus Mentor Industri */}
               {form.role === "mentor" && (
-                <div className="space-y-3 rounded-2xl border border-sky-200 bg-sky-50/50 p-3.5">
+                <div className="space-y-3 rounded-xl bg-gray-50 p-3.5">
                   <div>
-                    <label className="mb-1 block font-semibold text-slate-700">
-                      Perusahaan Mitra *
-                    </label>
-                    <SelectField value={form.perusahaan_id} onChange={(v)=>setForm({...form,perusahaan_id:v})} placeholder="-- Pilih Perusahaan DUDI --" options={[{value:"",label:"-- Pilih Perusahaan DUDI --"},...(state.perusahaans||[]).map((p)=>({value:String(p.id),label:`${p.nama} (${mentorCountByCompany[Number(p.id)]||0} mentor aktif)`}))]} />
+                    <label className="mb-1 block font-semibold text-gray-700">Perusahaan Mitra *</label>
+                    <SelectField
+                      value={form.perusahaan_id}
+                      onChange={(v) => setForm({ ...form, perusahaan_id: v })}
+                      options={[
+                        { value: "", label: "-- Pilih Perusahaan DUDI --" },
+                        ...(state.perusahaans || []).map((p) => ({
+                          value: String(p.id),
+                          label: `${p.nama} (${mentorCountByCompany[Number(p.id)] || 0} mentor)`,
+                        })),
+                      ]}
+                    />
                   </div>
-
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div>
-                      <label className="mb-1 block font-semibold text-slate-700">
-                        No. Surat Balasan Resmi *
-                      </label>
-                      <input
-                        type="text"
-                        value={form.nomor_surat_balasan}
-                        onChange={(e) =>
-                          setForm({ ...form, nomor_surat_balasan: e.target.value })
-                        }
-                        placeholder="Contoh: SB/NVR/2026/015"
-                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block font-semibold text-slate-700">
-                        Jabatan di Perusahaan
-                      </label>
-                      <input
-                        type="text"
-                        value={form.jabatan}
-                        onChange={(e) => setForm({ ...form, jabatan: e.target.value })}
-                        placeholder="Lead Developer / Supervisor"
-                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800"
-                      />
-                    </div>
+                  <div>
+                    <label className="mb-1 block font-semibold text-gray-700">No. Surat Balasan Resmi *</label>
+                    <input
+                      type="text"
+                      value={form.nomor_surat_balasan}
+                      onChange={(e) => setForm({ ...form, nomor_surat_balasan: e.target.value })}
+                      className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs"
+                    />
                   </div>
                 </div>
               )}
 
-              <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-4">
+              <div className="flex justify-end gap-2 border-t border-gray-100 pt-4">
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                  className="rounded-xl border border-gray-200 px-4 py-2 font-semibold text-gray-600 hover:bg-gray-50"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+                  className="rounded-xl bg-[#1B5E3A] px-4 py-2 font-bold text-white hover:bg-[#154A2E] disabled:opacity-50"
                 >
-                  <Plus className="h-3.5 w-3.5" />
-                  {submitting
-                    ? "Menyimpan..."
-                    : editingUser
-                    ? "Simpan Perubahan"
-                    : "Terbitkan Akun"}
+                  {submitting ? "Menyimpan..." : editingUser ? "Simpan Perubahan" : "Simpan Akun"}
                 </button>
               </div>
             </form>
@@ -1315,27 +1382,93 @@ export default function AdminAkun() {
         </div>
       )}
 
-      {/* Modal Detail & Relasi Pengguna */}
+      {/* MODAL IMPOR CSV SISWA */}
+      {csvModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-6 shadow-xl">
+            <div className="flex items-start justify-between border-b border-gray-100 pb-3">
+              <div>
+                <h2 className="text-base font-bold text-[#111827]">Impor Data Siswa (CSV)</h2>
+                <p className="text-xs text-gray-500">Unggah file CSV sesuai format template.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCsvModalOpen(false)}
+                className="rounded-lg p-1 text-gray-400 hover:bg-gray-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleImportCsv} className="mt-4 space-y-4 text-xs">
+              {csvError && (
+                <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-rose-700">
+                  {csvError}
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={downloadCsvTemplate}
+                className="inline-flex items-center gap-1.5 font-semibold text-[#1B5E3A] hover:underline"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span>Unduh Template CSV</span>
+              </button>
+
+              <input
+                type="file"
+                accept=".csv,text/csv"
+                onChange={(e) => setCsvFile(e.target.files?.[0] || null)}
+                className="block w-full rounded-xl border border-gray-200 p-2.5 text-xs"
+              />
+
+              {csvResult && (
+                <div className="rounded-xl bg-[#1B5E3A]/10 p-3 text-[#1B5E3A]">
+                  Berhasil mengimpor <strong>{csvResult.created?.length || 0}</strong> siswa baru.
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 border-t border-gray-100 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setCsvModalOpen(false)}
+                  className="rounded-xl border border-gray-200 px-4 py-2 font-semibold text-gray-600"
+                >
+                  Tutup
+                </button>
+                <button
+                  type="submit"
+                  disabled={csvUploading}
+                  className="rounded-xl bg-[#1B5E3A] px-4 py-2 font-bold text-white hover:bg-[#154A2E]"
+                >
+                  {csvUploading ? "Mengimpor..." : "Unggah & Impor"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL DETAIL SISWA / AKUN */}
       {detailUser && detailRelations && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
           onClick={() => setDetailUser(null)}
         >
           <div
-            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-slate-200 bg-white p-6 shadow-xl"
+            className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-gray-200 bg-white p-6 shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Header Modal */}
-            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
-              <div className="flex items-start gap-3.5">
+            <div className="flex items-start justify-between gap-3 border-b border-gray-100 pb-4">
+              <div className="flex items-center gap-3.5">
                 <div className="relative">
                   <UserAvatar user={detailRelations.user} size="lg" />
                   <button
                     type="button"
                     disabled={uploadingAvatarId === detailRelations.user.id}
                     onClick={() => detailAvatarInputRef.current?.click()}
-                    title="Unggah / ganti foto profil"
-                    className="absolute -right-1 -bottom-1 flex h-6 w-6 items-center justify-center rounded-full bg-slate-900 text-white ring-2 ring-white transition hover:bg-emerald-700 disabled:opacity-50"
+                    className="absolute -right-1 -bottom-1 flex h-6 w-6 items-center justify-center rounded-full bg-[#1B5E3A] text-white ring-2 ring-white"
                   >
                     <Camera className="h-3 w-3" />
                   </button>
@@ -1347,32 +1480,54 @@ export default function AdminAkun() {
                     className="hidden"
                   />
                 </div>
-                <div className="space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
-                        (ROLE_META[detailRelations.user.role] || ROLE_META.siswa).badge
-                      }`}
-                    >
-                      {(ROLE_META[detailRelations.user.role] || ROLE_META.siswa).label}
-                    </span>
-                    <span
-                      className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
-                        detailRelations.user.is_active
-                          ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                          : "border-rose-200 bg-rose-50 text-rose-700"
-                      }`}
-                    >
-                      {detailRelations.user.is_active ? "Aktif" : "Nonaktif"}
-                    </span>
-                  </div>
-                  <h2 className="text-lg font-bold text-slate-900">{detailRelations.user.name}</h2>
-                  <p className="text-xs text-slate-500">{detailRelations.user.email}</p>
+                <div>
+                  <h2 className="text-base font-bold text-[#111827]">{detailRelations.user.name}</h2>
+                  <p className="text-xs text-gray-500">{detailRelations.user.email}</p>
+                  <p className="mt-0.5 text-[11px] text-gray-400">
+                    NISN: {detailRelations.user.nisn || "-"} · {detailRelations.user.kelas || "-"}
+                  </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
-                {detailRelations.user.role !== "admin" && (
+              <button
+                type="button"
+                onClick={() => setDetailUser(null)}
+                className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-4 text-xs">
+              {detailRelations.user.role === "siswa" && (
+                <div className="rounded-xl border border-gray-200/80 bg-[#F6F7F5] p-4 space-y-2">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
+                    Informasi Penempatan
+                  </p>
+                  {detailRelations.activePlacement ? (
+                    <>
+                      <p className="text-sm font-bold text-[#111827]">
+                        {detailRelations.activePlacement.company?.nama || "Mitra Industri"}
+                      </p>
+                      <p className="text-gray-600">
+                        Guru Pembimbing:{" "}
+                        <strong>{detailRelations.activePlacement.guru?.name || "Belum ditetapkan"}</strong>
+                      </p>
+                      <p className="text-gray-500">
+                        Periode: {detailRelations.activePlacement.tanggal_mulai || "-"} s.d.{" "}
+                        {detailRelations.activePlacement.tanggal_selesai || "-"}
+                      </p>
+                    </>
+                  ) : (
+                    <p className="font-semibold text-amber-600">
+                      Siswa belum memiliki penempatan DUDI aktif.
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {detailRelations.user.role !== "admin" && (
+                <div className="flex flex-wrap items-center gap-2.5 border-t border-gray-100 pt-4">
                   <button
                     type="button"
                     onClick={() => {
@@ -1380,549 +1535,58 @@ export default function AdminAkun() {
                       setDetailUser(null);
                       openEditModal(u);
                     }}
-                    className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3.5 py-2 font-semibold text-gray-700 shadow-2xs transition-all duration-150 hover:-translate-y-0.5 hover:bg-gray-50 hover:shadow-xs active:translate-y-0 active:scale-95"
                   >
-                    <Pencil className="h-3.5 w-3.5" />
-                    Edit Akun
+                    <Pencil className="h-3.5 w-3.5 text-gray-500" />
+                    Edit Data
                   </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setDetailUser(null)}
-                  className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-
-            <div className="mt-4 space-y-5 text-xs">
-              {/* Biodata & Identitas Dasar */}
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                <div className="rounded-2xl border border-slate-200/70 bg-slate-50/70 p-3">
-                  <p className="text-[11px] text-slate-400">No. Telepon / WhatsApp</p>
-                  <p className="mt-0.5 flex items-center gap-1.5 font-semibold text-slate-800">
-                    <Phone className="h-3.5 w-3.5 text-slate-400" />
-                    {detailRelations.user.no_telp || "-"}
-                  </p>
-                </div>
-
-                {detailRelations.user.role === "siswa" && (
-                  <>
-                    <div className="rounded-2xl border border-slate-200/70 bg-slate-50/70 p-3">
-                      <p className="text-[11px] text-slate-400">NISN</p>
-                      <p className="mt-0.5 font-mono font-semibold text-slate-800">
-                        {detailRelations.user.nisn || "-"}
-                      </p>
-                    </div>
-                    <div className="rounded-2xl border border-slate-200/70 bg-slate-50/70 p-3">
-                      <p className="text-[11px] text-slate-400">Kelas & Jurusan</p>
-                      <p className="mt-0.5 font-semibold text-slate-800">
-                        {[detailRelations.user.kelas, detailRelations.user.jurusan]
-                          .filter(Boolean)
-                          .join(" • ") || "-"}
-                      </p>
-                    </div>
-                  </>
-                )}
-
-                {detailRelations.user.role === "guru" && (
-                  <>
-                    <div className="rounded-2xl border border-slate-200/70 bg-slate-50/70 p-3">
-                      <p className="text-[11px] text-slate-400">NIP / NUPTK</p>
-                      <p className="mt-0.5 font-mono font-semibold text-slate-800">
-                        {detailRelations.user.nip || detailRelations.user.nuptk || "-"}
-                      </p>
-                    </div>
-                    <div className="rounded-2xl border border-slate-200/70 bg-slate-50/70 p-3">
-                      <p className="text-[11px] text-slate-400">Bidang Keahlian</p>
-                      <p className="mt-0.5 font-semibold text-slate-800">
-                        {detailRelations.user.bidang_keahlian || "-"}
-                      </p>
-                    </div>
-                  </>
-                )}
-
-                {detailRelations.user.role === "mentor" && (
-                  <>
-                    <div className="rounded-2xl border border-slate-200/70 bg-slate-50/70 p-3">
-                      <p className="text-[11px] text-slate-400">Jabatan</p>
-                      <p className="mt-0.5 font-semibold text-slate-800">
-                        {detailRelations.user.jabatan || "Mentor Industri"}
-                      </p>
-                    </div>
-                    <div className="rounded-2xl border border-slate-200/70 bg-slate-50/70 p-3">
-                      <p className="text-[11px] text-slate-400">No. Surat Balasan</p>
-                      <p className="mt-0.5 font-mono font-semibold text-slate-800">
-                        {detailRelations.user.nomor_surat_balasan || "-"}
-                      </p>
-                    </div>
-                  </>
-                )}
-
-                {detailRelations.user.role === "admin" && (
-                  <div className="rounded-2xl border border-slate-200/70 bg-slate-50/70 p-3 sm:col-span-2">
-                    <p className="text-[11px] text-slate-400">Peran & Wewenang</p>
-                    <p className="mt-0.5 font-semibold text-slate-800">
-                      {detailRelations.user.jabatan || "Pokja PKL Sekolah"}
-                    </p>
-                  </div>
-                )}
-              </div>
-
-              {/* RELASI SISWA */}
-              {detailRelations.user.role === "siswa" && (
-                <div className="space-y-4">
-                  <h3 className="text-xs font-bold tracking-wide text-slate-500 uppercase">
-                    Relasi Penempatan & Pembimbingan PKL
-                  </h3>
-
-                  {!detailRelations.activePlacement ? (
-                    <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-800">
-                      Siswa ini belum memiliki data penempatan PKL. Atur penempatannya melalui menu{" "}
-                      <strong>Penempatan Siswa</strong>.
-                    </div>
-                  ) : (
-                    <div className="space-y-3 rounded-2xl border border-emerald-200/80 bg-emerald-50/40 p-4">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <Building2 className="h-4 w-4 text-sky-600" />
-                          <span className="text-sm font-bold text-slate-900">
-                            {detailRelations.activePlacement.company?.nama || "Perusahaan Mitra"}
-                          </span>
-                        </div>
-                        <span className="rounded-full border border-emerald-200 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
-                          Status: {detailRelations.activePlacement.status} •{" "}
-                          {detailRelations.activePlacement.tahun_ajaran}
-                        </span>
-                      </div>
-
-                      {detailRelations.activePlacement.company?.alamat && (
-                        <p className="flex items-start gap-1.5 text-[11px] text-slate-600">
-                          <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
-                          <span>{detailRelations.activePlacement.company.alamat}</span>
-                        </p>
-                      )}
-
-                      <div className="flex flex-wrap gap-3 text-[11px] text-slate-600">
-                        <span className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 border border-slate-200/70">
-                          <CalendarRange className="h-3.5 w-3.5 text-emerald-600" />
-                          Mulai: <strong>{detailRelations.activePlacement.tanggal_mulai || "-"}</strong>
-                          {detailRelations.activePlacement.tanggal_selesai
-                            ? ` s.d. ${detailRelations.activePlacement.tanggal_selesai}`
-                            : ""}
-                        </span>
-                        {detailRelations.activePlacement.company && (
-                          <span className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 border border-slate-200/70">
-                            <Clock className="h-3.5 w-3.5 text-sky-600" />
-                            {detailRelations.activePlacement.company.mode_kerja} (
-                            {detailRelations.activePlacement.company.jam_masuk}–
-                            {detailRelations.activePlacement.company.jam_pulang})
-                          </span>
-                        )}
-                      </div>
-
-                      {/* Kartu Guru & Mentor (Bisa diklik untuk berpindah detail) */}
-                      <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2">
-                        <div className="rounded-2xl border border-slate-200/80 bg-white p-3">
-                          <p className="flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
-                            <GraduationCap className="h-3.5 w-3.5 text-indigo-600" />
-                            Guru Pembimbing (Sekolah)
-                          </p>
-                          {detailRelations.activePlacement.guru ? (
-                            <button
-                              type="button"
-                              onClick={() => setDetailUser(detailRelations.activePlacement.guru)}
-                              className="mt-1 flex w-full items-center justify-between text-left group"
-                            >
-                              <div>
-                                <p className="font-bold text-indigo-700 group-hover:underline">
-                                  {detailRelations.activePlacement.guru.name}
-                                </p>
-                                <p className="text-[11px] text-slate-500">
-                                  {detailRelations.activePlacement.guru.no_telp ||
-                                    detailRelations.activePlacement.guru.email}
-                                </p>
-                              </div>
-                              <ArrowUpRight className="h-4 w-4 text-indigo-400" />
-                            </button>
-                          ) : (
-                            <p className="mt-1 font-semibold text-slate-600">Belum ditentukan</p>
-                          )}
-                        </div>
-
-                        <div className="rounded-2xl border border-slate-200/80 bg-white p-3">
-                          <p className="flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
-                            <UserCheck className="h-3.5 w-3.5 text-sky-600" />
-                            Mentor Industri (Lapangan)
-                          </p>
-                          {detailRelations.activePlacement.specificMentor ? (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setDetailUser(detailRelations.activePlacement.specificMentor)
-                              }
-                              className="mt-1 flex w-full items-center justify-between text-left group"
-                            >
-                              <div>
-                                <p className="font-bold text-sky-700 group-hover:underline">
-                                  {detailRelations.activePlacement.specificMentor.name}
-                                </p>
-                                <p className="text-[11px] text-slate-500">
-                                  {detailRelations.activePlacement.specificMentor.jabatan ||
-                                    "Mentor Industri"}
-                                </p>
-                              </div>
-                              <ArrowUpRight className="h-4 w-4 text-sky-400" />
-                            </button>
-                          ) : detailRelations.activePlacement.companyMentors.length > 0 ? (
-                            <div className="mt-1 space-y-1">
-                              {detailRelations.activePlacement.companyMentors.map((m) => (
-                                <button
-                                  key={m.id}
-                                  type="button"
-                                  onClick={() => setDetailUser(m)}
-                                  className="flex w-full items-center justify-between text-left text-sky-700 hover:underline"
-                                >
-                                  <span className="font-bold">{m.name}</span>
-                                  <ArrowUpRight className="h-3.5 w-3.5" />
-                                </button>
-                              ))}
-                            </div>
-                          ) : (
-                            <p className="mt-1 font-semibold text-amber-700">
-                              Belum ada mentor aktif di DUDI ini
-                            </p>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-between rounded-xl border border-slate-200/70 bg-white px-3 py-2 text-[11px]">
-                        <span className="text-slate-500">Status Nilai Akhir PKL</span>
-                        <span className="font-bold text-slate-900">
-                          {detailRelations.activePlacement.assessment?.nilai_akhir !== null &&
-                          detailRelations.activePlacement.assessment?.nilai_akhir !== undefined
-                            ? `${detailRelations.activePlacement.assessment.nilai_akhir} (Sudah Final)`
-                            : "Belum Difinalisasi"}
-                        </span>
-                      </div>
-                    </div>
-                  )}
-
-                  {detailRelations.historyPlacements.length > 0 && (
-                    <div className="space-y-2">
-                      <p className="text-[11px] font-bold text-slate-500 uppercase">
-                        Riwayat Penempatan Sebelumnya ({detailRelations.historyPlacements.length})
-                      </p>
-                      {detailRelations.historyPlacements.map((hp) => (
-                        <div
-                          key={hp.id}
-                          className="rounded-2xl border border-slate-200 bg-slate-50 p-3 text-[11px]"
-                        >
-                          <div className="flex items-center justify-between font-semibold text-slate-800">
-                            <span>{hp.company?.nama || "-"}</span>
-                            <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px]">
-                              {hp.status}
-                            </span>
-                          </div>
-                          <p className="mt-0.5 text-slate-500">
-                            {hp.tanggal_mulai} s.d. {hp.tanggal_selesai || "-"}
-                            {hp.alasan_perubahan ? ` • ${hp.alasan_perubahan}` : ""}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
+                  <button
+                    type="button"
+                    onClick={() => handleResetPassword(detailRelations.user)}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 font-semibold text-amber-800 shadow-2xs transition-all duration-150 hover:-translate-y-0.5 hover:bg-amber-100 hover:shadow-xs active:translate-y-0 active:scale-95"
+                  >
+                    <KeyRound className="h-3.5 w-3.5" />
+                    Reset Kode / Sandi
+                  </button>
+                  {!isSelfUser(detailRelations.user) && (
+                    <button
+                      type="button"
+                      onClick={() => handleToggleActive(detailRelations.user)}
+                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3.5 py-2 font-bold shadow-2xs transition-all duration-150 hover:-translate-y-0.5 hover:shadow-xs active:translate-y-0 active:scale-95 ${
+                        detailRelations.user.is_active
+                          ? "border-rose-600 bg-rose-600 text-white hover:bg-rose-700"
+                          : "border-[#1B5E3A] bg-[#1B5E3A] text-white hover:bg-[#154A2E]"
+                      }`}
+                    >
+                      <Power className="h-3.5 w-3.5" />
+                      {detailRelations.user.is_active ? "Nonaktifkan" : "Aktifkan"}
+                    </button>
                   )}
                 </div>
               )}
-
-              {/* RELASI GURU PEMBIMBING */}
-              {detailRelations.user.role === "guru" && (
-                <div className="space-y-4">
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="rounded-2xl border border-indigo-200/80 bg-indigo-50/50 p-3.5">
-                      <p className="text-[11px] font-medium text-indigo-700">
-                        Siswa Bimbingan Aktif
-                      </p>
-                      <p className="mt-1 text-lg font-bold text-indigo-950">
-                        {detailRelations.activeGuided.length} Siswa
-                      </p>
-                    </div>
-                    <div className="rounded-2xl border border-sky-200/80 bg-sky-50/50 p-3.5">
-                      <p className="text-[11px] font-medium text-sky-700">
-                        Perusahaan Mitra (DUDI)
-                      </p>
-                      <p className="mt-1 text-lg font-bold text-sky-950">
-                        {detailRelations.companyGroups.length} Instansi
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Relasi Perusahaan & Mentor Pendamping */}
-                  <div className="space-y-2">
-                    <h3 className="text-xs font-bold tracking-wide text-slate-500 uppercase">
-                      Relasi DUDI & Mentor Industri Pendamping
-                    </h3>
-                    {detailRelations.companyGroups.length === 0 ? (
-                      <p className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-slate-500">
-                        Belum ada perusahaan mitra yang terhubung ke guru pembimbing ini.
-                      </p>
-                    ) : (
-                      <div className="space-y-2.5">
-                        {detailRelations.companyGroups.map((grp, idx) => (
-                          <div
-                            key={grp.company?.id || idx}
-                            className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5"
-                          >
-                            <div className="flex items-start justify-between gap-2">
-                              <div>
-                                <p className="flex items-center gap-1.5 font-bold text-slate-900">
-                                  <Building2 className="h-4 w-4 text-sky-600" />
-                                  {grp.company?.nama || "Perusahaan Mitra"}
-                                </p>
-                                <p className="mt-0.5 text-[11px] text-slate-500">
-                                  {grp.company?.alamat || "-"}
-                                </p>
-                              </div>
-                              <span className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[10px] font-semibold text-slate-700">
-                                {grp.students.length} Siswa
-                              </span>
-                            </div>
-
-                            <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-slate-200/70 pt-2 text-[11px]">
-                              <span className="text-slate-500">Mentor Industri:</span>
-                              {grp.mentors.length > 0 ? (
-                                grp.mentors.map((m) => (
-                                  <button
-                                    key={m.id}
-                                    type="button"
-                                    onClick={() => setDetailUser(m)}
-                                    className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2 py-0.5 font-semibold text-sky-700 hover:bg-sky-100"
-                                  >
-                                    {m.name}
-                                    <ArrowUpRight className="h-3 w-3" />
-                                  </button>
-                                ))
-                              ) : (
-                                <span className="font-medium text-amber-700">
-                                  Belum ada mentor aktif
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Daftar Siswa Bimbingan */}
-                  <div className="space-y-2">
-                    <h3 className="text-xs font-bold tracking-wide text-slate-500 uppercase">
-                      Daftar Siswa Bimbingan ({detailRelations.activeGuided.length})
-                    </h3>
-                    {detailRelations.activeGuided.length === 0 ? (
-                      <p className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-slate-500">
-                        Belum ada siswa aktif yang dibimbing.
-                      </p>
-                    ) : (
-                      <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white">
-                        {detailRelations.activeGuided.map((p) => (
-                          <div
-                            key={p.id}
-                            className="flex flex-col justify-between gap-2 p-3 sm:flex-row sm:items-center"
-                          >
-                            <div>
-                              {p.siswa ? (
-                                <button
-                                  type="button"
-                                  onClick={() => setDetailUser(p.siswa)}
-                                  className="inline-flex items-center gap-1 font-bold text-slate-900 hover:text-emerald-700 hover:underline"
-                                >
-                                  {p.siswa.name}
-                                  <ArrowUpRight className="h-3.5 w-3.5 text-slate-400" />
-                                </button>
-                              ) : (
-                                <p className="font-bold text-slate-900">Siswa #{p.siswa_id}</p>
-                              )}
-                              <p className="text-[11px] text-slate-500">
-                                NISN: {p.siswa?.nisn || "-"} • {p.siswa?.kelas || "-"}
-                              </p>
-                            </div>
-                            <div className="text-left sm:text-right">
-                              <p className="font-semibold text-sky-700">
-                                {p.company?.nama || "-"}
-                              </p>
-                              <p className="text-[11px] text-slate-500">
-                                Mentor: {p.specificMentor?.name || p.companyMentors[0]?.name || "-"}
-                              </p>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* RELASI MENTOR INDUSTRI */}
-              {detailRelations.user.role === "mentor" && (
-                <div className="space-y-4">
-                  {/* Detail Perusahaan Tempat Mentor Bekerja */}
-                  <div className="space-y-2">
-                    <h3 className="text-xs font-bold tracking-wide text-slate-500 uppercase">
-                      Detail Perusahaan Mitra (DUDI)
-                    </h3>
-                    {!detailRelations.company ? (
-                      <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-amber-800">
-                        Mentor ini belum ditautkan ke perusahaan mitra mana pun.
-                      </div>
-                    ) : (
-                      <div className="space-y-2.5 rounded-2xl border border-sky-200/80 bg-sky-50/40 p-4">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <Briefcase className="h-4 w-4 text-sky-600" />
-                            <span className="text-sm font-bold text-slate-900">
-                              {detailRelations.company.nama}
-                            </span>
-                          </div>
-                          <span className="rounded-full border border-sky-200 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-sky-700">
-                            {detailRelations.company.bidang_usaha || "Mitra Industri"}
-                          </span>
-                        </div>
-
-                        <p className="flex items-start gap-1.5 text-[11px] text-slate-600">
-                          <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
-                          <span>{detailRelations.company.alamat || "-"}</span>
-                        </p>
-
-                        <div className="flex flex-wrap gap-2 text-[11px] text-slate-600">
-                          <span className="rounded-lg border border-slate-200/70 bg-white px-2.5 py-1">
-                            Jadwal: <strong>{detailRelations.company.mode_kerja}</strong> (
-                            {detailRelations.company.jam_masuk}–
-                            {detailRelations.company.jam_pulang})
-                          </span>
-                          <span className="rounded-lg border border-slate-200/70 bg-white px-2.5 py-1">
-                            Telp: <strong>{detailRelations.company.no_telp || "-"}</strong>
-                          </span>
-                          <span className="rounded-lg border border-slate-200/70 bg-white px-2.5 py-1">
-                            Email: <strong>{detailRelations.company.email || "-"}</strong>
-                          </span>
-                        </div>
-
-                        {detailRelations.coMentors.length > 0 && (
-                          <div className="flex flex-wrap items-center gap-1.5 border-t border-sky-200/60 pt-2 text-[11px]">
-                            <span className="text-slate-500">Rekan Mentor di Kantor Ini:</span>
-                            {detailRelations.coMentors.map((cm) => (
-                              <button
-                                key={cm.id}
-                                type="button"
-                                onClick={() => setDetailUser(cm)}
-                                className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-white px-2 py-0.5 font-semibold text-sky-700 hover:bg-sky-50"
-                              >
-                                {cm.name}
-                                <ArrowUpRight className="h-3 w-3" />
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Daftar Siswa yang Dipegang Mentor */}
-                  <div className="space-y-2">
-                    <h3 className="text-xs font-bold tracking-wide text-slate-500 uppercase">
-                      Siswa PKL yang Dibimbing ({detailRelations.activeStudents.length})
-                    </h3>
-                    {detailRelations.activeStudents.length === 0 ? (
-                      <p className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-slate-500">
-                        Belum ada siswa aktif yang ditugaskan khusus ke mentor ini.
-                      </p>
-                    ) : (
-                      <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white">
-                        {detailRelations.activeStudents.map((p) => (
-                          <div
-                            key={p.id}
-                            className="flex flex-col justify-between gap-2 p-3 sm:flex-row sm:items-center"
-                          >
-                            <div>
-                              {p.siswa ? (
-                                <button
-                                  type="button"
-                                  onClick={() => setDetailUser(p.siswa)}
-                                  className="inline-flex items-center gap-1 font-bold text-slate-900 hover:text-emerald-700 hover:underline"
-                                >
-                                  {p.siswa.name}
-                                  <ArrowUpRight className="h-3.5 w-3.5 text-slate-400" />
-                                </button>
-                              ) : (
-                                <p className="font-bold text-slate-900">Siswa #{p.siswa_id}</p>
-                              )}
-                              <p className="text-[11px] text-slate-500">
-                                NISN: {p.siswa?.nisn || "-"} • {p.siswa?.kelas || "-"} • Mulai{" "}
-                                {p.tanggal_mulai}
-                              </p>
-                            </div>
-                            <div className="text-left sm:text-right">
-                              <p className="text-[11px] text-slate-400">Guru Pembimbing</p>
-                              {p.guru ? (
-                                <button
-                                  type="button"
-                                  onClick={() => setDetailUser(p.guru)}
-                                  className="inline-flex items-center gap-1 font-semibold text-indigo-700 hover:underline"
-                                >
-                                  {p.guru.name}
-                                  <ArrowUpRight className="h-3 w-3" />
-                                </button>
-                              ) : (
-                                <p className="font-semibold text-slate-600">-</p>
-                              )}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* RELASI ADMIN */}
-              {detailRelations.user.role === "admin" && (
-                <div className="grid grid-cols-3 gap-3">
-                  <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5">
-                    <p className="text-[11px] text-slate-500">Total Akun</p>
-                    <p className="mt-1 text-base font-bold text-slate-900">
-                      {detailRelations.summary.totalUsers} Pengguna
-                    </p>
-                  </div>
-                  <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5">
-                    <p className="text-[11px] text-slate-500">DUDI Aktif</p>
-                    <p className="mt-1 text-base font-bold text-sky-700">
-                      {detailRelations.summary.activeCompanies} Mitra
-                    </p>
-                  </div>
-                  <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5">
-                    <p className="text-[11px] text-slate-500">Penempatan Aktif</p>
-                    <p className="mt-1 text-base font-bold text-emerald-700">
-                      {detailRelations.summary.activePlacements} Siswa
-                    </p>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="mt-5 flex justify-end border-t border-slate-100 pt-4">
-              <button
-                type="button"
-                onClick={() => setDetailUser(null)}
-                className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
-              >
-                Tutup
-              </button>
             </div>
           </div>
         </div>
       )}
+      <ConfirmDialog
+        open={Boolean(confirmDialog)}
+        title={confirmDialog?.title}
+        description={confirmDialog?.description}
+        confirmLabel={confirmDialog?.confirmLabel}
+        variant={confirmDialog?.variant || "warning"}
+        loading={confirmLoading}
+        onCancel={() => !confirmLoading && setConfirmDialog(null)}
+        onConfirm={async () => {
+          if (!confirmDialog?.action) return;
+          setConfirmLoading(true);
+          try {
+            await confirmDialog.action();
+            setConfirmDialog(null);
+          } finally {
+            setConfirmLoading(false);
+          }
+        }}
+      />
     </div>
   );
 }
