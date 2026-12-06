@@ -93,3 +93,6 @@ html, body {
 #app {
   scrollbar-gutter: stable;
 }
+
+/* TinyMCE modal/tooltip z-index di atas dialog */
+.tox-tinymce-aux { z-index: 9999 !important; }

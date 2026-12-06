@@ -1,21 +1,29 @@
 import { SelectField } from "../../component/mentor/ui";
+import ConfirmDialog from "../../component/ui/ConfirmDialog";
+import AdminRekapPenilaian from "./AdminRekapPenilaian";
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
+  ArrowRight,
   ArrowRightLeft,
+  Award,
   Building2,
   Calendar,
   CheckCircle2,
+  CheckSquare,
+  ChevronDown,
+  ChevronRight,
+  Download,
   GraduationCap,
-  History,
+  Lock,
+  MoreHorizontal,
   Plus,
   Search,
-  UserCog,
-  Users,
+  ShieldAlert,
+  User,
   X,
   XCircle,
 } from "lucide-react";
-import { getAdminSession } from "../../utils/adminAuth";
 import {
   adminApi,
   loadAdminState,
@@ -23,24 +31,20 @@ import {
   syncAdminFromApi,
 } from "../../utils/adminData";
 
-const STATUS_META = {
-  Aktif: {
-    badge: "border-emerald-200 bg-emerald-50 text-emerald-700",
-    label: "Aktif",
-  },
-  Pindah: {
-    badge: "border-amber-200 bg-amber-50 text-amber-700",
-    label: "Pindah (Arsip)",
-  },
-  Diputus: {
-    badge: "border-rose-200 bg-rose-50 text-rose-700",
-    label: "Diputus (Arsip)",
-  },
-  Selesai: {
-    badge: "border-slate-200 bg-slate-100 text-slate-700",
-    label: "Selesai",
-  },
-};
+const BULAN_ID = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "Mei",
+  "Jun",
+  "Jul",
+  "Agu",
+  "Sep",
+  "Okt",
+  "Nov",
+  "Des",
+];
 
 function todayIso() {
   const now = new Date();
@@ -49,46 +53,176 @@ function todayIso() {
   ).padStart(2, "0")}`;
 }
 
+function formatShortDateId(iso) {
+  if (!iso) return "";
+  const parts = String(iso).slice(0, 10).split("-");
+  if (parts.length !== 3) return String(iso);
+  const year = parts[0];
+  const monthIdx = Math.max(0, Math.min(11, Number(parts[1]) - 1));
+  const day = Number(parts[2]);
+  return `${day} ${BULAN_ID[monthIdx]} ${year}`;
+}
+
+function formatPeriodRange(startIso, endIso) {
+  if (!startIso && !endIso) return "—";
+  const startPart = startIso ? formatShortDateId(startIso) : "";
+  const endPart = endIso ? formatShortDateId(endIso) : "Selesai Periode";
+  if (startPart && endIso) {
+    const sYear = String(startIso).slice(0, 4);
+    const eYear = String(endIso).slice(0, 4);
+    if (sYear === eYear) {
+      const sParts = String(startIso).slice(0, 10).split("-");
+      const sDay = Number(sParts[2]);
+      const sMonth = BULAN_ID[Math.max(0, Math.min(11, Number(sParts[1]) - 1))];
+      return `${sDay} ${sMonth} – ${endPart}`;
+    }
+  }
+  return `${startPart} – ${endPart}`;
+}
+
+function getInitial(name = "") {
+  return (String(name).trim().charAt(0) || "S").toUpperCase();
+}
+
+function resolveStatusCategory(p, today) {
+  if (!p) return "belum";
+  const raw = String(p.status || "").toLowerCase();
+  if (
+    raw === "selesai" ||
+    raw === "inactive" ||
+    raw === "diputus" ||
+    raw === "pindah" ||
+    raw === "nonactive"
+  ) {
+    return "selesai";
+  }
+  if (p.tanggal_selesai && p.tanggal_selesai < today) {
+    return "selesai";
+  }
+  return "aktif";
+}
+
+function resolveGradeInfo(assessment) {
+  if (!assessment) {
+    return { score: null, status: "Belum dinilai", tone: "none" };
+  }
+
+  const hasFinal =
+    assessment.nilai_akhir !== null &&
+    assessment.nilai_akhir !== undefined &&
+    !Number.isNaN(Number(assessment.nilai_akhir));
+
+  const rawStatus = String(assessment.status || "").toLowerCase();
+  const isWaiting =
+    rawStatus === "submitted" ||
+    rawStatus === "menunggu" ||
+    rawStatus === "pending" ||
+    rawStatus === "draft";
+
+  if (hasFinal) {
+    const score = Math.round(Number(assessment.nilai_akhir));
+    if (isWaiting && !assessment.is_released && !assessment.released_at) {
+      return { score, status: "Menunggu", tone: "waiting" };
+    }
+    return { score, status: "Final", tone: "final" };
+  }
+
+  const hasDudi =
+    assessment.nilai_mentor !== null &&
+    assessment.nilai_mentor !== undefined &&
+    !Number.isNaN(Number(assessment.nilai_mentor));
+  const hasGuru =
+    assessment.nilai_guru !== null &&
+    assessment.nilai_guru !== undefined &&
+    !Number.isNaN(Number(assessment.nilai_guru));
+
+  if (hasDudi || hasGuru) {
+    const score =
+      hasDudi && hasGuru
+        ? Math.round((Number(assessment.nilai_mentor) + Number(assessment.nilai_guru)) / 2)
+        : Math.round(Number(hasDudi ? assessment.nilai_mentor : assessment.nilai_guru));
+    return { score, status: "Menunggu", tone: "waiting" };
+  }
+
+  return { score: null, status: "Belum dinilai", tone: "none" };
+}
+
 export default function AdminPenempatan() {
-  const [admin] = useState(() => getAdminSession());
   const [state, setState] = useState(() => loadAdminState());
-  const [statusFilter, setStatusFilter] = useState("all");
+  const [statusTab, setStatusTab] = useState("all");
+  const [periodFilter, setPeriodFilter] = useState("all");
   const [companyFilter, setCompanyFilter] = useState("all");
   const [search, setSearch] = useState("");
+  const [showAllMobile, setShowAllMobile] = useState(false);
 
-  // Modal Penempatan Baru
+  const [openMenuId, setOpenMenuId] = useState(null);
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedRowKeys, setSelectedRowKeys] = useState([]);
+  const [toastMsg, setToastMsg] = useState("");
+  const [confirmDialog, setConfirmDialog] = useState(null);
+  const [confirmLoading, setConfirmLoading] = useState(false);
+
+  // Modal Tambah Penempatan (Multi-Select Siswa)
   const [createOpen, setCreateOpen] = useState(false);
+  const [selectedStudentIds, setSelectedStudentIds] = useState([]);
+  const [studentPickerSearch, setStudentPickerSearch] = useState("");
+  const [studentPickerKelas, setStudentPickerKelas] = useState("all");
   const [createForm, setCreateForm] = useState({
-    siswa_id: "",
     perusahaan_id: "",
-    mentor_id: "",
     guru_id: "",
+    nomor_surat_masuk: "",
     tanggal_mulai: todayIso(),
     tanggal_selesai: "",
   });
   const [createError, setCreateError] = useState("");
 
-  // Modal Mutasi / Diputus / Selesai / Ganti Guru
-  const [actionModal, setActionModal] = useState(null); // { mode: 'Pindah' | 'Diputus' | 'Selesai' | 'GantiGuru', penempatan }
+  // Modal Aksi Penempatan (Ganti Guru, Mutasi DUDI, Selesai, Putus)
+  const [actionModal, setActionModal] = useState(null);
   const [actionForm, setActionForm] = useState({
     tanggal_selesai: todayIso(),
     alasan_perubahan: "",
+    nomor_surat_masuk: "",
     new_perusahaan_id: "",
-    new_mentor_id: "",
     new_guru_id: "",
     new_tanggal_mulai: todayIso(),
   });
   const [actionError, setActionError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [periodModalOpen, setPeriodModalOpen] = useState(false);
-  const [periodForm, setPeriodForm] = useState({ name: "", start_date: todayIso(), end_date: "" });
-  const [periodBusyId, setPeriodBusyId] = useState(null);
-  const [periodFeedback, setPeriodFeedback] = useState("");
+
+  // Modal Rincian & Finalisasi Nilai Siswa (Read-Only + Finalisasi Terkunci)
+  const [gradeModalRowKey, setGradeModalRowKey] = useState(null);
+  const [emergencyMode, setEmergencyMode] = useState(false);
+  const [gradeForm, setGradeForm] = useState({
+    nilai_dudi: "",
+    nilai_guru: "",
+    nilai_akhir: "",
+    alasan_darurat: "",
+  });
+  const [gradeError, setGradeError] = useState("");
+
+  // Modal Rekap Penilaian
+  const [rekapOpen, setRekapOpen] = useState(false);
+
+  const showToast = (msg) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(""), 4500);
+  };
 
   useEffect(() => {
     const refresh = () => setState(loadAdminState());
     return onAdminDataChange(refresh);
   }, []);
+
+  useEffect(() => {
+    const closeMenu = () => setOpenMenuId(null);
+    document.addEventListener("click", closeMenu);
+    return () => document.removeEventListener("click", closeMenu);
+  }, []);
+
+  useEffect(() => {
+    setShowAllMobile(false);
+    setSelectedRowKeys([]);
+  }, [statusTab, periodFilter, companyFilter, search]);
 
   const userMap = useMemo(() => {
     const map = {};
@@ -106,33 +240,268 @@ export default function AdminPenempatan() {
     return map;
   }, [state.perusahaans]);
 
-  const activeMentorsByCompany = useMemo(() => {
+  // Akun PIC DUDI per perusahaan (1 Perusahaan = 1 Akun DUDI)
+  const picByCompany = useMemo(() => {
     const map = {};
     (state.users || []).forEach((u) => {
-      if (u.role === "mentor" && u.is_active && u.perusahaan_id) {
-        const key = Number(u.perusahaan_id);
-        if (!map[key]) map[key] = [];
-        map[key].push(u);
+      if (
+        (u.role === "mentor" || u.role === "perusahaan" || u.role === "dudi") &&
+        u.perusahaan_id
+      ) {
+        const cid = Number(u.perusahaan_id);
+        if (!map[cid] || u.is_active) {
+          map[cid] = u;
+        }
       }
     });
     return map;
   }, [state.users]);
 
-  const activeStudentIds = useMemo(() => {
-    const set = new Set();
-    (state.penempatans || []).forEach((p) => {
-      if (p.status === "Aktif") {
-        set.add(Number(p.siswa_id));
+  const assessmentByPlacementId = useMemo(() => {
+    const map = {};
+    (state.penilaianAkhirs || []).forEach((a) => {
+      if (a.penempatan_id) {
+        map[Number(a.penempatan_id)] = a;
       }
     });
-    return set;
-  }, [state.penempatans]);
+    return map;
+  }, [state.penilaianAkhirs]);
+
+  const today = todayIso();
+
+  const unifiedRows = useMemo(() => {
+    const placements = state.penempatans || [];
+    const placedStudentIds = new Set();
+
+    const placementRows = placements.map((p) => {
+      placedStudentIds.add(Number(p.siswa_id));
+      const statusCategory = resolveStatusCategory(p, today);
+      const siswa = userMap[Number(p.siswa_id)] || null;
+      const perusahaan = companyMap[Number(p.perusahaan_id)] || null;
+      const guru = userMap[Number(p.guru_id)] || null;
+      const picDudi = p.perusahaan_id ? picByCompany[Number(p.perusahaan_id)] || null : null;
+      const assessment = assessmentByPlacementId[Number(p.id)] || null;
+      const grade = resolveGradeInfo(assessment);
+
+      return {
+        rowKey: `pl-${p.id}`,
+        isPlaced: true,
+        placement: p,
+        siswa,
+        siswaId: Number(p.siswa_id),
+        perusahaan,
+        guru,
+        picDudi,
+        pembimbingName: picDudi?.name || guru?.name || "Belum ada pembimbing",
+        periodId: p.pkl_period_id || p.period_id || null,
+        periodeText: formatPeriodRange(p.tanggal_mulai, p.tanggal_selesai),
+        statusCategory,
+        statusLabel: statusCategory === "aktif" ? "Aktif" : "Selesai",
+        assessment,
+        grade,
+      };
+    });
+
+    const unplacedRows = (state.users || [])
+      .filter(
+        (u) =>
+          u.role === "siswa" &&
+          u.is_active &&
+          !placedStudentIds.has(Number(u.id))
+      )
+      .map((siswa) => ({
+        rowKey: `un-${siswa.id}`,
+        isPlaced: false,
+        placement: null,
+        siswa,
+        siswaId: Number(siswa.id),
+        perusahaan: null,
+        guru: null,
+        picDudi: null,
+        pembimbingName: "Belum ada pembimbing",
+        periodId: null,
+        periodeText: "—",
+        statusCategory: "belum",
+        statusLabel: "Belum",
+        assessment: null,
+        grade: { score: null, status: "Belum dinilai", tone: "none" },
+      }));
+
+    const order = { aktif: 0, belum: 1, selesai: 2 };
+    return [...placementRows, ...unplacedRows].sort((a, b) => {
+      if (order[a.statusCategory] !== order[b.statusCategory]) {
+        return order[a.statusCategory] - order[b.statusCategory];
+      }
+      const idA = a.placement ? Number(a.placement.id) : a.siswaId;
+      const idB = b.placement ? Number(b.placement.id) : b.siswaId;
+      return idB - idA;
+    });
+  }, [
+    state.penempatans,
+    state.users,
+    userMap,
+    companyMap,
+    picByCompany,
+    assessmentByPlacementId,
+    today,
+  ]);
+
+  const gradeModalRow = useMemo(
+    () =>
+      gradeModalRowKey
+        ? unifiedRows.find((r) => r.rowKey === gradeModalRowKey) || null
+        : null,
+    [gradeModalRowKey, unifiedRows]
+  );
+
+  const stats = useMemo(() => {
+    const aktif = unifiedRows.filter((r) => r.statusCategory === "aktif").length;
+    const belum = unifiedRows.filter((r) => r.statusCategory === "belum").length;
+    const selesai = unifiedRows.filter((r) => r.statusCategory === "selesai").length;
+    const nilaiBelumFinal = unifiedRows.filter(
+      (r) => r.isPlaced && r.grade.tone !== "final"
+    ).length;
+    const nilaiFinal = unifiedRows.filter(
+      (r) => r.isPlaced && r.grade.tone === "final"
+    ).length;
+
+    const scoredRows = unifiedRows.filter((r) => r.grade.score !== null);
+    const avgScore =
+      scoredRows.length > 0
+        ? Math.round(
+            scoredRows.reduce((acc, r) => acc + Number(r.grade.score), 0) / scoredRows.length
+          )
+        : 0;
+
+    const jurnals = state.jurnals || [];
+    let avgAttendance = 86;
+    if (jurnals.length > 0) {
+      const validLogs = jurnals.filter(
+        (j) =>
+          j.status === "Disetujui" ||
+          j.status === "approved" ||
+          j.status === "Menunggu" ||
+          j.status === "pending"
+      ).length;
+      avgAttendance = Math.round((validLogs / jurnals.length) * 100);
+    }
+
+    return {
+      total: unifiedRows.length,
+      aktif,
+      belum,
+      selesai,
+      nilaiBelumFinal,
+      nilaiFinal,
+      avgScore,
+      avgAttendance,
+    };
+  }, [unifiedRows, state.jurnals]);
+
+  const filteredRows = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return unifiedRows.filter((row) => {
+      if (statusTab !== "all" && row.statusCategory !== statusTab) return false;
+      if (
+        periodFilter !== "all" &&
+        row.periodId &&
+        String(row.periodId) !== String(periodFilter)
+      ) {
+        return false;
+      }
+      if (companyFilter !== "all") {
+        if (!row.perusahaan || String(row.perusahaan.id) !== String(companyFilter)) {
+          return false;
+        }
+      }
+      if (!q) return true;
+      const haystack = [
+        row.siswa?.name,
+        row.siswa?.nisn,
+        row.siswa?.kelas,
+        row.perusahaan?.nama,
+        row.pembimbingName,
+        row.guru?.name,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [unifiedRows, statusTab, periodFilter, companyFilter, search]);
+
+  const mobileDisplayedRows = showAllMobile ? filteredRows : filteredRows.slice(0, 4);
+
+  const selectedRows = useMemo(
+    () => unifiedRows.filter((r) => selectedRowKeys.includes(r.rowKey)),
+    [unifiedRows, selectedRowKeys]
+  );
+
+  const selectedWaitingGrades = useMemo(
+    () => selectedRows.filter((r) => r.isPlaced && r.grade.tone === "waiting"),
+    [selectedRows]
+  );
+
+  const selectedUnplacedRows = useMemo(
+    () => selectedRows.filter((r) => !r.isPlaced),
+    [selectedRows]
+  );
+
+  const selectedActiveRows = useMemo(
+    () => selectedRows.filter((r) => r.isPlaced && r.statusCategory === "aktif"),
+    [selectedRows]
+  );
+
+  const allFilteredSelected =
+    filteredRows.length > 0 &&
+    filteredRows.every((r) => selectedRowKeys.includes(r.rowKey));
+
+  function toggleRowSelection(rowKey) {
+    setSelectedRowKeys((prev) =>
+      prev.includes(rowKey) ? prev.filter((k) => k !== rowKey) : [...prev, rowKey]
+    );
+  }
+
+  function toggleSelectAllFiltered() {
+    const visibleKeys = filteredRows.map((r) => r.rowKey);
+    if (allFilteredSelected) {
+      setSelectedRowKeys((prev) => prev.filter((k) => !visibleKeys.includes(k)));
+    } else {
+      setSelectedRowKeys((prev) => Array.from(new Set([...prev, ...visibleKeys])));
+    }
+  }
+
+  function exitSelectMode() {
+    setSelectMode(false);
+    setSelectedRowKeys([]);
+  }
 
   const availableStudents = useMemo(() => {
-    return (state.users || []).filter(
-      (u) => u.role === "siswa" && u.is_active && !activeStudentIds.has(Number(u.id))
-    );
-  }, [state.users, activeStudentIds]);
+    return unifiedRows
+      .filter((r) => r.statusCategory === "belum" && r.siswa)
+      .map((r) => r.siswa);
+  }, [unifiedRows]);
+
+  const availableKelasOptions = useMemo(() => {
+    const set = new Set();
+    availableStudents.forEach((s) => {
+      if (s.kelas) set.add(s.kelas);
+    });
+    return Array.from(set).sort();
+  }, [availableStudents]);
+
+  const filteredPickerStudents = useMemo(() => {
+    const q = studentPickerSearch.trim().toLowerCase();
+    return availableStudents.filter((st) => {
+      if (studentPickerKelas !== "all" && st.kelas !== studentPickerKelas) return false;
+      if (!q) return true;
+      return [st.name, st.nisn, st.kelas, st.jurusan]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [availableStudents, studentPickerSearch, studentPickerKelas]);
 
   const activeCompanies = useMemo(() => {
     return (state.perusahaans || []).filter((c) => c.is_active);
@@ -142,190 +511,123 @@ export default function AdminPenempatan() {
     return (state.users || []).filter((u) => u.role === "guru" && u.is_active);
   }, [state.users]);
 
-  const stats = useMemo(() => {
-    const list = state.penempatans || [];
-    return {
-      total: list.length,
-      aktif: list.filter((p) => p.status === "Aktif").length,
-      pindah: list.filter((p) => p.status === "Pindah").length,
-      diputus: list.filter((p) => p.status === "Diputus").length,
-      selesai: list.filter((p) => p.status === "Selesai").length,
-      belumDitempatkan: availableStudents.length,
-    };
-  }, [state.penempatans, availableStudents]);
-
-  const enrichedPlacements = useMemo(() => {
-    return (state.penempatans || [])
-      .map((p) => ({
-        ...p,
-        siswa: userMap[Number(p.siswa_id)] || null,
-        perusahaan: companyMap[Number(p.perusahaan_id)] || null,
-        guru: userMap[Number(p.guru_id)] || null,
-        mentor: p.mentor_id ? userMap[Number(p.mentor_id)] || null : null,
-        mentors: activeMentorsByCompany[Number(p.perusahaan_id)] || [],
-      }))
-      .sort((a, b) => {
-        if (a.status === "Aktif" && b.status !== "Aktif") return -1;
-        if (a.status !== "Aktif" && b.status === "Aktif") return 1;
-        return Number(b.id) - Number(a.id);
-      });
-  }, [state.penempatans, userMap, companyMap, activeMentorsByCompany]);
-
-  const filteredPlacements = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return enrichedPlacements.filter((p) => {
-      if (statusFilter !== "all" && p.status !== statusFilter) return false;
-      if (companyFilter !== "all" && Number(p.perusahaan_id) !== Number(companyFilter)) {
-        return false;
-      }
-      if (!q) return true;
-      const haystack = [
-        p.siswa?.name,
-        p.siswa?.nisn,
-        p.siswa?.kelas,
-        p.perusahaan?.nama,
-        p.mentor?.name,
-        p.guru?.name,
-        p.status,
-        p.alasan_perubahan,
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
-      return haystack.includes(q);
-    });
-  }, [enrichedPlacements, statusFilter, companyFilter, search]);
-
-  async function handleCreatePeriod(e) {
-    e.preventDefault();
-    if (!periodForm.name.trim() || !periodForm.start_date || !periodForm.end_date) return;
-    setSubmitting(true);
-    try {
-      const res = await adminApi.createPeriod({
-        name: periodForm.name.trim(),
-        start_date: periodForm.start_date,
-        end_date: periodForm.end_date,
-        status: "active",
-      });
-      if (!res?.ok) {
-        setPeriodFeedback(res?.data?.message || "Gagal membuat periode PKL.");
-        return;
-      }
-      await syncAdminFromApi();
-      setPeriodModalOpen(false);
-      setPeriodFeedback("Periode PKL baru berhasil ditambahkan.");
-    } finally {
-      setSubmitting(false);
+  const createRealtimeError = useMemo(() => {
+    if (selectedStudentIds.length === 0) {
+      return "Centang minimal 1 siswa yang akan ditempatkan.";
     }
-  }
-
-  async function handleCloseAndDeactivatePeriod(period) {
-    const ok = window.confirm(
-      `Tutup periode "${period.name}" dan nonaktifkan seluruh akun siswa di periode ini?\n\n` +
-      `• Siswa pada periode lain (beda angkatan/gelombang) TIDAK akan terpengaruh.\n` +
-      `• Seluruh riwayat absensi, jurnal, dan nilai tetap tersimpan sebagai arsip selama maksimal 2 tahun.`
-    );
-    if (!ok) return;
-
-    setPeriodBusyId(period.id);
-    setPeriodFeedback("");
-    try {
-      const res = await adminApi.closeAndDeactivatePeriod(period.id);
-      if (!res?.ok) {
-        setPeriodFeedback(res?.data?.message || "Gagal menutup periode.");
-        return;
-      }
-      await syncAdminFromApi();
-      setPeriodFeedback(res.data?.message || "Periode ditutup dan akun siswa dinonaktifkan.");
-    } finally {
-      setPeriodBusyId(null);
+    if (!createForm.perusahaan_id) return "Pilih perusahaan mitra DUDI.";
+    if (!createForm.guru_id) return "Pilih guru pembimbing sekolah.";
+    if (!createForm.nomor_surat_masuk.trim()) {
+      return "Nomor surat masuk / balasan DUDI wajib diisi.";
     }
-  }
-
-  async function handleDownloadPeriodCsv(period) {
-    setPeriodBusyId(period.id);
-    try {
-      const res = await adminApi.exportPeriodCsv(period.id, period.name);
-      if (!res?.ok) {
-        setPeriodFeedback("Gagal mengunduh file arsip CSV periode.");
-      }
-    } finally {
-      setPeriodBusyId(null);
+    if (!createForm.tanggal_mulai) return "Tanggal mulai PKL wajib diisi.";
+    if (createForm.tanggal_selesai && createForm.tanggal_selesai < createForm.tanggal_mulai) {
+      return "Tanggal selesai tidak boleh lebih awal dari tanggal mulai.";
     }
-  }
+    return "";
+  }, [selectedStudentIds, createForm]);
 
-  function openCreateModal() {
+  function openCreateModal(preselectedStudentId = null) {
     const defaultCompId = activeCompanies[0] ? String(activeCompanies[0].id) : "";
-    const defaultMentors = defaultCompId ? activeMentorsByCompany[Number(defaultCompId)] || [] : [];
     setCreateError("");
+    setSelectedStudentIds(preselectedStudentId ? [Number(preselectedStudentId)] : []);
+    setStudentPickerSearch("");
+    setStudentPickerKelas("all");
     setCreateForm({
-      siswa_id: availableStudents[0] ? String(availableStudents[0].id) : "",
       perusahaan_id: defaultCompId,
-      mentor_id: defaultMentors[0] ? String(defaultMentors[0].id) : "",
       guru_id: activeGurus[0] ? String(activeGurus[0].id) : "",
+      nomor_surat_masuk: "",
       tanggal_mulai: todayIso(),
       tanggal_selesai: "",
     });
     setCreateOpen(true);
   }
 
-  async function handleCreatePlacement(e) {
+  function toggleStudentSelection(id) {
+    setSelectedStudentIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  }
+
+  function toggleSelectAllFilteredStudents() {
+    const visibleIds = filteredPickerStudents.map((s) => Number(s.id));
+    const allSelected =
+      visibleIds.length > 0 && visibleIds.every((id) => selectedStudentIds.includes(id));
+    if (allSelected) {
+      setSelectedStudentIds((prev) => prev.filter((id) => !visibleIds.includes(id)));
+    } else {
+      setSelectedStudentIds((prev) => Array.from(new Set([...prev, ...visibleIds])));
+    }
+  }
+
+  function handleCreatePlacement(e) {
     e.preventDefault();
-    setCreateError("");
-
-    const siswaId = Number(createForm.siswa_id);
-    const perusahaanId = Number(createForm.perusahaan_id);
-    const guruId = Number(createForm.guru_id);
-
-    if (!siswaId || !perusahaanId || !guruId || !createForm.tanggal_mulai) {
-      setCreateError("Siswa, Perusahaan DUDI, Guru Pembimbing, dan Tanggal Mulai wajib diisi.");
+    if (createRealtimeError) {
+      setCreateError(createRealtimeError);
       return;
     }
-
-    if (createForm.tanggal_selesai && createForm.tanggal_selesai < createForm.tanggal_mulai) {
-      setCreateError("Tanggal Selesai PKL tidak boleh lebih awal dari Tanggal Mulai.");
-      return;
-    }
-
-    if (activeStudentIds.has(siswaId)) {
-      setCreateError(
-        "Siswa ini masih memiliki penempatan berstatus Aktif. Gunakan tombol Mutasi / Pindah pada baris aktifnya."
-      );
-      return;
-    }
-
-    const siswa = userMap[siswaId];
-    const perusahaan = companyMap[perusahaanId];
-    const guru = userMap[guruId];
-    const mentorId = Number(createForm.mentor_id);
-    const mentor = mentorId ? userMap[mentorId] : null;
 
     const current = loadAdminState();
-    if (!current.activePeriodId) {
+    const fallbackPeriodId = current.activePeriodId || current.periods?.[0]?.id;
+    if (!fallbackPeriodId) {
       setCreateError("Periode PKL aktif belum tersedia di sistem.");
       return;
     }
 
-    setSubmitting(true);
-    try {
-      const res = await adminApi.createPlacement({
-        siswa_id: siswa?.profile?.id ?? siswaId,
-        pkl_period_id: current.activePeriodId,
-        perusahaan_id: perusahaanId,
-        mentor_id: mentor?.profile?.id ?? (mentorId || null),
-        teacher_id: guru?.profile?.id ?? guruId,
-        start_date: createForm.tanggal_mulai,
-        end_date: createForm.tanggal_selesai || null,
-      });
-      if (!res || !res.ok) {
-        setCreateError(res?.data?.message || `Gagal menyimpan penempatan (HTTP ${res?.status || "Offline"}).`);
-        return;
-      }
-      await syncAdminFromApi();
-      setCreateOpen(false);
-    } finally {
-      setSubmitting(false);
-    }
+    const perusahaanId = Number(createForm.perusahaan_id);
+    const guruId = Number(createForm.guru_id);
+    const perusahaan = companyMap[perusahaanId];
+    const guru = userMap[guruId];
+    const count = selectedStudentIds.length;
+
+    setConfirmDialog({
+      title: `Tempatkan ${count} Siswa ke ${perusahaan?.nama || "DUDI"}?`,
+      description: `Sebanyak ${count} siswa terpilih akan ditempatkan di ${
+        perusahaan?.nama || "perusahaan mitra"
+      } dengan guru pembimbing ${guru?.name || "-"} (No. Surat: ${createForm.nomor_surat_masuk.trim()}).`,
+      confirmLabel: `Ya, Tempatkan ${count} Siswa`,
+      variant: "primary",
+      action: async () => {
+        setSubmitting(true);
+        setCreateError("");
+        try {
+          let successCount = 0;
+          for (const rawId of selectedStudentIds) {
+            const siswa = userMap[Number(rawId)];
+            if (!siswa) continue;
+            const res = await adminApi.createPlacement({
+              siswa_id: siswa?.profile?.id ?? Number(rawId),
+              pkl_period_id: fallbackPeriodId,
+              perusahaan_id: perusahaanId,
+              mentor_id: null,
+              teacher_id: guru?.profile?.id ?? guruId,
+              nomor_surat_masuk: createForm.nomor_surat_masuk.trim(),
+              start_date: createForm.tanggal_mulai,
+              end_date: createForm.tanggal_selesai || null,
+            });
+            if (res?.ok) {
+              successCount += 1;
+            } else if (!createError) {
+              setCreateError(
+                res?.data?.message ||
+                  `Gagal menempatkan ${siswa.name} (HTTP ${res?.status || "Offline"}).`
+              );
+            }
+          }
+          await syncAdminFromApi();
+          if (successCount > 0) {
+            setCreateOpen(false);
+            setSelectedStudentIds([]);
+            exitSelectMode();
+            showToast(
+              `${successCount} siswa berhasil ditempatkan ke ${perusahaan?.nama || "DUDI"}.`
+            );
+          }
+        } finally {
+          setSubmitting(false);
+        }
+      },
+    });
   }
 
   function openActionModal(mode, penempatan) {
@@ -336,39 +638,28 @@ export default function AdminPenempatan() {
     const alternativeGuru = activeGurus.find(
       (g) => Number(g.id) !== Number(penempatan.guru_id)
     );
-    const companyMentors = activeMentorsByCompany[Number(penempatan.perusahaan_id)] || [];
-    const alternativeMentor = companyMentors.find(
-      (m) => Number(m.id) !== Number(penempatan.mentor_id)
-    );
     const targetCompId = alternativeCompany
       ? String(alternativeCompany.id)
       : String(penempatan.perusahaan_id);
-    const targetCompMentors = activeMentorsByCompany[Number(targetCompId)] || [];
-    const today = todayIso();
+    const todayStr = todayIso();
+
     setActionForm({
-      tanggal_selesai: today,
+      tanggal_selesai: todayStr,
       alasan_perubahan: "",
+      nomor_surat_masuk: penempatan.nomor_surat_masuk || "",
       new_perusahaan_id: targetCompId,
-      new_mentor_id:
-        mode === "GantiMentor"
-          ? alternativeMentor
-            ? String(alternativeMentor.id)
-            : ""
-          : targetCompMentors[0]
-          ? String(targetCompMentors[0].id)
-          : "",
       new_guru_id:
         mode === "GantiGuru"
           ? alternativeGuru
             ? String(alternativeGuru.id)
             : ""
           : String(penempatan.guru_id || ""),
-      new_tanggal_mulai: today,
+      new_tanggal_mulai: todayStr,
     });
     setActionModal({ mode, penempatan });
   }
 
-  async function handleConfirmAction(e) {
+  function handleConfirmAction(e) {
     e.preventDefault();
     setActionError("");
     if (!actionModal) return;
@@ -376,43 +667,9 @@ export default function AdminPenempatan() {
     const { mode, penempatan } = actionModal;
     const alasan = actionForm.alasan_perubahan.trim();
 
-    if (mode === "GantiMentor") {
-      if (!actionForm.new_mentor_id) {
-        setActionError("Pilih Mentor Industri pengganti.");
-        return;
-      }
-      if (Number(actionForm.new_mentor_id) === Number(penempatan.mentor_id)) {
-        setActionError("Pilih mentor industri yang berbeda dari mentor saat ini.");
-        return;
-      }
-      if (alasan.length < 5) {
-        setActionError("Tuliskan alasan pergantian mentor minimal 5 karakter.");
-        return;
-      }
-
-      setSubmitting(true);
-      try {
-        const newMentor = userMap[Number(actionForm.new_mentor_id)];
-        const res = await adminApi.changePlacementMentor(penempatan.id, {
-          mentor_id: newMentor?.profile?.id ?? Number(actionForm.new_mentor_id),
-          effective_date: actionForm.tanggal_selesai,
-          reason: alasan,
-        });
-        if (!res || !res.ok) {
-          setActionError(res?.data?.message || "Gagal mengganti mentor industri.");
-          return;
-        }
-        await syncAdminFromApi();
-        setActionModal(null);
-      } finally {
-        setSubmitting(false);
-      }
-      return;
-    }
-
     if (mode === "GantiGuru") {
       if (!actionForm.new_guru_id) {
-        setActionError("Pilih Guru Pembimbing pengganti.");
+        setActionError("Pilih guru pembimbing pengganti.");
         return;
       }
       if (Number(actionForm.new_guru_id) === Number(penempatan.guru_id)) {
@@ -423,507 +680,1192 @@ export default function AdminPenempatan() {
         setActionError("Tuliskan alasan pergantian guru minimal 5 karakter.");
         return;
       }
-
-      setSubmitting(true);
-      try {
-        const newGuru = userMap[Number(actionForm.new_guru_id)];
-        const res = await adminApi.changePlacementTeacher(penempatan.id, {
-          teacher_id: newGuru?.profile?.id ?? Number(actionForm.new_guru_id),
-          effective_date: actionForm.tanggal_selesai,
-          reason: alasan,
-        });
-        if (!res || !res.ok) {
-          setActionError(res?.data?.message || "Gagal mengganti guru pembimbing.");
+    } else {
+      if (!actionForm.tanggal_selesai) {
+        setActionError("Tanggal efektif perubahan wajib diisi.");
+        return;
+      }
+      if ((mode === "Pindah" || mode === "Diputus") && alasan.length < 8) {
+        setActionError("Tuliskan alasan resmi minimal 8 karakter untuk arsip riwayat.");
+        return;
+      }
+      if (mode === "Pindah") {
+        if (
+          !actionForm.new_perusahaan_id ||
+          !actionForm.new_guru_id ||
+          !actionForm.new_tanggal_mulai
+        ) {
+          setActionError(
+            "Perusahaan tujuan, guru pembimbing, dan tanggal mulai baru wajib diisi."
+          );
           return;
         }
-        await syncAdminFromApi();
-        setActionModal(null);
-      } finally {
-        setSubmitting(false);
+        if (Number(actionForm.new_perusahaan_id) === Number(penempatan.perusahaan_id)) {
+          setActionError("Pilih perusahaan tujuan yang berbeda dari perusahaan sebelumnya.");
+          return;
+        }
       }
+    }
+
+    const siswaName = userMap[Number(penempatan.siswa_id)]?.name || "siswa";
+    const modeLabels = {
+      GantiGuru: {
+        title: "Simpan Pergantian Guru Pembimbing?",
+        desc: `Guru pembimbing untuk ${siswaName} akan diperbarui.`,
+        variant: "warning",
+      },
+      Pindah: {
+        title: "Konfirmasi Mutasi DUDI?",
+        desc: `Penempatan lama ${siswaName} akan diarsipkan dan penempatan baru akan dibuat.`,
+        variant: "warning",
+      },
+      Diputus: {
+        title: "Nonaktifkan / Putus Penempatan?",
+        desc: `Penempatan ${siswaName} akan diubah menjadi Selesai/Diputus. Riwayat tetap tersimpan.`,
+        variant: "danger",
+      },
+      Selesai: {
+        title: "Tandai Penempatan Selesai PKL?",
+        desc: `Masa PKL ${siswaName} akan ditandai selesai.`,
+        variant: "primary",
+      },
+    };
+
+    const meta = modeLabels[mode];
+    setConfirmDialog({
+      title: meta.title,
+      description: meta.desc,
+      confirmLabel: "Ya, Lanjutkan",
+      variant: meta.variant,
+      action: async () => {
+        setSubmitting(true);
+        try {
+          let res;
+          if (mode === "GantiGuru") {
+            const newGuru = userMap[Number(actionForm.new_guru_id)];
+            res = await adminApi.changePlacementTeacher(penempatan.id, {
+              teacher_id: newGuru?.profile?.id ?? Number(actionForm.new_guru_id),
+              effective_date: actionForm.tanggal_selesai,
+              reason: alasan,
+            });
+          } else if (mode === "Pindah") {
+            const newPerusahaanId = Number(actionForm.new_perusahaan_id);
+            const newGuruId = Number(actionForm.new_guru_id);
+            const newGuru = userMap[newGuruId];
+            res = await adminApi.transferPlacement(penempatan.id, {
+              transfer_date: actionForm.new_tanggal_mulai,
+              reason: alasan,
+              nomor_surat_masuk: actionForm.nomor_surat_masuk.trim() || null,
+              new_perusahaan_id: newPerusahaanId,
+              new_mentor_id: null,
+              new_teacher_id: newGuru?.profile?.id ?? newGuruId,
+            });
+          } else if (mode === "Diputus") {
+            res = await adminApi.terminatePlacement(penempatan.id, {
+              end_date: actionForm.tanggal_selesai,
+              reason: alasan,
+            });
+          } else {
+            res = await adminApi.completePlacement(penempatan.id, {
+              end_date: actionForm.tanggal_selesai,
+              reason: alasan || "Masa PKL selesai.",
+            });
+          }
+
+          if (!res || !res.ok) {
+            setActionError(res?.data?.message || "Gagal memproses perubahan status penempatan.");
+            return;
+          }
+
+          await syncAdminFromApi();
+          setActionModal(null);
+          showToast("Status penempatan berhasil diperbarui.");
+        } finally {
+          setSubmitting(false);
+        }
+      },
+    });
+  }
+
+  // Modal Rincian & Finalisasi Nilai (Read-Only untuk nilai pembimbing, finalisasi dikunci permanen)
+  function openGradeModal(row) {
+    if (!row.isPlaced) {
+      openCreateModal(row.siswaId);
+      return;
+    }
+    setGradeError("");
+    setEmergencyMode(false);
+    setGradeForm({
+      nilai_dudi: "",
+      nilai_guru: "",
+      nilai_akhir: "",
+      alasan_darurat: "",
+    });
+    setGradeModalRowKey(row.rowKey);
+  }
+
+  function requestFinalizeSubmittedGrade() {
+    if (!gradeModalRow || !gradeModalRow.placement) return;
+    if (gradeModalRow.grade.tone === "final") return;
+
+    const studentName = gradeModalRow.siswa?.name || "siswa ini";
+    const finalScore = gradeModalRow.grade.score;
+
+    setConfirmDialog({
+      title: `Finalisasi Nilai Akhir ${studentName}?`,
+      description: `Nilai akhir (${finalScore ?? "-"}) akan disahkan secara resmi dan DIKUNCI PERMANEN. Setelah difinalisasi, nilai tidak dapat diubah kembali oleh siapa pun.`,
+      confirmLabel: "Ya, Finalisasi & Kunci Nilai",
+      variant: "warning",
+      action: async () => {
+        setSubmitting(true);
+        setGradeError("");
+        try {
+          const assessmentId = gradeModalRow.assessment?.id;
+          const placementId = gradeModalRow.placement.id;
+          let res;
+
+          if (assessmentId && typeof adminApi.releaseAssessment === "function") {
+            res = await adminApi.releaseAssessment(assessmentId);
+          } else if (typeof adminApi.emergencyFinalizeAssessment === "function") {
+            res = await adminApi.emergencyFinalizeAssessment(placementId, {
+              nilai_mentor: gradeModalRow.assessment?.nilai_mentor ?? null,
+              nilai_guru: gradeModalRow.assessment?.nilai_guru ?? null,
+              nilai_akhir: finalScore,
+              nilai_rata_rata: finalScore,
+              reason: "Pengesahan final nilai PKL oleh Admin Pokja.",
+            });
+          }
+
+          if (res && !res.ok) {
+            setGradeError(res.data?.message || "Gagal memfinalisasi nilai siswa.");
+            return;
+          }
+
+          await syncAdminFromApi();
+          setGradeModalRowKey(null);
+          showToast(`Nilai akhir ${studentName} telah difinalisasi dan dikunci permanen.`);
+        } finally {
+          setSubmitting(false);
+        }
+      },
+    });
+  }
+
+  function requestEmergencyFinalize(e) {
+    e.preventDefault();
+    if (!gradeModalRow || !gradeModalRow.placement) return;
+    if (gradeModalRow.grade.tone === "final") return;
+    setGradeError("");
+
+    const nDudi = gradeForm.nilai_dudi === "" ? null : Number(gradeForm.nilai_dudi);
+    const nGuru = gradeForm.nilai_guru === "" ? null : Number(gradeForm.nilai_guru);
+    let nAkhir = gradeForm.nilai_akhir === "" ? null : Number(gradeForm.nilai_akhir);
+
+    if (nAkhir === null && (nDudi !== null || nGuru !== null)) {
+      nAkhir =
+        nDudi !== null && nGuru !== null
+          ? Math.round((nDudi + nGuru) / 2)
+          : Math.round(nDudi ?? nGuru);
+    }
+
+    if (nAkhir === null || Number.isNaN(nAkhir) || nAkhir < 0 || nAkhir > 100) {
+      setGradeError("Masukkan nilai akhir dari lembar nilai resmi perusahaan (0 – 100).");
       return;
     }
 
-    if (!actionForm.tanggal_selesai) {
-      setActionError("Tanggal selesai / efektif perubahan wajib diisi.");
+    const reason = gradeForm.alasan_darurat.trim();
+    if (reason.length < 10) {
+      setGradeError("Alasan finalisasi darurat wajib diisi minimal 10 karakter untuk log audit.");
       return;
     }
 
-    if ((mode === "Pindah" || mode === "Diputus") && alasan.length < 8) {
-      setActionError(
-        "Tuliskan alasan resmi minimal 8 karakter untuk arsip historis (Non-Deletion Policy)."
-      );
-      return;
-    }
+    const studentName = gradeModalRow.siswa?.name || "siswa ini";
+    setConfirmDialog({
+      title: `Sahkan Finalisasi Darurat (${studentName})?`,
+      description: `Nilai akhir (${nAkhir}) berdasarkan lembar nilai manual perusahaan akan disahkan dan DIKUNCI PERMANEN. Setelah difinalisasi, nilai tidak dapat diubah kembali.`,
+      confirmLabel: "Ya, Sahkan & Kunci Permanen",
+      variant: "danger",
+      action: async () => {
+        setSubmitting(true);
+        try {
+          const placementId = gradeModalRow.placement.id;
+          let res;
+          if (typeof adminApi.emergencyFinalizeAssessment === "function") {
+            res = await adminApi.emergencyFinalizeAssessment(placementId, {
+              nilai_mentor: nDudi,
+              nilai_guru: nGuru,
+              nilai_akhir: nAkhir,
+              nilai_rata_rata: nAkhir,
+              reason,
+            });
+          }
 
-    if (mode === "Pindah") {
-      if (!actionForm.new_perusahaan_id || !actionForm.new_guru_id || !actionForm.new_tanggal_mulai) {
-        setActionError("Perusahaan tujuan, Guru Pembimbing, dan Tanggal Mulai baru wajib diisi.");
-        return;
-      }
-      if (Number(actionForm.new_perusahaan_id) === Number(penempatan.perusahaan_id)) {
-        setActionError("Pilih perusahaan tujuan yang berbeda dari perusahaan sebelumnya.");
-        return;
-      }
-    }
+          if (res && !res.ok) {
+            setGradeError(res.data?.message || "Gagal memproses finalisasi darurat.");
+            return;
+          }
 
-    setSubmitting(true);
-    try {
-      let res;
-      if (mode === "Pindah") {
-        const newPerusahaanId = Number(actionForm.new_perusahaan_id);
-        const newGuruId = Number(actionForm.new_guru_id);
-        const newGuru = userMap[newGuruId];
-        const newMentorId = Number(actionForm.new_mentor_id);
-        const newMentor = newMentorId ? userMap[newMentorId] : null;
-        res = await adminApi.transferPlacement(penempatan.id, {
-          transfer_date: actionForm.new_tanggal_mulai,
-          reason: alasan,
-          new_perusahaan_id: newPerusahaanId,
-          new_mentor_id: newMentor?.profile?.id ?? (newMentorId || null),
-          new_teacher_id: newGuru?.profile?.id ?? newGuruId,
-        });
-      } else if (mode === "Diputus") {
-        res = await adminApi.terminatePlacement(penempatan.id, {
-          end_date: actionForm.tanggal_selesai,
-          reason: alasan,
-        });
-      } else {
-        res = await adminApi.completePlacement(penempatan.id, {
-          end_date: actionForm.tanggal_selesai,
-          reason: alasan || "Masa PKL selesai.",
-        });
-      }
+          await syncAdminFromApi();
+          setGradeModalRowKey(null);
+          showToast(`Nilai darurat ${studentName} berhasil disahkan dan dikunci.`);
+        } finally {
+          setSubmitting(false);
+        }
+      },
+    });
+  }
 
-      if (!res || !res.ok) {
-        setActionError(res?.data?.message || "Gagal memproses perubahan status penempatan.");
-        return;
-      }
+  function handleBulkFinalizeGrades() {
+    const targets = selectedWaitingGrades;
+    if (targets.length === 0) return;
 
-      await syncAdminFromApi();
-      setActionModal(null);
-    } finally {
-      setSubmitting(false);
-    }
+    setConfirmDialog({
+      title: `Finalisasi ${targets.length} Nilai Siswa?`,
+      description: `Sebanyak ${targets.length} nilai siswa berstatus Menunggu akan disahkan secara resmi dan DIKUNCI PERMANEN. Setelah difinalisasi, nilai tidak dapat diubah kembali oleh siapa pun.`,
+      confirmLabel: `Ya, Finalisasi & Kunci (${targets.length})`,
+      variant: "warning",
+      action: async () => {
+        setSubmitting(true);
+        try {
+          let successCount = 0;
+          for (const row of targets) {
+            const assessmentId = row.assessment?.id;
+            const placementId = row.placement?.id;
+            const finalScore = row.grade.score;
+            let res;
+
+            if (assessmentId && typeof adminApi.releaseAssessment === "function") {
+              res = await adminApi.releaseAssessment(assessmentId);
+            } else if (placementId && typeof adminApi.emergencyFinalizeAssessment === "function") {
+              res = await adminApi.emergencyFinalizeAssessment(placementId, {
+                nilai_mentor: row.assessment?.nilai_mentor ?? null,
+                nilai_guru: row.assessment?.nilai_guru ?? null,
+                nilai_akhir: finalScore,
+                nilai_rata_rata: finalScore,
+                reason: "Pengesahan final massal nilai PKL oleh Admin Pokja.",
+              });
+            }
+            if (res?.ok) successCount += 1;
+          }
+
+          await syncAdminFromApi();
+          exitSelectMode();
+          showToast(
+            `${successCount} nilai siswa berhasil difinalisasi dan dikunci permanen.`
+          );
+        } finally {
+          setSubmitting(false);
+        }
+      },
+    });
+  }
+
+  function handleBulkPlaceStudents() {
+    const ids = selectedUnplacedRows.map((r) => r.siswaId);
+    if (ids.length === 0) return;
+    const defaultCompId = activeCompanies[0] ? String(activeCompanies[0].id) : "";
+    setCreateError("");
+    setSelectedStudentIds(ids);
+    setStudentPickerSearch("");
+    setStudentPickerKelas("all");
+    setCreateForm({
+      perusahaan_id: defaultCompId,
+      guru_id: activeGurus[0] ? String(activeGurus[0].id) : "",
+      nomor_surat_masuk: "",
+      tanggal_mulai: todayIso(),
+      tanggal_selesai: "",
+    });
+    setCreateOpen(true);
+  }
+
+  function handleBulkCompletePlacements() {
+    const targets = selectedActiveRows;
+    if (targets.length === 0) return;
+
+    setConfirmDialog({
+      title: `Tandai ${targets.length} Penempatan Selesai PKL?`,
+      description: `Sebanyak ${targets.length} penempatan aktif terpilih akan ditandai Selesai PKL efektif hari ini (${formatShortDateId(
+        todayIso()
+      )}). Riwayat penempatan tetap tersimpan.`,
+      confirmLabel: `Ya, Tandai Selesai (${targets.length})`,
+      variant: "primary",
+      action: async () => {
+        setSubmitting(true);
+        try {
+          let successCount = 0;
+          const endDate = todayIso();
+          for (const row of targets) {
+            const res = await adminApi.completePlacement(row.placement.id, {
+              end_date: endDate,
+              reason: "Penyelesaian masa PKL massal oleh Admin Pokja.",
+            });
+            if (res?.ok) successCount += 1;
+          }
+          await syncAdminFromApi();
+          exitSelectMode();
+          showToast(`${successCount} penempatan berhasil ditandai selesai PKL.`);
+        } finally {
+          setSubmitting(false);
+        }
+      },
+    });
+  }
+
+  function handleExportRekapCsv() {
+    const header = [
+      "Nama Siswa",
+      "NISN",
+      "Kelas",
+      "Perusahaan DUDI",
+      "Pembimbing",
+      "Periode",
+      "Status PKL",
+      "Nilai Akhir",
+      "Status Nilai",
+    ];
+    const lines = unifiedRows.map((r) => [
+      `"${(r.siswa?.name || "").replace(/"/g, '""')}"`,
+      `"${r.siswa?.nisn || ""}"`,
+      `"${r.siswa?.kelas || ""}"`,
+      `"${(r.perusahaan?.nama || "Belum ditempatkan").replace(/"/g, '""')}"`,
+      `"${(r.pembimbingName || "").replace(/"/g, '""')}"`,
+      `"${r.periodeText}"`,
+      `"${r.statusLabel}"`,
+      r.grade.score !== null ? r.grade.score : "-",
+      `"${r.grade.status}"`,
+    ]);
+    const csv = [header.join(","), ...lines.map((l) => l.join(","))].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `rekap-penempatan-penilaian-${todayIso()}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  if (rekapOpen) {
+    return <AdminRekapPenilaian onBack={() => setRekapOpen(false)} />;
   }
 
   return (
-    <div className="space-y-6">
-      {/* Header & Kebijakan Non-Deletion */}
-      <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xs">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-semibold text-amber-800">
-              <History className="h-3.5 w-3.5" />
-              Non-Deletion Policy • Arsip Jurnal & Riwayat Mutasi Terjaga Utuh
-            </div>
-            <h1 className="mt-2.5 text-xl font-bold text-slate-900">
-              Penempatan & Mutasi Siswa PKL
-            </h1>
-            <p className="mt-1 text-xs text-slate-500">
-              Penempatan diikat ke entitas perusahaan dan guru pembimbing. Pergantian guru dapat dilakukan langsung tanpa memutus penempatan DUDI.
-            </p>
-          </div>
-
+    <div className="space-y-5">
+      {toastMsg && (
+        <div className="flex items-center justify-between rounded-2xl border border-[#1B5E3A]/30 bg-[#1B5E3A] px-4 py-3 text-xs font-semibold text-white shadow-sm">
+          <span>{toastMsg}</span>
           <button
             type="button"
-            onClick={openCreateModal}
-            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-slate-800"
+            onClick={() => setToastMsg("")}
+            className="cursor-pointer rounded-lg p-1 hover:bg-white/15"
           >
-            <Plus className="h-4 w-4" />
-            Tempatkan Siswa Baru
+            <X className="h-3.5 w-3.5" />
           </button>
         </div>
+      )}
 
-        {/* KPI Cards */}
-        <div className="mt-5 grid grid-cols-2 gap-3 border-t border-slate-100 pt-4 sm:grid-cols-5">
-          <div className="rounded-2xl border border-slate-200/70 bg-slate-50/70 p-3.5">
-            <p className="text-[11px] font-medium text-slate-500">Penempatan Aktif</p>
-            <p className="mt-1 text-lg font-bold text-emerald-700">{stats.aktif} Siswa</p>
+      {/* MOBILE SUBHEADER & SEARCH (< md) */}
+      <div className="space-y-3 md:hidden">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h1 className="text-xl font-extrabold tracking-tight text-[#111827]">
+              Penempatan & Penilaian
+            </h1>
+            <p className="mt-0.5 text-xs text-gray-400">
+              {stats.aktif} aktif · {stats.belum} belum ditempatkan
+            </p>
           </div>
-          <div className="rounded-2xl border border-slate-200/70 bg-slate-50/70 p-3.5">
-            <p className="text-[11px] font-medium text-slate-500">Belum Ditempatkan</p>
-            <p className="mt-1 text-lg font-bold text-slate-900">{stats.belumDitempatkan} Siswa</p>
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={() => (selectMode ? exitSelectMode() : setSelectMode(true))}
+              className={`inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition ${
+                selectMode
+                  ? "border-[#1B5E3A] bg-[#1B5E3A]/10 text-[#1B5E3A]"
+                  : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
+              }`}
+            >
+              <CheckSquare className="h-3.5 w-3.5" />
+              <span>{selectMode ? "Batal" : "Pilih beberapa"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => openCreateModal()}
+              aria-label="Tambah Penempatan"
+              className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-[#1B5E3A] text-white shadow-2xs transition hover:bg-[#154A2E] active:scale-95"
+            >
+              <Plus className="h-5 w-5" />
+            </button>
           </div>
-          <div className="rounded-2xl border border-slate-200/70 bg-slate-50/70 p-3.5">
-            <p className="text-[11px] font-medium text-slate-500">Riwayat Pindah</p>
-            <p className="mt-1 text-lg font-bold text-amber-700">{stats.pindah} Arsip</p>
-          </div>
-          <div className="rounded-2xl border border-slate-200/70 bg-slate-50/70 p-3.5">
-            <p className="text-[11px] font-medium text-slate-500">Riwayat Diputus</p>
-            <p className="mt-1 text-lg font-bold text-rose-700">{stats.diputus} Arsip</p>
-          </div>
-          <div className="rounded-2xl border border-slate-200/70 bg-slate-50/70 p-3.5">
-            <p className="text-[11px] font-medium text-slate-500">Selesai PKL</p>
-            <p className="mt-1 text-lg font-bold text-slate-700">{stats.selesai} Siswa</p>
-          </div>
+        </div>
+
+        <div className="relative">
+          <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-gray-400" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Cari siswa atau NISN"
+            className="w-full rounded-xl border border-gray-200/90 bg-white py-2.5 pr-4 pl-10 text-xs text-gray-700 placeholder:text-gray-400 focus:border-[#1B5E3A] focus:outline-none"
+          />
         </div>
       </div>
 
-      {/* Panel Manajemen Periode PKL & Kebijakan Retensi Arsip 2 Tahun (Poin 7) */}
-      <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xs">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="text-sm font-bold text-slate-900">
-              Manajemen Periode & Arsip 2 Tahun (Non-Deletion Lifecycle)
-            </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Nonaktifkan akun siswa secara massal saat periode PKL selesai tanpa menghapus riwayat. Arsip disimpan otomatis maksimal 2 tahun (730 hari) dan dapat diunduh kapan saja dalam format CSV.
+      {/* TABLET SUBHEADER (md .. < xl) */}
+      <div className="hidden md:flex xl:hidden items-center justify-between gap-4">
+        <div>
+          <h1 className="text-xl font-extrabold tracking-tight text-[#111827]">
+            Penempatan & Penilaian
+          </h1>
+          <p className="mt-0.5 text-xs text-gray-400">
+            {stats.aktif} penempatan aktif · {stats.belum} belum ditempatkan
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => openCreateModal()}
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#1B5E3A] px-4 py-2.5 text-xs font-bold text-white shadow-2xs transition hover:bg-[#154A2E] active:scale-95"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          <span>Tambah</span>
+        </button>
+      </div>
+
+      {/* 1. KPI SUMMARY STRIP */}
+      {/* Mobile: 2x2 Cards (< md) */}
+      <section className="grid grid-cols-2 gap-3 md:hidden">
+        <div className="rounded-2xl border border-gray-200/80 bg-white p-4">
+          <p className="text-[11px] font-medium text-gray-500">Aktif</p>
+          <p className="mt-1.5 text-2xl font-extrabold text-[#111827]">{stats.aktif}</p>
+        </div>
+        <div className="rounded-2xl border border-gray-200/80 bg-white p-4">
+          <p className="text-[11px] font-medium text-gray-500">Belum Ditempatkan</p>
+          <p
+            className={`mt-1.5 text-2xl font-extrabold ${
+              stats.belum > 0 ? "text-amber-600" : "text-[#111827]"
+            }`}
+          >
+            {stats.belum}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-gray-200/80 bg-white p-4">
+          <p className="text-[11px] font-medium text-gray-500">Selesai PKL</p>
+          <p className="mt-1.5 text-2xl font-extrabold text-[#111827]">{stats.selesai}</p>
+        </div>
+        <div className="rounded-2xl border border-gray-200/80 bg-white p-4">
+          <p className="text-[11px] font-medium text-gray-500">Nilai Belum Final</p>
+          <p
+            className={`mt-1.5 text-2xl font-extrabold ${
+              stats.nilaiBelumFinal > 0 ? "text-amber-600" : "text-[#111827]"
+            }`}
+          >
+            {stats.nilaiBelumFinal}
+          </p>
+        </div>
+      </section>
+
+      {/* Tablet & Desktop: Single KPI Card dengan Tombol + Tambah Penempatan DI DALAM Card (>= md) */}
+      <section className="hidden md:flex items-center justify-between gap-4 rounded-2xl border border-gray-200/80 bg-white px-5 py-4">
+        <div className="grid flex-1 grid-cols-4 divide-x divide-gray-100">
+          <div className="pr-4">
+            <p className="text-xs font-medium text-gray-500">
+              <span className="xl:hidden">Aktif</span>
+              <span className="hidden xl:inline">Penempatan Aktif</span>
+            </p>
+            <p className="mt-1 text-2xl font-extrabold text-[#111827]">{stats.aktif}</p>
+          </div>
+          <div className="px-5">
+            <p className="text-xs font-medium text-gray-500">Belum Ditempatkan</p>
+            <p
+              className={`mt-1 text-2xl font-extrabold ${
+                stats.belum > 0 ? "text-amber-600" : "text-[#111827]"
+              }`}
+            >
+              {stats.belum}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setPeriodForm({ name: "", start_date: todayIso(), end_date: "" });
-              setPeriodModalOpen(true);
-            }}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Tambah Periode PKL
-          </button>
+          <div className="px-5">
+            <p className="text-xs font-medium text-gray-500">Selesai PKL</p>
+            <p className="mt-1 text-2xl font-extrabold text-[#111827]">{stats.selesai}</p>
+          </div>
+          <div className="pl-5">
+            <p className="text-xs font-medium text-gray-500">Nilai Belum Final</p>
+            <p
+              className={`mt-1 text-2xl font-extrabold ${
+                stats.nilaiBelumFinal > 0 ? "text-amber-600" : "text-[#111827]"
+              }`}
+            >
+              {stats.nilaiBelumFinal}
+            </p>
+          </div>
         </div>
 
-        {periodFeedback && (
-          <div className="mt-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-800">
-            {periodFeedback}
+        <button
+          type="button"
+          onClick={() => openCreateModal()}
+          className="hidden xl:inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-xl bg-[#1B5E3A] px-4 py-2.5 text-xs font-bold text-white shadow-2xs transition hover:bg-[#154A2E] active:scale-95"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          <span>Tambah Penempatan</span>
+        </button>
+      </section>
+
+      {/* BULK ACTION BAR (MODE PILIH BEBERAPA) */}
+      {selectMode && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#1B5E3A]/30 bg-[#1B5E3A]/8 px-4 py-3 text-xs shadow-2xs">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="inline-flex items-center rounded-lg bg-[#1B5E3A] px-2.5 py-1 font-bold text-white">
+              {selectedRowKeys.length} dipilih
+            </span>
+            <button
+              type="button"
+              onClick={toggleSelectAllFiltered}
+              className="cursor-pointer font-bold text-[#1B5E3A] hover:underline"
+            >
+              {allFilteredSelected
+                ? "Batal pilih semua"
+                : `Pilih semua (${filteredRows.length})`}
+            </button>
+            <button
+              type="button"
+              onClick={exitSelectMode}
+              className="cursor-pointer font-semibold text-gray-600 hover:text-[#111827] hover:underline"
+            >
+              Batal
+            </button>
           </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {selectedRowKeys.length === 0 && (
+              <span className="text-[11px] text-gray-500">
+                Centang siswa pada daftar untuk melakukan aksi sekaligus
+              </span>
+            )}
+            {selectedUnplacedRows.length > 0 && (
+              <button
+                type="button"
+                onClick={handleBulkPlaceStudents}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#1B5E3A] px-3.5 py-2 font-bold text-white transition hover:bg-[#154A2E]"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>Tempatkan Siswa ({selectedUnplacedRows.length})</span>
+              </button>
+            )}
+
+            {selectedActiveRows.length > 0 && (
+              <button
+                type="button"
+                onClick={handleBulkCompletePlacements}
+                disabled={submitting}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-gray-300 bg-white px-3.5 py-2 font-bold text-gray-700 transition hover:bg-gray-50 disabled:opacity-50"
+              >
+                <CheckCircle2 className="h-3.5 w-3.5 text-[#1B5E3A]" />
+                <span>Tandai Selesai ({selectedActiveRows.length})</span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* 2. MOBILE STATUS TABS (< md) */}
+      <div className="flex items-center gap-6 border-b border-gray-200/80 md:hidden overflow-x-auto">
+        {[
+          { key: "all", label: "Semua", count: stats.total },
+          { key: "aktif", label: "Aktif", count: stats.aktif },
+          { key: "belum", label: "Belum", count: stats.belum },
+          { key: "selesai", label: "Selesai", count: stats.selesai },
+        ].map((tab) => {
+          const active = statusTab === tab.key;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setStatusTab(tab.key)}
+              className={`shrink-0 border-b-2 pb-2.5 text-xs font-bold transition ${
+                active
+                  ? "border-[#1B5E3A] text-[#1B5E3A]"
+                  : "border-transparent text-gray-500 hover:text-gray-800"
+              }`}
+            >
+              <span>{tab.label}</span>
+              <span className="ml-1.5 text-[11px] font-medium text-gray-400">{tab.count}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* MOBILE CARDS (< md) */}
+      <section className="space-y-3 md:hidden">
+        {selectMode && filteredRows.length > 0 && (
+          <label className="flex cursor-pointer items-center justify-between rounded-xl border border-gray-200/80 bg-white px-3.5 py-2 text-xs">
+            <span className="flex items-center gap-2.5 font-semibold text-gray-700">
+              <input
+                type="checkbox"
+                checked={allFilteredSelected}
+                onChange={toggleSelectAllFiltered}
+                className="h-4 w-4 cursor-pointer rounded border-gray-300 accent-[#1B5E3A]"
+              />
+              <span>Pilih semua ({filteredRows.length})</span>
+            </span>
+            {selectedRowKeys.length > 0 && (
+              <span className="text-[11px] font-bold text-[#1B5E3A]">
+                {selectedRowKeys.length} terpilih
+              </span>
+            )}
+          </label>
         )}
 
-        <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
-          {(state.periods || []).map((period) => {
-            const isCompleted = period.status === "completed";
+        {mobileDisplayedRows.length === 0 ? (
+          <div className="rounded-2xl border border-gray-200/80 bg-white p-8 text-center text-xs text-gray-400">
+            Tidak ada data penempatan yang sesuai filter.
+          </div>
+        ) : (
+          mobileDisplayedRows.map((row) => {
+            const isSelected = selectedRowKeys.includes(row.rowKey);
             return (
-              <div
-                key={period.id}
-                className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs font-bold text-slate-900">{period.name}</p>
-                    <span
-                      className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${
-                        isCompleted
-                          ? "border-slate-200 bg-slate-200/70 text-slate-700"
-                          : "border-emerald-200 bg-emerald-50 text-emerald-700"
-                      }`}
-                    >
-                      {isCompleted ? "Selesai (Arsip)" : "Periode Aktif"}
-                    </span>
-                  </div>
-                  <p className="mt-1 font-mono text-[11px] text-slate-600">
-                    Jadwal: {period.start_date} s.d. {period.end_date}
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-slate-500">
-                    Total Penempatan: <strong>{period.placements_count ?? 0}</strong> • Batas Simpan Arsip 2 Tahun:{" "}
-                    <strong>{period.retention_until || "-"}</strong>
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2 border-t border-slate-200/70 pt-3">
-                  <button
-                    type="button"
-                    disabled={periodBusyId === period.id}
-                    onClick={() => handleDownloadPeriodCsv(period)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3 py-1.5 text-[11px] font-semibold text-sky-700 hover:bg-sky-100 disabled:opacity-50"
-                  >
-                    Unduh Rekap Arsip (CSV)
-                  </button>
-
-                  {!isCompleted && (
-                    <button
-                      type="button"
-                      disabled={periodBusyId === period.id}
-                      onClick={() => handleCloseAndDeactivatePeriod(period)}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
-                    >
-                      Tutup Periode & Nonaktifkan Siswa
-                    </button>
+            <div
+              key={row.rowKey}
+              onClick={() =>
+                selectMode ? toggleRowSelection(row.rowKey) : openGradeModal(row)
+              }
+              className={`cursor-pointer rounded-2xl border bg-white p-4 shadow-2xs transition ${
+                selectMode && isSelected
+                  ? "border-[#1B5E3A] ring-1 ring-[#1B5E3A]/30"
+                  : "border-gray-200/80 hover:border-[#1B5E3A]/40"
+              }`}
+            >
+              <div className="flex items-start justify-between gap-2.5">
+                <div className="flex items-start gap-3">
+                  {selectMode && (
+                    <input
+                      type="checkbox"
+                      checked={isSelected}
+                      aria-label={`Pilih ${row.siswa?.name || "siswa"}`}
+                      onClick={(e) => e.stopPropagation()}
+                      onChange={() => toggleRowSelection(row.rowKey)}
+                      className="mt-1 h-4 w-4 shrink-0 cursor-pointer rounded border-gray-300 accent-[#1B5E3A]"
+                    />
                   )}
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#1B5E3A]/10 text-xs font-extrabold text-[#1B5E3A]">
+                    {getInitial(row.siswa?.name)}
+                  </div>
+                  <div>
+                    <p className="text-xs font-bold text-[#111827]">
+                      {row.siswa?.name || `Siswa #${row.siswaId}`}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-gray-400">
+                      {row.siswa?.nisn || "-"} · {row.siswa?.kelas || "-"}
+                    </p>
+                  </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
 
-      {/* Filter & Tabel Penempatan */}
-      <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xs">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-wrap gap-1.5">
+                <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] font-semibold text-gray-700">
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      row.statusCategory === "aktif"
+                        ? "bg-[#1B5E3A]"
+                        : row.statusCategory === "belum"
+                        ? "bg-amber-500"
+                        : "bg-gray-400"
+                    }`}
+                  />
+                  {row.statusLabel}
+                </span>
+              </div>
+
+              <div className="mt-3 space-y-1.5 text-[11px]">
+                <p className="flex items-center gap-2">
+                  <Building2
+                    className={`h-3.5 w-3.5 shrink-0 ${
+                      row.perusahaan ? "text-gray-400" : "text-amber-500"
+                    }`}
+                  />
+                  <span
+                    className={
+                      row.perusahaan
+                        ? "font-medium text-gray-700"
+                        : "font-semibold text-amber-600"
+                    }
+                  >
+                    {row.perusahaan ? row.perusahaan.nama : "Belum ditempatkan"}
+                  </span>
+                </p>
+                <p className="flex items-center gap-2">
+                  <User
+                    className={`h-3.5 w-3.5 shrink-0 ${
+                      row.isPlaced ? "text-gray-400" : "text-amber-500"
+                    }`}
+                  />
+                  <span
+                    className={
+                      row.isPlaced ? "text-gray-500" : "font-medium text-amber-600"
+                    }
+                  >
+                    {row.pembimbingName}
+                  </span>
+                </p>
+                <p className="flex items-center gap-2 text-gray-500">
+                  <Calendar className="h-3.5 w-3.5 shrink-0 text-gray-400" />
+                  <span>{row.periodeText}</span>
+                </p>
+              </div>
+
+              <div className="mt-3 flex items-center justify-between border-t border-gray-100 pt-2.5 text-[11px]">
+                <div className="flex items-center gap-2.5">
+                  <span className="text-gray-400">Nilai</span>
+                  <span className="font-extrabold text-[#111827]">
+                    {row.grade.score !== null ? row.grade.score : "—"}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 font-medium text-gray-500">
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        row.grade.tone === "final"
+                          ? "bg-[#1B5E3A]"
+                          : row.grade.tone === "waiting"
+                          ? "bg-amber-500"
+                          : "bg-gray-300"
+                      }`}
+                    />
+                    {row.grade.status}
+                  </span>
+                </div>
+                <ChevronRight className="h-4 w-4 text-gray-400" />
+              </div>
+            </div>
+            );
+          })
+        )}
+
+        {filteredRows.length > 4 && !showAllMobile && (
+          <button
+            type="button"
+            onClick={() => setShowAllMobile(true)}
+            className="w-full rounded-2xl border border-gray-200 bg-white py-3 text-center text-xs font-bold text-[#111827] hover:bg-gray-50"
+          >
+            Lihat semua {filteredRows.length} penempatan
+          </button>
+        )}
+      </section>
+
+      {/* 3. TABLET & DESKTOP MAIN CARD (>= md) */}
+      <section className="hidden md:block rounded-2xl border border-gray-200/80 bg-white">
+        {/* Toolbar */}
+        <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3.5 border-b border-gray-100 px-5 py-4 sm:px-6">
+          <div className="flex items-center gap-6">
             {[
-              { key: "all", label: `Semua (${stats.total})` },
-              { key: "Aktif", label: `Aktif (${stats.aktif})` },
-              { key: "Pindah", label: `Pindah (${stats.pindah})` },
-              { key: "Diputus", label: `Diputus (${stats.diputus})` },
-              { key: "Selesai", label: `Selesai (${stats.selesai})` },
-            ].map((tab) => (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => setStatusFilter(tab.key)}
-                className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
-                  statusFilter === tab.key
-                    ? "bg-slate-900 text-white"
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200/70"
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
+              { key: "all", label: "Semua", shortLabel: "Semua", count: stats.total },
+              { key: "aktif", label: "Aktif", shortLabel: "Aktif", count: stats.aktif },
+              {
+                key: "belum",
+                label: "Belum Ditempatkan",
+                shortLabel: "Belum",
+                count: stats.belum,
+              },
+              { key: "selesai", label: "Selesai", shortLabel: "Selesai", count: stats.selesai },
+            ].map((tab) => {
+              const active = statusTab === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setStatusTab(tab.key)}
+                  className={`relative cursor-pointer pb-2 text-xs font-bold transition ${
+                    active ? "text-[#1B5E3A]" : "text-gray-500 hover:text-gray-800"
+                  }`}
+                >
+                  <span className="xl:hidden">{tab.shortLabel}</span>
+                  <span className="hidden xl:inline">{tab.label}</span>
+                  <span
+                    className={`ml-1.5 rounded-md px-1.5 py-0.5 text-[11px] ${
+                      active ? "bg-[#1B5E3A]/10 text-[#1B5E3A]" : "bg-gray-100 text-gray-500"
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                  {active && (
+                    <span className="absolute inset-x-0 -bottom-[17px] h-[2px] bg-[#1B5E3A]" />
+                  )}
+                </button>
+              );
+            })}
           </div>
 
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <SelectField value={companyFilter} onChange={setCompanyFilter} className="w-full sm:w-56" options={[{value:"all",label:"Semua Perusahaan DUDI"},...(state.perusahaans||[]).map((c)=>({value:String(c.id),label:c.nama}))]} />
-
-            <div className="relative">
-              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="relative flex-1 xl:hidden">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cari siswa, NISN, perusahaan, guru..."
-                className="w-full rounded-xl border border-slate-200 py-2 pr-3 pl-8 text-xs text-slate-700 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none sm:w-64"
+                placeholder="Cari siswa atau NISN"
+                className="w-full rounded-xl border border-gray-200 bg-[#F6F7F5] py-2 pr-3 pl-9 text-xs text-gray-700 placeholder:text-gray-400 focus:border-[#1B5E3A] focus:bg-white focus:outline-none"
               />
             </div>
+
+            <div className="relative">
+              <Calendar className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
+              <select
+                value={periodFilter}
+                onChange={(e) => setPeriodFilter(e.target.value)}
+                className="appearance-none rounded-xl border border-gray-200 bg-white py-2 pr-8 pl-8 text-xs font-semibold text-gray-700 focus:border-[#1B5E3A] focus:outline-none"
+              >
+                <option value="all">
+                  {(state.periods || [])[0]?.name || "2026/2027"}
+                </option>
+                {(state.periods || []).map((p) => (
+                  <option key={p.id} value={String(p.id)}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="pointer-events-none absolute top-1/2 right-2.5 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
+            </div>
+
+            <div className="relative">
+              <Building2 className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
+              <select
+                value={companyFilter}
+                onChange={(e) => setCompanyFilter(e.target.value)}
+                className="appearance-none rounded-xl border border-gray-200 bg-white py-2 pr-8 pl-8 text-xs font-semibold text-gray-700 focus:border-[#1B5E3A] focus:outline-none"
+              >
+                <option value="all">Semua DUDI</option>
+                {(state.perusahaans || []).map((c) => (
+                  <option key={c.id} value={String(c.id)}>
+                    {c.nama}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="pointer-events-none absolute top-1/2 right-2.5 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
+            </div>
+
+            <div className="relative hidden xl:block">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Cari siswa atau NISN"
+                className="w-52 rounded-xl border border-gray-200 bg-[#F6F7F5] py-2 pr-3 pl-9 text-xs text-gray-700 placeholder:text-gray-400 focus:border-[#1B5E3A] focus:bg-white focus:outline-none"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => (selectMode ? exitSelectMode() : setSelectMode(true))}
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+                selectMode
+                  ? "border-[#1B5E3A] bg-[#1B5E3A]/10 text-[#1B5E3A]"
+                  : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
+              }`}
+            >
+              <CheckSquare className="h-3.5 w-3.5" />
+              <span>{selectMode ? "Batal" : "Pilih beberapa"}</span>
+            </button>
           </div>
         </div>
 
-        <div className="mt-5 overflow-x-auto">
-          <table className="w-full border-collapse text-left text-xs">
+        {/* Data Table */}
+        <div className="overflow-visible px-5 sm:px-6">
+          <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-slate-200 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
-                <th className="py-3 pr-4">Siswa PKL</th>
-                <th className="px-3 py-3">Perusahaan Mitra & Mentor Aktif</th>
-                <th className="px-3 py-3">Guru Pembimbing</th>
-                <th className="px-3 py-3">Periode & Status</th>
-                <th className="py-3 pl-3 text-right">Aksi</th>
+              <tr className="border-b border-gray-100 text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                {selectMode && (
+                  <th className="w-9 py-3.5 pr-2">
+                    <input
+                      type="checkbox"
+                      checked={allFilteredSelected}
+                      onChange={toggleSelectAllFiltered}
+                      aria-label="Pilih semua baris"
+                      className="h-4 w-4 cursor-pointer rounded border-gray-300 accent-[#1B5E3A]"
+                    />
+                  </th>
+                )}
+                <th className="py-3.5 pr-4">SISWA</th>
+                <th className="px-3 py-3.5">PENEMPATAN / DUDI</th>
+                <th className="hidden xl:table-cell px-3 py-3.5">PERIODE</th>
+                <th className="px-3 py-3.5">STATUS</th>
+                <th className="px-3 py-3.5">NILAI</th>
+                <th className="py-3.5 pl-3 text-right">
+                  <span className="hidden xl:inline">AKSI</span>
+                </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filteredPlacements.length === 0 ? (
+            <tbody className="divide-y divide-gray-100">
+              {filteredRows.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-10 text-center text-xs text-slate-400">
+                  <td colSpan={selectMode ? 7 : 6} className="py-12 text-center text-xs text-gray-400">
                     Tidak ada data penempatan yang sesuai dengan filter saat ini.
                   </td>
                 </tr>
               ) : (
-                filteredPlacements.map((item) => {
-                  const meta = STATUS_META[item.status] || STATUS_META.Aktif;
-                  const isAktif = item.status === "Aktif";
-
+                filteredRows.map((row) => {
+                  const isSelected = selectedRowKeys.includes(row.rowKey);
                   return (
-                    <tr
-                      key={item.id}
-                      className={isAktif ? "hover:bg-slate-50/70" : "bg-slate-50/40 text-slate-600"}
-                    >
-                      <td className="py-3.5 pr-4">
-                        <p className="font-semibold text-slate-900">
-                          {item.siswa?.name || `Siswa #${item.siswa_id}`}
-                        </p>
-                        <p className="text-[11px] text-slate-500">
-                          NISN: {item.siswa?.nisn || "-"} • {item.siswa?.kelas || item.siswa?.jurusan || "-"}
-                        </p>
+                  <tr
+                    key={row.rowKey}
+                    onClick={() =>
+                      selectMode ? toggleRowSelection(row.rowKey) : openGradeModal(row)
+                    }
+                    className={`cursor-pointer transition ${
+                      selectMode && isSelected ? "bg-[#1B5E3A]/[0.04]" : "hover:bg-gray-50/80"
+                    }`}
+                  >
+                    {/* CHECKBOX */}
+                    {selectMode && (
+                      <td
+                        className="w-9 py-4 pr-2"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={() => toggleRowSelection(row.rowKey)}
+                          aria-label={`Pilih ${row.siswa?.name || "siswa"}`}
+                          className="h-4 w-4 cursor-pointer rounded border-gray-300 accent-[#1B5E3A]"
+                        />
                       </td>
+                    )}
 
-                      <td className="px-3 py-3.5">
-                        <p className="flex items-center gap-1.5 font-semibold text-slate-800">
-                          <Building2 className="h-3.5 w-3.5 text-sky-600" />
-                          {item.perusahaan?.nama || `Perusahaan #${item.perusahaan_id}`}
-                        </p>
-                        <p className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-500">
-                          <Users className="h-3 w-3 text-slate-400" />
-                          {item.mentor
-                            ? `Mentor Siswa: ${item.mentor.name}${item.mentors.length > 1 ? ` (${item.mentors.length} mentor di DUDI)` : ""}`
-                            : item.mentors.length > 0
-                            ? `Mentor DUDI: ${item.mentors.map((m) => m.name).join(", ")}`
-                            : "Belum ada mentor aktif di kantor ini"}
-                        </p>
-                      </td>
-
-                      <td className="px-3 py-3.5">
-                        <p className="flex items-center gap-1.5 font-medium text-slate-800">
-                          <GraduationCap className="h-3.5 w-3.5 text-indigo-600" />
-                          {item.guru?.name || `Guru #${item.guru_id}`}
-                        </p>
-                        <p className="text-[11px] text-slate-400">TA {item.tahun_ajaran}</p>
-                      </td>
-
-                      <td className="px-3 py-3.5">
-                        <div className="space-y-1">
-                          <span
-                            className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${meta.badge}`}
-                          >
-                            {meta.label}
-                          </span>
-                          <p className="flex items-center gap-1 font-mono text-[11px] text-slate-600">
-                            <Calendar className="h-3 w-3 text-slate-400" />
-                            {item.tanggal_mulai} s.d. {item.tanggal_selesai || "Sekarang"}
-                          </p>
-                          {item.alasan_perubahan && (
-                            <p className="max-w-xs rounded-lg border border-slate-200/80 bg-white px-2 py-1 text-[11px] text-slate-600">
-                              <span className="font-semibold">Catatan:</span> {item.alasan_perubahan}
-                            </p>
-                          )}
+                    {/* SISWA */}
+                    <td className="py-4 pr-4">
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#1B5E3A]/10 text-xs font-extrabold text-[#1B5E3A]">
+                          {getInitial(row.siswa?.name)}
                         </div>
-                      </td>
+                        <div>
+                          <p className="font-bold text-[#111827]">
+                            {row.siswa?.name || `Siswa #${row.siswaId}`}
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-gray-400">
+                            {row.siswa?.nisn || "-"} · {row.siswa?.kelas || "-"}
+                          </p>
+                        </div>
+                      </div>
+                    </td>
 
-                      <td className="py-3.5 pl-3 text-right">
-                        {isAktif ? (
-                          <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => openActionModal("GantiMentor", item)}
-                              className="inline-flex items-center gap-1 rounded-xl border border-sky-200 bg-sky-50/80 px-2.5 py-1.5 text-[11px] font-semibold text-sky-700 hover:bg-sky-100"
-                              title="Ganti mentor industri khusus siswa ini tanpa memutus penempatan"
-                            >
-                              <UserCog className="h-3 w-3" />
-                              Ganti Mentor
-                            </button>
+                    {/* PENEMPATAN / DUDI */}
+                    <td className="px-3 py-4">
+                      {row.perusahaan ? (
+                        <>
+                          <p className="font-semibold text-gray-800">{row.perusahaan.nama}</p>
+                          <p className="mt-0.5 text-[11px] text-gray-400">
+                            {row.pembimbingName}
+                          </p>
+                        </>
+                      ) : (
+                        <>
+                          <p className="font-semibold text-amber-600">Belum ditempatkan</p>
+                          <p className="mt-0.5 text-[11px] text-gray-400">
+                            Belum ada pembimbing
+                          </p>
+                        </>
+                      )}
+                    </td>
 
-                            <button
-                              type="button"
-                              onClick={() => openActionModal("GantiGuru", item)}
-                              className="inline-flex items-center gap-1 rounded-xl border border-indigo-200 bg-indigo-50/80 px-2.5 py-1.5 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100"
-                              title="Ganti guru pembimbing tanpa mutasi DUDI"
-                            >
-                              <UserCog className="h-3 w-3" />
-                              Ganti Guru
-                            </button>
+                    {/* PERIODE */}
+                    <td className="hidden xl:table-cell px-3 py-4 text-gray-600">
+                      {row.periodeText}
+                    </td>
 
-                            <button
-                              type="button"
-                              onClick={() => openActionModal("Pindah", item)}
-                              className="inline-flex items-center gap-1 rounded-xl border border-amber-200 bg-amber-50/80 px-2.5 py-1.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-100"
-                              title="Arsipkan tempat lama sebagai Pindah dan buat penempatan baru"
-                            >
-                              <ArrowRightLeft className="h-3 w-3" />
-                              Mutasi
-                            </button>
+                    {/* STATUS */}
+                    <td className="px-3 py-4">
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-gray-700">
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            row.statusCategory === "aktif"
+                              ? "bg-[#1B5E3A]"
+                              : row.statusCategory === "belum"
+                              ? "bg-amber-500"
+                              : "bg-gray-400"
+                          }`}
+                        />
+                        {row.statusLabel}
+                      </span>
+                    </td>
 
-                            <button
-                              type="button"
-                              onClick={() => openActionModal("Diputus", item)}
-                              className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50/80 px-2.5 py-1.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-100"
-                              title="Tandai penempatan diputus tanpa menghapus arsip"
-                            >
-                              <XCircle className="h-3 w-3" />
-                              Diputus
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => openActionModal("Selesai", item)}
-                              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
-                              title="Tandai masa PKL telah selesai"
-                            >
-                              <CheckCircle2 className="h-3 w-3 text-emerald-600" />
-                              Selesai
-                            </button>
-                          </div>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-400">
-                            Arsip Terkunci
+                    {/* NILAI */}
+                    <td className="px-3 py-4">
+                      <div className="flex items-center gap-3">
+                        <span className="w-6 font-extrabold text-[#111827]">
+                          {row.grade.score !== null ? row.grade.score : "—"}
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-gray-500">
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${
+                              row.grade.tone === "final"
+                                ? "bg-[#1B5E3A]"
+                                : row.grade.tone === "waiting"
+                                ? "bg-amber-500"
+                                : "bg-gray-300"
+                            }`}
+                          />
+                          <span className="xl:hidden">
+                            {row.grade.status === "Belum dinilai" ? "Belum" : row.grade.status}
                           </span>
+                          <span className="hidden xl:inline">{row.grade.status}</span>
+                        </span>
+                      </div>
+                    </td>
+
+                    {/* AKSI */}
+                    <td
+                      className="relative py-4 pl-3 text-right"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <div className="relative inline-block">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setOpenMenuId((prev) =>
+                              prev === row.rowKey ? null : row.rowKey
+                            )
+                          }
+                          aria-label="Menu aksi penempatan"
+                          className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-gray-400 transition hover:bg-gray-100 hover:text-gray-700"
+                        >
+                          <MoreHorizontal className="h-4 w-4" />
+                        </button>
+
+                        {openMenuId === row.rowKey && (
+                          <div className="absolute right-0 z-30 mt-1 w-52 rounded-xl border border-gray-200 bg-white p-1 text-left text-xs shadow-lg">
+                            {!row.isPlaced ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOpenMenuId(null);
+                                  openCreateModal(row.siswaId);
+                                }}
+                                className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 font-semibold text-[#1B5E3A] hover:bg-[#1B5E3A]/8"
+                              >
+                                <Plus className="h-3.5 w-3.5" />
+                                <span>Tempatkan Siswa</span>
+                              </button>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOpenMenuId(null);
+                                    openGradeModal(row);
+                                  }}
+                                  className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 font-semibold text-[#1B5E3A] hover:bg-[#1B5E3A]/8"
+                                >
+                                  {row.grade.tone === "final" ? (
+                                    <>
+                                      <Lock className="h-3.5 w-3.5" />
+                                      <span>Rincian Nilai (Final)</span>
+                                    </>
+                                  ) : row.grade.tone === "waiting" ? (
+                                    <>
+                                      <Award className="h-3.5 w-3.5" />
+                                      <span>Finalisasi Nilai</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Award className="h-3.5 w-3.5" />
+                                      <span>Status Penilaian</span>
+                                    </>
+                                  )}
+                                </button>
+
+                                {row.statusCategory === "aktif" && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setOpenMenuId(null);
+                                        openActionModal("GantiGuru", row.placement);
+                                      }}
+                                      className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 font-medium text-gray-700 hover:bg-gray-50"
+                                    >
+                                      <GraduationCap className="h-3.5 w-3.5 text-gray-400" />
+                                      <span>Ganti Guru</span>
+                                    </button>
+
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setOpenMenuId(null);
+                                        openActionModal("Pindah", row.placement);
+                                      }}
+                                      className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 font-medium text-amber-700 hover:bg-amber-50"
+                                    >
+                                      <ArrowRightLeft className="h-3.5 w-3.5" />
+                                      <span>Mutasi DUDI</span>
+                                    </button>
+
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setOpenMenuId(null);
+                                        openActionModal("Selesai", row.placement);
+                                      }}
+                                      className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 font-medium text-gray-700 hover:bg-gray-50"
+                                    >
+                                      <CheckCircle2 className="h-3.5 w-3.5 text-[#1B5E3A]" />
+                                      <span>Tandai Selesai</span>
+                                    </button>
+
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setOpenMenuId(null);
+                                        openActionModal("Diputus", row.placement);
+                                      }}
+                                      className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 font-medium text-rose-600 hover:bg-rose-50"
+                                    >
+                                      <XCircle className="h-3.5 w-3.5" />
+                                      <span>Nonaktifkan (Putus)</span>
+                                    </button>
+                                  </>
+                                )}
+                              </>
+                            )}
+                          </div>
                         )}
-                      </td>
-                    </tr>
+                      </div>
+                    </td>
+                  </tr>
                   );
                 })
               )}
             </tbody>
           </table>
         </div>
-      </div>
 
-      {periodModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-xl">
-            <div className="flex items-start justify-between border-b border-slate-100 pb-3">
-              <div>
-                <h2 className="text-base font-bold text-slate-900">Tambah Periode PKL Baru</h2>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Pisahkan periode antar angkatan/gelombang agar masa aktif akun siswa tidak bentrok.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPeriodModalOpen(false)}
-                className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <form onSubmit={handleCreatePeriod} className="mt-4 space-y-3 text-xs">
-              <div>
-                <label className="mb-1 block font-semibold text-slate-700">Nama Periode *</label>
-                <input
-                  type="text"
-                  placeholder="Contoh: Gelombang 1 - Kelas XI (2026/2027)"
-                  value={periodForm.name}
-                  onChange={(e) => setPeriodForm({ ...periodForm, name: e.target.value })}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800"
-                  required
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="mb-1 block font-semibold text-slate-700">Tanggal Mulai *</label>
-                  <input
-                    type="date"
-                    value={periodForm.start_date}
-                    onChange={(e) => setPeriodForm({ ...periodForm, start_date: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block font-semibold text-slate-700">Tanggal Selesai *</label>
-                  <input
-                    type="date"
-                    value={periodForm.end_date}
-                    onChange={(e) => setPeriodForm({ ...periodForm, end_date: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800"
-                    required
-                  />
-                </div>
-              </div>
-              <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
-                <button
-                  type="button"
-                  onClick={() => setPeriodModalOpen(false)}
-                  className="rounded-xl border border-slate-200 px-4 py-2 font-semibold text-slate-600"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="rounded-xl bg-slate-900 px-4 py-2 font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
-                >
-                  {submitting ? "Menyimpan..." : "Simpan Periode"}
-                </button>
-              </div>
-            </form>
-          </div>
+        {/* Table Card Footer */}
+        <div className="flex items-center justify-between border-t border-gray-100 px-5 py-3.5 text-xs sm:px-6">
+          <p className="text-gray-400">
+            {stats.total} penempatan ·{" "}
+            <span className="xl:hidden">kehadiran {stats.avgAttendance}%</span>
+            <span className="hidden xl:inline">rata-rata kehadiran {stats.avgAttendance}%</span>
+          </p>
+
+          <button
+            type="button"
+            onClick={() => setRekapOpen(true)}
+            className="inline-flex cursor-pointer items-center gap-1.5 font-bold text-[#1B5E3A] transition hover:underline"
+          >
+            <span>Rekap penilaian</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </button>
         </div>
-      )}
+      </section>
 
-      {/* Modal Penempatan Siswa Baru */}
+      {/* MODAL TAMBAH PENEMPATAN BARU */}
       {createOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-6 shadow-xl">
-            <div className="flex items-start justify-between border-b border-slate-100 pb-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-gray-200 bg-white p-6 shadow-xl">
+            <div className="flex items-start justify-between border-b border-gray-100 pb-4">
               <div>
-                <h2 className="text-base font-bold text-slate-900">Tempatkan Siswa PKL Baru</h2>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Menghubungkan siswa aktif ke perusahaan DUDI dan guru pembimbing untuk tahun ajaran {state.tahunAjaranAktif}.
+                <h2 className="text-base font-bold text-[#111827]">Tambah Penempatan Siswa</h2>
+                <p className="mt-0.5 text-xs text-gray-500">
+                  Pilih siswa dan perusahaan mitra DUDI tujuan beserta nomor surat balasan.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setCreateOpen(false)}
-                className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100"
+                className="cursor-pointer rounded-lg p-1.5 text-gray-400 hover:bg-gray-100"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -931,52 +1873,153 @@ export default function AdminPenempatan() {
 
             <form onSubmit={handleCreatePlacement} className="mt-4 space-y-4 text-xs">
               {createError && (
-                <div className="rounded-2xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 font-medium text-rose-700">
-                  {createError}
+                <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 font-medium text-rose-700">
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                  <span>{createError}</span>
                 </div>
               )}
 
               {availableStudents.length === 0 ? (
-                <div className="flex items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-amber-800">
+                <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-amber-800">
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                   <p>
-                    Semua akun siswa aktif saat ini sudah memiliki penempatan PKL aktif. Untuk memindahkan siswa ke perusahaan lain, gunakan tombol <strong>Mutasi</strong> pada tabel penempatan.
+                    Semua siswa aktif sudah memiliki penempatan. Gunakan opsi{" "}
+                    <strong>Mutasi DUDI</strong> pada menu titik tiga untuk memindahkan siswa.
                   </p>
                 </div>
               ) : (
                 <>
-                  <div>
-                    <label className="mb-1 block font-semibold text-slate-700">Pilih Siswa *</label>
-                    <SelectField value={createForm.siswa_id} onChange={(v)=>setCreateForm({...createForm,siswa_id:v})} placeholder="-- Pilih Siswa --" options={[{value:"",label:"-- Pilih Siswa --"},...availableStudents.map((st)=>({value:String(st.id),label:`${st.name} - NISN ${st.nisn||"-"} (${st.kelas||st.jurusan||"-"})${st.is_activated===false?" - [Belum Aktivasi]":""}`}))]} />
+                  <div className="rounded-xl border border-gray-200 bg-[#F6F7F5] p-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5">
+                      <label className="font-bold text-[#111827]">
+                        Pilih Siswa ({selectedStudentIds.length} terpilih dari{" "}
+                        {availableStudents.length}) *
+                      </label>
+                      <button
+                        type="button"
+                        onClick={toggleSelectAllFilteredStudents}
+                        className="cursor-pointer font-bold text-[#1B5E3A] hover:underline"
+                      >
+                        {filteredPickerStudents.length > 0 &&
+                        filteredPickerStudents.every((s) =>
+                          selectedStudentIds.includes(Number(s.id))
+                        )
+                          ? "Batal Pilih Semua"
+                          : `Pilih Semua (${filteredPickerStudents.length})`}
+                      </button>
+                    </div>
+
+                    <div className="mb-2.5 flex flex-col gap-2 sm:flex-row">
+                      <div className="relative flex-1">
+                        <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
+                        <input
+                          type="text"
+                          value={studentPickerSearch}
+                          onChange={(e) => setStudentPickerSearch(e.target.value)}
+                          placeholder="Cari nama atau NISN siswa..."
+                          className="w-full rounded-xl border border-gray-200 bg-white py-2 pr-3 pl-8 text-xs"
+                        />
+                      </div>
+                      <select
+                        value={studentPickerKelas}
+                        onChange={(e) => setStudentPickerKelas(e.target.value)}
+                        className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700"
+                      >
+                        <option value="all">Semua Kelas</option>
+                        {availableKelasOptions.map((kls) => (
+                          <option key={kls} value={kls}>
+                            {kls}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="max-h-44 space-y-1.5 overflow-y-auto rounded-xl border border-gray-200 bg-white p-2">
+                      {filteredPickerStudents.length === 0 ? (
+                        <p className="py-4 text-center text-[11px] text-gray-400">
+                          Tidak ada siswa yang sesuai pencarian.
+                        </p>
+                      ) : (
+                        filteredPickerStudents.map((st) => {
+                          const isChecked = selectedStudentIds.includes(Number(st.id));
+                          return (
+                            <label
+                              key={st.id}
+                              className={`flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 transition ${
+                                isChecked ? "bg-[#1B5E3A]/10" : "hover:bg-gray-50"
+                              }`}
+                            >
+                              <div className="flex items-center gap-2.5">
+                                <input
+                                  type="checkbox"
+                                  checked={isChecked}
+                                  onChange={() => toggleStudentSelection(Number(st.id))}
+                                  className="h-4 w-4 rounded border-gray-300 accent-[#1B5E3A]"
+                                />
+                                <div>
+                                  <p className="font-bold text-[#111827]">{st.name}</p>
+                                  <p className="text-[11px] text-gray-400">
+                                    NISN {st.nisn || "-"} · {st.kelas || st.jurusan || "-"}
+                                  </p>
+                                </div>
+                              </div>
+                            </label>
+                          );
+                        })
+                      )}
+                    </div>
                   </div>
 
                   <div>
-                    <label className="mb-1 block font-semibold text-slate-700">
-                      Perusahaan Mitra *
+                    <label className="mb-1 block font-semibold text-gray-700">
+                      Perusahaan Mitra (DUDI) *
                     </label>
-                    <SelectField value={createForm.perusahaan_id} onChange={(id)=>{const ms=id?activeMentorsByCompany[Number(id)]||[]:[];setCreateForm({...createForm,perusahaan_id:id,mentor_id:ms[0]?String(ms[0].id):""});}} placeholder="-- Pilih Perusahaan DUDI Aktif --" options={[{value:"",label:"-- Pilih Perusahaan DUDI Aktif --"},...activeCompanies.map((c)=>({value:String(c.id),label:`${c.nama} (${c.mode_kerja} - ${(activeMentorsByCompany[Number(c.id)]||[]).length} mentor aktif)`}))]} />
-                  </div>
-
-                  <div>
-                    <label className="mb-1 block font-semibold text-slate-700">
-                      Mentor Industri (Spesifik Siswa)
-                    </label>
-                    <SelectField value={createForm.mentor_id} onChange={(v)=>setCreateForm({...createForm,mentor_id:v})} placeholder="-- Otomatis / Belum Ditentukan --" options={[{value:"",label:"-- Otomatis / Belum Ditentukan --"},...(activeMentorsByCompany[Number(createForm.perusahaan_id)]||[]).map((m)=>({value:String(m.id),label:`${m.name}${m.jabatan?` (${m.jabatan})`: ""}`}))]} />
-                    <p className="mt-1 text-[11px] text-slate-500">
-                      Jika satu perusahaan memiliki beberapa mentor, pilih mentor khusus yang membimbing siswa ini.
-                    </p>
+                    <SelectField
+                      value={createForm.perusahaan_id}
+                      onChange={(compId) =>
+                        setCreateForm({ ...createForm, perusahaan_id: compId })
+                      }
+                      options={[
+                        { value: "", label: "-- Pilih Perusahaan DUDI --" },
+                        ...activeCompanies.map((c) => ({ value: String(c.id), label: c.nama })),
+                      ]}
+                    />
                   </div>
 
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
-                      <label className="mb-1 block font-semibold text-slate-700">
+                      <label className="mb-1 block font-semibold text-gray-700">
                         Guru Pembimbing *
                       </label>
-                      <SelectField value={createForm.guru_id} onChange={(v)=>setCreateForm({...createForm,guru_id:v})} placeholder="-- Pilih Guru --" options={[{value:"",label:"-- Pilih Guru --"},...activeGurus.map((g)=>({value:String(g.id),label:g.name}))]} />
+                      <SelectField
+                        value={createForm.guru_id}
+                        onChange={(v) => setCreateForm({ ...createForm, guru_id: v })}
+                        options={[
+                          { value: "", label: "-- Pilih Guru Pembimbing --" },
+                          ...activeGurus.map((g) => ({ value: String(g.id), label: g.name })),
+                        ]}
+                      />
                     </div>
 
                     <div>
-                      <label className="mb-1 block font-semibold text-slate-700">
+                      <label className="mb-1 block font-semibold text-gray-700">
+                        Nomor Surat Masuk / Balasan DUDI *
+                      </label>
+                      <input
+                        type="text"
+                        value={createForm.nomor_surat_masuk}
+                        onChange={(e) =>
+                          setCreateForm({ ...createForm, nomor_surat_masuk: e.target.value })
+                        }
+                        placeholder="Contoh: 042/HRD-PKL/XII/2026"
+                        className="w-full rounded-xl border border-gray-200 px-3 py-2 font-mono text-xs text-gray-800 focus:border-[#1B5E3A] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block font-semibold text-gray-700">
                         Tanggal Mulai PKL *
                       </label>
                       <input
@@ -985,45 +2028,43 @@ export default function AdminPenempatan() {
                         onChange={(e) =>
                           setCreateForm({ ...createForm, tanggal_mulai: e.target.value })
                         }
-                        className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800"
-                        required
+                        className="w-full rounded-xl border border-gray-200 px-3 py-2 text-xs text-gray-800"
                       />
                     </div>
-                  </div>
-
-                  <div>
-                    <label className="mb-1 block font-semibold text-slate-700">
-                      Tanggal Selesai PKL <span className="font-normal text-slate-400">(Opsional)</span>
-                    </label>
-                    <input
-                      type="date"
-                      min={createForm.tanggal_mulai || undefined}
-                      value={createForm.tanggal_selesai}
-                      onChange={(e) => setCreateForm({ ...createForm, tanggal_selesai: e.target.value })}
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800"
-                    />
-                    <p className="mt-1 text-[11px] text-slate-400">
-                      Kosongkan jika tanggal selesai belum pasti; tetap dapat diisi nanti lewat tombol Selesai.
-                    </p>
+                    <div>
+                      <label className="mb-1 block font-semibold text-gray-700">
+                        Tanggal Selesai PKL
+                      </label>
+                      <input
+                        type="date"
+                        value={createForm.tanggal_selesai}
+                        onChange={(e) =>
+                          setCreateForm({ ...createForm, tanggal_selesai: e.target.value })
+                        }
+                        className="w-full rounded-xl border border-gray-200 px-3 py-2 text-xs text-gray-800"
+                      />
+                    </div>
                   </div>
                 </>
               )}
 
-              <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-4">
+              <div className="flex justify-end gap-2 border-t border-gray-100 pt-4">
                 <button
                   type="button"
                   onClick={() => setCreateOpen(false)}
-                  className="rounded-xl border border-slate-200 bg-white px-4 py-2 font-semibold text-slate-600 hover:bg-slate-50"
+                  className="cursor-pointer rounded-xl border border-gray-200 px-4 py-2 font-semibold text-gray-600 hover:bg-gray-50"
                 >
                   Batal
                 </button>
                 {availableStudents.length > 0 && (
                   <button
                     type="submit"
-                    disabled={submitting}
-                    className="rounded-xl bg-slate-900 px-4 py-2 font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+                    disabled={submitting || Boolean(createRealtimeError)}
+                    className="cursor-pointer rounded-xl bg-[#1B5E3A] px-4 py-2 font-bold text-white transition hover:bg-[#154A2E] disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    {submitting ? "Menyimpan..." : "Simpan Penempatan"}
+                    {submitting
+                      ? "Menyimpan..."
+                      : `Simpan Penempatan (${selectedStudentIds.length || 0})`}
                   </button>
                 )}
               </div>
@@ -1032,281 +2073,434 @@ export default function AdminPenempatan() {
         </div>
       )}
 
-      {/* Modal Ganti Guru / Mutasi (Pindah) / Diputus / Selesai */}
-      {actionModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-slate-200 bg-white p-6 shadow-xl">
-            <div className="flex items-start justify-between border-b border-slate-100 pb-4">
+      {/* MODAL RINCIAN & FINALISASI NILAI (READ-ONLY + TERKUNCI PERMANEN SETELAH FINAL) */}
+      {gradeModalRow && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-6 shadow-xl">
+            <div className="flex items-start justify-between border-b border-gray-100 pb-3">
               <div>
-                <h2 className="text-base font-bold text-slate-900">
-                  {actionModal.mode === "GantiMentor" && "Ganti Mentor Industri Siswa"}
-                  {actionModal.mode === "GantiGuru" && "Ganti Guru Pembimbing"}
-                  {actionModal.mode === "Pindah" && "Mutasi / Pindah Tempat PKL"}
-                  {actionModal.mode === "Diputus" && "Pemutusan Penempatan PKL (Di-Cut)"}
-                  {actionModal.mode === "Selesai" && "Selesaikan Masa Penempatan PKL"}
+                <h2 className="text-base font-bold text-[#111827]">
+                  {gradeModalRow.grade.tone === "final"
+                    ? "Rincian Nilai Akhir (Terkunci)"
+                    : "Verifikasi & Finalisasi Nilai"}
                 </h2>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Siswa: <strong>{actionModal.penempatan.siswa?.name}</strong> • Kantor:{" "}
-                  <strong>{actionModal.penempatan.perusahaan?.nama}</strong>
+                <p className="mt-0.5 text-xs text-gray-500">
+                  {gradeModalRow.siswa?.name} · {gradeModalRow.perusahaan?.nama || "-"}
                 </p>
               </div>
               <button
                 type="button"
-                onClick={() => setActionModal(null)}
-                className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100"
+                onClick={() => setGradeModalRowKey(null)}
+                className="cursor-pointer rounded-lg p-1 text-gray-400 hover:bg-gray-100"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <form onSubmit={handleConfirmAction} className="mt-4 space-y-4 text-xs">
+            <div className="mt-4 space-y-4 text-xs">
+              {gradeError && (
+                <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 font-medium text-rose-700">
+                  {gradeError}
+                </div>
+              )}
+
+              {/* Banner Status Penguncian */}
+              {gradeModalRow.grade.tone === "final" ? (
+                <div className="flex items-start gap-2.5 rounded-xl border border-[#1B5E3A]/25 bg-[#1B5E3A]/8 p-3 text-[#0D3B22]">
+                  <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#1B5E3A]" />
+                  <p>
+                    Nilai akhir telah <strong>difinalisasi dan dikunci permanen</strong>. Nilai
+                    tidak dapat diubah kembali.
+                  </p>
+                </div>
+              ) : gradeModalRow.grade.tone === "waiting" ? (
+                <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-900">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                  <p>
+                    Nilai dari pembimbing sudah masuk dan menunggu pengesahan. Pastikan angka sudah
+                    benar sebelum dikunci permanen.
+                  </p>
+                </div>
+              ) : (
+                <div className="flex items-start gap-2.5 rounded-xl border border-gray-200 bg-[#F6F7F5] p-3 text-gray-600">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" />
+                  <p>
+                    Menunggu input nilai dari Pembimbing DUDI dan Guru Pembimbing. Admin tidak
+                    mengubah nilai secara langsung.
+                  </p>
+                </div>
+              )}
+
+              {/* Rincian Nilai Read-Only */}
+              <div className="grid grid-cols-3 gap-2.5">
+                <div className="rounded-xl border border-gray-200/80 bg-[#F6F7F5] p-3">
+                  <p className="text-[11px] font-medium text-gray-500">Nilai DUDI</p>
+                  <p className="mt-1 text-lg font-extrabold text-[#111827]">
+                    {gradeModalRow.assessment?.nilai_mentor ?? "—"}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-gray-200/80 bg-[#F6F7F5] p-3">
+                  <p className="text-[11px] font-medium text-gray-500">Nilai Guru</p>
+                  <p className="mt-1 text-lg font-extrabold text-[#111827]">
+                    {gradeModalRow.assessment?.nilai_guru ?? "—"}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[#1B5E3A]/25 bg-[#1B5E3A]/8 p-3">
+                  <p className="text-[11px] font-semibold text-[#1B5E3A]">Nilai Akhir</p>
+                  <p className="mt-1 text-lg font-extrabold text-[#0D3B22]">
+                    {gradeModalRow.grade.score !== null ? gradeModalRow.grade.score : "—"}
+                  </p>
+                </div>
+              </div>
+
+              {/* Panel Finalisasi Darurat (Hanya jika nilai belum masuk & Admin membuka opsi darurat) */}
+              {gradeModalRow.grade.tone === "none" && emergencyMode && (
+                <form
+                  onSubmit={requestEmergencyFinalize}
+                  className="space-y-3 rounded-xl border border-amber-200 bg-amber-50/60 p-3.5"
+                >
+                  <div className="flex items-center gap-1.5 font-bold text-amber-900">
+                    <ShieldAlert className="h-4 w-4 text-amber-600" />
+                    <span>Finalisasi Darurat (Lembar Nilai Manual)</span>
+                  </div>
+                  <p className="text-[11px] text-amber-800">
+                    Gunakan hanya jika mentor DUDI nonaktif atau penempatan diputus sehingga nilai
+                    harus disahkan dari lembar fisik perusahaan.
+                  </p>
+
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <label className="mb-1 block font-semibold text-gray-700">Nilai DUDI</label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        value={gradeForm.nilai_dudi}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          const g = gradeForm.nilai_guru;
+                          const autoAkhir =
+                            val !== "" && g !== ""
+                              ? String(Math.round((Number(val) + Number(g)) / 2))
+                              : val !== ""
+                              ? val
+                              : g;
+                          setGradeForm({
+                            ...gradeForm,
+                            nilai_dudi: val,
+                            nilai_akhir: autoAkhir,
+                          });
+                        }}
+                        placeholder="0-100"
+                        className="w-full rounded-xl border border-gray-200 bg-white px-2.5 py-1.5 text-gray-800"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block font-semibold text-gray-700">Nilai Guru</label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        value={gradeForm.nilai_guru}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          const d = gradeForm.nilai_dudi;
+                          const autoAkhir =
+                            val !== "" && d !== ""
+                              ? String(Math.round((Number(val) + Number(d)) / 2))
+                              : val !== ""
+                              ? val
+                              : d;
+                          setGradeForm({
+                            ...gradeForm,
+                            nilai_guru: val,
+                            nilai_akhir: autoAkhir,
+                          });
+                        }}
+                        placeholder="0-100"
+                        className="w-full rounded-xl border border-gray-200 bg-white px-2.5 py-1.5 text-gray-800"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block font-bold text-[#1B5E3A]">Nilai Akhir *</label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        value={gradeForm.nilai_akhir}
+                        onChange={(e) =>
+                          setGradeForm({ ...gradeForm, nilai_akhir: e.target.value })
+                        }
+                        placeholder="0-100"
+                        className="w-full rounded-xl border border-[#1B5E3A]/40 bg-white px-2.5 py-1.5 font-extrabold text-[#111827]"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block font-semibold text-gray-700">
+                      Alasan Pengesahan Darurat (Wajib untuk Audit) *
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={gradeForm.alasan_darurat}
+                      onChange={(e) =>
+                        setGradeForm({ ...gradeForm, alasan_darurat: e.target.value })
+                      }
+                      placeholder="Contoh: Mentor DUDI sudah resign, nilai disahkan sesuai lembar stempel HRD..."
+                      className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-gray-800"
+                      required
+                    />
+                  </div>
+
+                  <div className="flex justify-end gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setEmergencyMode(false)}
+                      className="cursor-pointer rounded-xl border border-gray-200 bg-white px-3 py-1.5 font-semibold text-gray-600"
+                    >
+                      Batal Darurat
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={submitting}
+                      className="cursor-pointer rounded-xl bg-amber-600 px-3.5 py-1.5 font-bold text-white hover:bg-amber-700 disabled:opacity-50"
+                    >
+                      Sahkan Nilai Darurat
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {/* Footer Modal */}
+              <div className="flex items-center justify-between gap-2 border-t border-gray-100 pt-3">
+                {gradeModalRow.grade.tone === "none" && !emergencyMode ? (
+                  <button
+                    type="button"
+                    onClick={() => setEmergencyMode(true)}
+                    className="cursor-pointer text-[11px] font-semibold text-amber-700 hover:underline"
+                  >
+                    Kendala mentor? Finalisasi darurat
+                  </button>
+                ) : (
+                  <span />
+                )}
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setGradeModalRowKey(null)}
+                    className="cursor-pointer rounded-xl border border-gray-200 px-4 py-2 font-semibold text-gray-600 hover:bg-gray-50"
+                  >
+                    Tutup
+                  </button>
+
+                  {gradeModalRow.grade.tone === "waiting" && (
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={requestFinalizeSubmittedGrade}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#1B5E3A] px-4 py-2 font-bold text-white hover:bg-[#154A2E] disabled:opacity-50"
+                    >
+                      <Lock className="h-3.5 w-3.5" />
+                      <span>Finalisasi Nilai</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL AKSI PENEMPATAN (Ganti Guru, Mutasi, Selesai, Putus) */}
+      {actionModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-lg rounded-2xl border border-gray-200 bg-white p-6 shadow-xl">
+            <div className="flex items-start justify-between border-b border-gray-100 pb-3">
+              <div>
+                <h2 className="text-base font-bold text-[#111827]">
+                  {actionModal.mode === "GantiGuru" && "Ganti Guru Pembimbing"}
+                  {actionModal.mode === "Pindah" && "Mutasi Perusahaan DUDI"}
+                  {actionModal.mode === "Selesai" && "Selesaikan Penempatan PKL"}
+                  {actionModal.mode === "Diputus" && "Nonaktifkan Penempatan"}
+                </h2>
+                <p className="mt-0.5 text-xs text-gray-500">
+                  Siswa:{" "}
+                  <strong>
+                    {userMap[Number(actionModal.penempatan.siswa_id)]?.name || "-"}
+                  </strong>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActionModal(null)}
+                className="cursor-pointer rounded-lg p-1 text-gray-400 hover:bg-gray-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmAction} className="mt-4 space-y-3 text-xs">
               {actionError && (
-                <div className="rounded-2xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 font-medium text-rose-700">
+                <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 font-medium text-rose-700">
                   {actionError}
                 </div>
               )}
 
-              {actionModal.mode === "GantiMentor" ? (
+              {actionModal.mode === "GantiGuru" && (
+                <div>
+                  <label className="mb-1 block font-semibold text-gray-700">
+                    Guru Pembimbing Pengganti *
+                  </label>
+                  <SelectField
+                    value={actionForm.new_guru_id}
+                    onChange={(v) => setActionForm({ ...actionForm, new_guru_id: v })}
+                    options={[
+                      { value: "", label: "-- Pilih Guru Baru --" },
+                      ...activeGurus.map((g) => ({ value: String(g.id), label: g.name })),
+                    ]}
+                  />
+                </div>
+              )}
+
+              {actionModal.mode === "Pindah" && (
                 <>
-                  <div className="rounded-2xl border border-sky-200 bg-sky-50/70 p-3 text-[11px] text-sky-900">
-                    Pergantian mentor industri berlaku khusus untuk siswa ini di{" "}
-                    <strong>{actionModal.penempatan.perusahaan?.nama}</strong> tanpa memutus riwayat absensi & jurnal.
-                  </div>
-
-                  <div>
-                    <label className="mb-1 block font-semibold text-slate-700">
-                      Mentor Industri Saat Ini
-                    </label>
-                    <input
-                      type="text"
-                      value={actionModal.penempatan.mentor?.name || "Belum ditentukan"}
-                      disabled
-                      className="w-full rounded-xl border border-slate-200 bg-slate-100 px-3 py-2 text-slate-600"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-1 block font-semibold text-slate-700">
-                      Mentor Industri Pengganti *
-                    </label>
-                    <SelectField value={actionForm.new_mentor_id} onChange={(v)=>setActionForm({...actionForm,new_mentor_id:v})} placeholder="-- Pilih Mentor Pengganti --" options={[{value:"",label:"-- Pilih Mentor Pengganti --"},...(activeMentorsByCompany[Number(actionModal.penempatan.perusahaan_id)]||[]).map((m)=>({value:String(m.id),disabled:Number(m.id)===Number(actionModal.penempatan.mentor_id),label:`${m.name}${m.jabatan?` (${m.jabatan})`: ""}${Number(m.id)===Number(actionModal.penempatan.mentor_id)?" (Saat Ini)":""}`}))]} />
-                  </div>
-
-                  <div>
-                    <label className="mb-1 block font-semibold text-slate-700">
-                      Tanggal Efektif Pergantian
-                    </label>
-                    <input
-                      type="date"
-                      value={actionForm.tanggal_selesai}
-                      onChange={(e) =>
-                        setActionForm({ ...actionForm, tanggal_selesai: e.target.value })
-                      }
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-1 block font-semibold text-slate-700">
-                      Alasan Pergantian Mentor *
-                    </label>
-                    <textarea
-                      rows={3}
-                      value={actionForm.alasan_perubahan}
-                      onChange={(e) =>
-                        setActionForm({ ...actionForm, alasan_perubahan: e.target.value })
-                      }
-                      placeholder="Contoh: Pembagian tim divisi UI/UX dan Backend di perusahaan mitra."
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800"
-                      required
-                    />
-                  </div>
-                </>
-              ) : actionModal.mode === "GantiGuru" ? (
-                <>
-                  <div className="rounded-2xl border border-indigo-200 bg-indigo-50/70 p-3 text-[11px] text-indigo-900">
-                    Pergantian guru pembimbing tidak memutus penempatan siswa di{" "}
-                    <strong>{actionModal.penempatan.perusahaan?.nama}</strong>. Riwayat penugasan guru lama tetap tercatat di sistem.
-                  </div>
-
-                  <div>
-                    <label className="mb-1 block font-semibold text-slate-700">
-                      Guru Pembimbing Baru *
-                    </label>
-                    <SelectField value={actionForm.new_guru_id} onChange={(v)=>setActionForm({...actionForm,new_guru_id:v})} placeholder="-- Pilih Guru Pengganti --" options={[{value:"",label:"-- Pilih Guru Pengganti --"},...activeGurus.map((g)=>({value:String(g.id),disabled:Number(g.id)===Number(actionModal.penempatan.guru_id),label:`${g.name}${Number(g.id)===Number(actionModal.penempatan.guru_id)?" (Guru Saat Ini)":""}`}))]} />
-                  </div>
-
-                  <div>
-                    <label className="mb-1 block font-semibold text-slate-700">
-                      Tanggal Efektif Pergantian *
-                    </label>
-                    <input
-                      type="date"
-                      value={actionForm.tanggal_selesai}
-                      onChange={(e) =>
-                        setActionForm({ ...actionForm, tanggal_selesai: e.target.value })
-                      }
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800"
-                      required
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-1 block font-semibold text-slate-700">
-                      Alasan Pergantian Guru *
-                    </label>
-                    <textarea
-                      rows={3}
-                      value={actionForm.alasan_perubahan}
-                      onChange={(e) =>
-                        setActionForm({ ...actionForm, alasan_perubahan: e.target.value })
-                      }
-                      placeholder="Contoh: Penyesuaian distribusi beban bimbingan guru semester genap."
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800"
-                      required
-                    />
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-3 text-[11px] text-amber-900">
-                    <strong>Non-Deletion Policy:</strong> Baris penempatan di{" "}
-                    <strong>{actionModal.penempatan.perusahaan?.nama}</strong> tidak akan dihapus, melainkan disimpan sebagai arsip berstatus{" "}
-                    <strong>{actionModal.mode}</strong> agar seluruh jurnal harian dan absensi lama tetap utuh.
-                  </div>
-
-                  <div>
-                    <label className="mb-1 block font-semibold text-slate-700">
-                      Tanggal Selesai di Tempat Lama *
-                    </label>
-                    <input
-                      type="date"
-                      value={actionForm.tanggal_selesai}
-                      onChange={(e) =>
-                        setActionForm({ ...actionForm, tanggal_selesai: e.target.value })
-                      }
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800"
-                      required
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-1 block font-semibold text-slate-700">
-                      Alasan / Keterangan Resmi{" "}
-                      {actionModal.mode === "Selesai" ? "(Opsional)" : "*"}
-                    </label>
-                    <textarea
-                      rows={3}
-                      value={actionForm.alasan_perubahan}
-                      onChange={(e) =>
-                        setActionForm({ ...actionForm, alasan_perubahan: e.target.value })
-                      }
-                      placeholder={
-                        actionModal.mode === "Pindah"
-                          ? "Contoh: Penyesuaian kompetensi pengembangan aplikasi web atas persetujuan sekolah & DUDI."
-                          : actionModal.mode === "Diputus"
-                          ? "Contoh: Restrukturisasi tim internal perusahaan per surat pemberitahuan DUDI."
-                          : "Contoh: Telah menuntaskan seluruh periode PKL semester ganjil."
-                      }
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800"
-                    />
-                  </div>
-
-                  {actionModal.mode === "Pindah" && (
-                    <div className="space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4">
-                      <p className="font-bold text-slate-800">
-                        Data Penempatan Baru (Status: Aktif)
-                      </p>
-
-                      <div>
-                        <label className="mb-1 block font-semibold text-slate-700">
-                          Perusahaan DUDI Tujuan *
-                        </label>
-                        <SelectField value={actionForm.new_perusahaan_id} onChange={(id)=>{const ms=id?activeMentorsByCompany[Number(id)]||[]:[];setActionForm({...actionForm,new_perusahaan_id:id,new_mentor_id:ms[0]?String(ms[0].id):""});}} placeholder="-- Pilih Perusahaan Tujuan --" options={[{value:"",label:"-- Pilih Perusahaan Tujuan --"},...activeCompanies.map((c)=>({value:String(c.id),disabled:Number(c.id)===Number(actionModal.penempatan.perusahaan_id),label:`${c.nama}${Number(c.id)===Number(actionModal.penempatan.perusahaan_id)?" (Kantor Saat Ini)":""}`}))]} />
-                      </div>
-
-                      <div>
-                        <label className="mb-1 block font-semibold text-slate-700">
-                          Mentor Industri Tujuan
-                        </label>
-                        <SelectField value={actionForm.new_mentor_id} onChange={(v)=>setActionForm({...actionForm,new_mentor_id:v})} placeholder="-- Otomatis / Belum Ditentukan --" options={[{value:"",label:"-- Otomatis / Belum Ditentukan --"},...(activeMentorsByCompany[Number(actionForm.new_perusahaan_id)]||[]).map((m)=>({value:String(m.id),label:`${m.name}${m.jabatan?` (${m.jabatan})`: ""}`}))]} />
-                      </div>
-
-                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        <div>
-                          <label className="mb-1 block font-semibold text-slate-700">
-                            Guru Pembimbing *
-                          </label>
-                          <select
-                            value={actionForm.new_guru_id}
-                            onChange={(e) =>
-                              setActionForm({ ...actionForm, new_guru_id: e.target.value })
-                            }
-                            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-medium text-slate-800"
-                            required
-                          >
-                            {activeGurus.map((g) => (
-                              <option key={g.id} value={g.id}>
-                                {g.name}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-
-                        <div>
-                          <label className="mb-1 block font-semibold text-slate-700">
-                            Tanggal Mulai Baru *
-                          </label>
-                          <input
-                            type="date"
-                            value={actionForm.new_tanggal_mulai}
-                            onChange={(e) =>
-                              setActionForm({ ...actionForm, new_tanggal_mulai: e.target.value })
-                            }
-                            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-800"
-                            required
-                          />
-                        </div>
-                      </div>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block font-semibold text-gray-700">
+                        Perusahaan Tujuan *
+                      </label>
+                      <SelectField
+                        value={actionForm.new_perusahaan_id}
+                        onChange={(compId) =>
+                          setActionForm({ ...actionForm, new_perusahaan_id: compId })
+                        }
+                        options={activeCompanies.map((c) => ({
+                          value: String(c.id),
+                          label: c.nama,
+                        }))}
+                      />
                     </div>
-                  )}
+                    <div>
+                      <label className="mb-1 block font-semibold text-gray-700">
+                        Nomor Surat Masuk Baru
+                      </label>
+                      <input
+                        type="text"
+                        value={actionForm.nomor_surat_masuk}
+                        onChange={(e) =>
+                          setActionForm({ ...actionForm, nomor_surat_masuk: e.target.value })
+                        }
+                        placeholder="No. surat DUDI tujuan"
+                        className="w-full rounded-xl border border-gray-200 px-3 py-2 font-mono text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block font-semibold text-gray-700">
+                        Tanggal Mulai Baru *
+                      </label>
+                      <input
+                        type="date"
+                        value={actionForm.new_tanggal_mulai}
+                        onChange={(e) =>
+                          setActionForm({ ...actionForm, new_tanggal_mulai: e.target.value })
+                        }
+                        className="w-full rounded-xl border border-gray-200 px-3 py-2 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block font-semibold text-gray-700">
+                        Guru Pembimbing *
+                      </label>
+                      <SelectField
+                        value={actionForm.new_guru_id}
+                        onChange={(v) => setActionForm({ ...actionForm, new_guru_id: v })}
+                        options={activeGurus.map((g) => ({ value: String(g.id), label: g.name }))}
+                      />
+                    </div>
+                  </div>
                 </>
               )}
 
-              <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-4">
+              <div>
+                <label className="mb-1 block font-semibold text-gray-700">
+                  Tanggal Efektif Perubahan *
+                </label>
+                <input
+                  type="date"
+                  value={actionForm.tanggal_selesai}
+                  onChange={(e) =>
+                    setActionForm({ ...actionForm, tanggal_selesai: e.target.value })
+                  }
+                  className="w-full rounded-xl border border-gray-200 px-3 py-2 text-xs"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block font-semibold text-gray-700">
+                  Alasan / Catatan Arsip *
+                </label>
+                <textarea
+                  rows={3}
+                  value={actionForm.alasan_perubahan}
+                  onChange={(e) =>
+                    setActionForm({ ...actionForm, alasan_perubahan: e.target.value })
+                  }
+                  placeholder="Tuliskan keterangan perubahan untuk riwayat arsip..."
+                  className="w-full rounded-xl border border-gray-200 px-3 py-2 text-xs"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 border-t border-gray-100 pt-3">
                 <button
                   type="button"
                   onClick={() => setActionModal(null)}
-                  className="rounded-xl border border-slate-200 bg-white px-4 py-2 font-semibold text-slate-600 hover:bg-slate-50"
+                  className="cursor-pointer rounded-xl border border-gray-200 px-4 py-2 font-semibold text-gray-600 hover:bg-gray-50"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className={`rounded-xl px-4 py-2 font-semibold text-white disabled:opacity-50 ${
+                  className={`cursor-pointer rounded-xl px-4 py-2 font-bold text-white transition disabled:opacity-50 ${
                     actionModal.mode === "Diputus"
                       ? "bg-rose-600 hover:bg-rose-700"
-                      : "bg-slate-900 hover:bg-slate-800"
+                      : "bg-[#1B5E3A] hover:bg-[#154A2E]"
                   }`}
                 >
-                  {submitting
-                    ? "Memproses..."
-                    : actionModal.mode === "GantiMentor"
-                    ? "Simpan Pergantian Mentor"
-                    : actionModal.mode === "GantiGuru"
-                    ? "Simpan Pergantian Guru"
-                    : actionModal.mode === "Pindah"
-                    ? "Proses Mutasi & Aktifkan Baru"
-                    : actionModal.mode === "Diputus"
-                    ? "Konfirmasi Pemutusan"
-                    : "Tandai Selesai"}
+                  {submitting ? "Memproses..." : "Lanjutkan"}
                 </button>
               </div>
             </form>
           </div>
         </div>
       )}
+
+      {/* DIALOG KONFIRMASI GLOBAL (WAJIB UNTUK SETIAP PERUBAHAN & FINALISASI) */}
+      <ConfirmDialog
+        open={Boolean(confirmDialog)}
+        title={confirmDialog?.title}
+        description={confirmDialog?.description}
+        confirmLabel={confirmDialog?.confirmLabel}
+        variant={confirmDialog?.variant || "warning"}
+        loading={confirmLoading}
+        onCancel={() => !confirmLoading && setConfirmDialog(null)}
+        onConfirm={async () => {
+          if (!confirmDialog?.action) return;
+          setConfirmLoading(true);
+          try {
+            await confirmDialog.action();
+            setConfirmDialog(null);
+          } finally {
+            setConfirmLoading(false);
+          }
+        }}
+      />
     </div>
   );
 }

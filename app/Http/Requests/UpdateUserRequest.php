@@ -26,9 +26,6 @@ class UpdateUserRequest extends BaseFormRequest
         $guruId = is_object($user) ? $user->guru?->id : null;
 
         $emailRules = ['sometimes', 'email', 'max:255', Rule::unique('users', 'email')->ignore($userId)];
-        if ($role === 'siswa') {
-            $emailRules[] = 'regex:/^[a-zA-Z0-9._%+-]+@smk\.belajar\.id$/i';
-        }
 
         return [
             'name' => ['sometimes', 'string', 'max:100'],
@@ -58,7 +55,6 @@ class UpdateUserRequest extends BaseFormRequest
     public function messages(): array
     {
         return [
-            'email.regex' => 'Email siswa wajib menggunakan akun belajar.id (@smk.belajar.id).',
-        ];
+            ];
     }
 }

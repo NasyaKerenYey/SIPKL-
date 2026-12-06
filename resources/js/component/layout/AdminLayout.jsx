@@ -38,19 +38,13 @@ const MENU_ADMIN = [
     label: "Siswa",
     path: "/admin/akun?role=siswa",
     match: (u, full) =>
-      u.startsWith("/admin/akun") && !full.includes("role=guru") && !full.includes("role=mentor"),
+      u.startsWith("/admin/akun") && !full.includes("role=guru") ,
   },
   {
     icon: GraduationCap,
     label: "Guru",
     path: "/admin/akun?role=guru",
     match: (u, full) => u.startsWith("/admin/akun") && full.includes("role=guru"),
-  },
-  {
-    icon: UserCheck,
-    label: "Mentor",
-    path: "/admin/akun?role=mentor",
-    match: (u, full) => u.startsWith("/admin/akun") && full.includes("role=mentor"),
   },
   {
     icon: Building2,
@@ -67,8 +61,8 @@ const MENU_ADMIN = [
   {
     icon: CalendarRange,
     label: "Periode",
-    path: "/admin/profil",
-    match: (u) => u.startsWith("/admin/profil"),
+    path: "/admin/periode",
+    match: (u) => u.startsWith("/admin/periode"),
   },
 ];
 
@@ -83,8 +77,8 @@ export default function AdminLayout() {
   const cleanUrl = url.split("?")[0];
   const isAkunPage = cleanUrl.startsWith("/admin/akun");
   const isGuruMode = isAkunPage && url.includes("role=guru");
-  const isMentorMode = isAkunPage && url.includes("role=mentor");
-
+  const isPeriodePage = cleanUrl.startsWith("/admin/periode");
+  
   const [admin, setAdmin] = useState(() => getAdminSession());
   const [buka, setBuka] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -126,13 +120,6 @@ export default function AdminLayout() {
   }, []);
 
   const currentMeta = useMemo(() => {
-    if (isMentorMode) {
-      return {
-        title: "Mentor Industri",
-        subtitle: "Verifikasi dan kelola pembimbing lapangan dari DUDI",
-        placeholder: "Cari nama mentor atau perusahaan",
-      };
-    }
     if (isGuruMode) {
       return {
         title: "Guru",
@@ -157,8 +144,15 @@ export default function AdminLayout() {
     if (cleanUrl.startsWith("/admin/penempatan") || cleanUrl.startsWith("/admin/monitoring")) {
       return {
         title: "Penempatan & Penilaian",
-        subtitle: "Ploting siswa PKL, surat masuk, mutasi DUDI, dan nilai",
-        placeholder: "Cari siswa, DUDI, atau pembimbing",
+      subtitle: "Kelola penempatan PKL dan finalisasi nilai siswa",
+      placeholder: "Cari siswa, NISN, atau DUDI",
+      };
+    }
+    if (cleanUrl.startsWith("/admin/periode")) {
+      return {
+        title: "Periode PKL",
+        subtitle: "Tahun ajaran, tahapan, dan riwayat periode",
+        placeholder: "Cari tahun ajaran atau nama periode",
       };
     }
     if (cleanUrl.startsWith("/admin/profil")) {
@@ -173,7 +167,7 @@ export default function AdminLayout() {
       subtitle: "Ringkasan program PKL · TA 2026/2027",
       placeholder: "Cari siswa, NIS, atau DUDI",
     };
-  }, [cleanUrl, isAkunPage, isGuruMode, isMentorMode]);
+  }, [cleanUrl, isAkunPage, isGuruMode]);
 
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -193,9 +187,10 @@ export default function AdminLayout() {
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
-    const q = searchQuery.trim();
     setSearchFocused(false);
-    const roleParam = isMentorMode ? "mentor" : isGuruMode ? "guru" : "siswa";
+    if (isPeriodePage) return;
+    const q = searchQuery.trim();
+    const roleParam = isGuruMode ? "guru" : "siswa";
     const base = `/admin/akun?role=${roleParam}`;
     router.visit(q ? `${base}&q=${encodeURIComponent(q)}` : base);
   };
@@ -261,32 +256,6 @@ export default function AdminLayout() {
         </div>
 
         {/* Bottom Profile & Logout */}
-        <div className="space-y-2 border-t border-white/10 pt-3.5">
-          <Link
-            href="/admin/profil"
-            onClick={() => setBuka(false)}
-            className="flex items-center gap-2.5 rounded-xl bg-white/8 px-3 py-2.5 transition hover:bg-white/12"
-          >
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#F5E000] text-xs font-extrabold text-[#111827]">
-              {getInitials(admin?.name)}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-bold text-white">
-                {admin?.name || "Admin Pokja"}
-              </p>
-              <p className="truncate text-[10px] text-white/60">Administrator</p>
-            </div>
-          </Link>
-
-          <button
-            type="button"
-            onClick={keluar}
-            className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-white/70 transition hover:bg-white/8 hover:text-white"
-          >
-            <LogOut className="h-4 w-4 shrink-0" />
-            <span>Keluar</span>
-          </button>
-        </div>
       </aside>
 
       {buka && (
@@ -344,7 +313,7 @@ export default function AdminLayout() {
                   />
                 </form>
 
-                {searchFocused && searchQuery.trim() !== "" && (
+                {searchFocused && searchQuery.trim() !== "" && !isPeriodePage && (
                   <div className="absolute right-0 mt-2 w-80 rounded-2xl border border-gray-200 bg-white p-2 shadow-lg">
                     {searchResults.length === 0 ? (
                       <p className="px-3 py-4 text-center text-xs text-gray-400">
@@ -448,14 +417,6 @@ export default function AdminLayout() {
                       <p className="truncate text-[11px] text-gray-500">Administrator</p>
                     </div>
 
-                    <Link
-                      href="/admin/profil"
-                      onClick={() => setProfileOpen(false)}
-                      className="mt-1 flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50"
-                    >
-                      <UserCircle className="h-4 w-4 text-gray-400" />
-                      <span>Profil</span>
-                    </Link>
 
                     <button
                       type="button"

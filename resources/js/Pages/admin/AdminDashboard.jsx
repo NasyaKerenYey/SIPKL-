@@ -173,7 +173,7 @@ export default function AdminDashboard() {
         nisn: p.nisn || "0071234567",
         phone: p.phone || "0812-3456-7890",
         dudi: p.company_name || p.perusahaan_nama || "Mitra Industri",
-        pembimbing: p.guru_name || p.mentor_name || "Belum ditetapkan",
+        pembimbing: p.guru_name || "Belum ditetapkan",
         periode: `${p.start_date || "1 Jul"} – ${p.end_date || "31 Des 2026"}`,
         status: p.status || "Aktif",
       }));

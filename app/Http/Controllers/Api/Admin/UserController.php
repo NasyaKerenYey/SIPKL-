@@ -214,13 +214,11 @@ class UserController extends BaseController
                     'email',
                     'max:255',
                     'unique:users,email',
-                    'regex:/^[a-zA-Z0-9._%+-]+@smk\.belajar\.id$/i',
                 ],
                 'kelas' => ['required', 'string', 'max:50'],
                 'jurusan' => ['nullable', 'string', 'max:100'],
                 'no_telp' => ['nullable', 'string', 'max:20'],
             ], [
-                'email.regex' => 'Email wajib berakhiran @smk.belajar.id.',
             ]);
 
             if ($validator->fails()) {

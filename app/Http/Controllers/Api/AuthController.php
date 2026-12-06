@@ -42,7 +42,7 @@ class AuthController extends Controller
             return response()->json([
                 'success' => false,
                 'requires_activation' => true,
-                'message' => 'Akun siswa belum diaktivasi. Silakan aktivasi menggunakan email @smk.belajar.id dan kode aktivasi dari Admin.',
+                'message' => 'Akun siswa belum diaktivasi. Silakan aktivasi menggunakan email terdaftar dan kode aktivasi dari Admin.',
             ], 403);
         }
 
@@ -71,7 +71,6 @@ class AuthController extends Controller
             'email' => [
                 'required',
                 'email',
-                'regex:/^[a-zA-Z0-9._%+-]+@smk\.belajar\.id$/i',
             ],
             'activation_code' => ['required', 'string', 'min:6', 'max:32'],
             'password' => [
@@ -82,7 +81,6 @@ class AuthController extends Controller
                 'regex:/^(?=.*[A-Za-z])(?=.*\d).+$/',
             ],
         ], [
-            'email.regex' => 'Aktivasi hanya berlaku untuk email siswa @smk.belajar.id.',
             'password.regex' => 'Password baru wajib minimal 8 karakter dengan kombinasi huruf dan angka.',
         ]);
 

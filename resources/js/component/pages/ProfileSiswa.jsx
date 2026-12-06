@@ -598,7 +598,7 @@ export default function ProfileSiswa() {
                   </div>
 
                   <p className="rounded-2xl border border-slate-100 p-4 text-xs font-medium leading-relaxed text-slate-500">
-                    Hanya nomor WhatsApp yang bisa kamu ubah sendiri. Nama, NISN, kelas, dan email @smk.belajar.id dikelola oleh sekolah, hubungi admin jika ada yang perlu dikoreksi.
+                    Hanya nomor WhatsApp yang bisa kamu ubah sendiri. Nama, NISN, kelas, dan email akun dikelola oleh sekolah, hubungi admin jika ada yang perlu dikoreksi.
                   </p>
 
                   <div className="rounded-2xl bg-gradient-to-br from-emerald-50/90 via-slate-50 to-teal-50/70 p-4 ring-1 ring-emerald-100/80">

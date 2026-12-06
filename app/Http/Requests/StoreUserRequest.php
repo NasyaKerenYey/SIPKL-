@@ -22,9 +22,6 @@ class StoreUserRequest extends BaseFormRequest
         $role = $this->input('role');
 
         $emailRules = ['required', 'email', 'max:255', 'unique:users,email'];
-        if ($role === 'siswa') {
-            $emailRules[] = 'regex:/^[a-zA-Z0-9._%+-]+@smk\.belajar\.id$/i';
-        }
 
         return [
             'name' => ['required', 'string', 'max:100'],
@@ -69,7 +66,6 @@ class StoreUserRequest extends BaseFormRequest
     public function messages(): array
     {
         return [
-            'email.regex' => 'Email siswa wajib menggunakan akun belajar.id (@smk.belajar.id).',
-        ];
+            ];
     }
 }

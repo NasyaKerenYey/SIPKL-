@@ -117,9 +117,9 @@ function LoginPage() {
 
     const errs = {};
     if (!email) {
-      errs.email = "Email @smk.belajar.id wajib diisi.";
-    } else if (!/^[a-zA-Z0-9._%+-]+@smk\.belajar\.id$/i.test(email)) {
-      errs.email = "Wajib menggunakan email siswa @smk.belajar.id.";
+      errs.email = "Email wajib diisi.";
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      errs.email = "Format email tidak valid.";
     }
     if (!code) errs.activation_code = "Kode aktivasi wajib diisi.";
     if (!form.new_password) {
@@ -234,7 +234,7 @@ function LoginPage() {
                 Masuk ke SIPKL
               </h1>
               <p className="text-xs sm:text-sm text-slate-500 mt-1.5 mb-6 text-center">
-                Siswa masuk dengan email <span className="font-semibold text-slate-700">@smk.belajar.id</span> yang sudah diaktivasi.
+                Siswa masuk dengan <span className="font-semibold text-slate-700">email terdaftar</span> yang sudah diaktivasi.
               </p>
 
               <form onSubmit={handleLogin} noValidate className="space-y-4">
@@ -249,7 +249,7 @@ function LoginPage() {
                     onChange={update("email")}
                     disabled={loading}
                     autoComplete="username"
-                    placeholder="nama@smk.belajar.id"
+                    placeholder="nama@email.com"
                     className={inputClass(!!fieldErrors.email)}
                   />
                   {fieldErrors.email && (
@@ -327,7 +327,7 @@ function LoginPage() {
                 Aktivasi Akun Siswa
               </h1>
               <p className="text-xs sm:text-sm text-slate-500 mt-1.5 mb-5 text-center">
-                Masukkan email <span className="font-semibold text-slate-700">@smk.belajar.id</span>, kode aktivasi dari Admin, dan buat password pribadi Anda.
+                Masukkan <span className="font-semibold text-slate-700">email terdaftar</span>, kode aktivasi dari Admin, dan buat password pribadi Anda.
               </p>
 
               {notice && (
@@ -340,7 +340,7 @@ function LoginPage() {
               <form onSubmit={handleActivate} noValidate className="space-y-3.5">
                 <div className="space-y-1">
                   <label htmlFor="act-email" className="block text-xs font-semibold text-slate-600">
-                    Email Belajar.id
+                    Email Siswa
                   </label>
                   <input
                     id="act-email"
@@ -349,7 +349,7 @@ function LoginPage() {
                     onChange={update("email")}
                     disabled={loading}
                     autoComplete="email"
-                    placeholder="nama@smk.belajar.id"
+                    placeholder="nama@email.com"
                     className={inputClass(!!fieldErrors.email)}
                   />
                   {fieldErrors.email && (

@@ -5,6 +5,8 @@ import { usePage } from "@inertiajs/react";
 import {
   ArrowUpRight,
   Building2,
+  Mail,
+  Users,
   CalendarRange,
   Camera,
   Check,
@@ -21,6 +23,8 @@ import {
   GraduationCap,
   KeyRound,
   MapPin,
+  CheckSquare,
+  MoreVertical,
   Pencil,
   Phone,
   Plus,
@@ -129,6 +133,10 @@ export default function AdminAkun() {
   const [page, setPage] = useState(1);
   const [showAllMobile, setShowAllMobile] = useState(false);
   const perPage = 6;
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [openMenuId, setOpenMenuId] = useState(null);
+  const [bulkProcessing, setBulkProcessing] = useState(false);
 
   useEffect(() => {
     const idx = url.indexOf("?");
@@ -139,6 +147,8 @@ export default function AdminAkun() {
     else setRoleFilter("siswa");
     if (q !== null) setSearch(q);
     setPage(1);
+    setSelectedIds([]);
+    setSelectMode(false);
   }, [url]);
 
   useEffect(() => {
@@ -166,6 +176,11 @@ export default function AdminAkun() {
   const detailAvatarInputRef = useRef(null);
   const [confirmDialog, setConfirmDialog] = useState(null);
   const [confirmLoading, setConfirmLoading] = useState(false);
+  useEffect(() => {
+    const closeMenu = () => setOpenMenuId(null);
+    document.addEventListener("click", closeMenu);
+    return () => document.removeEventListener("click", closeMenu);
+  }, []);
   const [toastMsg, setToastMsg] = useState("");
 
   useEffect(() => {
@@ -269,6 +284,65 @@ export default function AdminAkun() {
     return { total, ditempatkan, aktif, belum, selesai, menungguVerif };
   }, [enrichedUsers]);
 
+  const guruMetricsById = useMemo(() => {
+    const map = {};
+    const placements = state.penempatans || [];
+    (state.users || []).forEach((u) => {
+      if (u.role !== "guru") return;
+      const activePlacements = placements.filter((p) => {
+        const st = String(p.status || "").toLowerCase();
+        return Number(p.guru_id) === Number(u.id) && (st === "aktif" || st === "active");
+      });
+      const supervisedStudents = activePlacements
+        .map((p) => userMap[Number(p.siswa_id)])
+        .filter(Boolean);
+      const companyIds = Array.from(
+        new Set(activePlacements.map((p) => Number(p.perusahaan_id)).filter(Boolean))
+      );
+      const supervisedCompanies = companyIds
+        .map((cid) => companyMap[cid])
+        .filter(Boolean);
+      const guruStatus = !u.is_active
+        ? "Nonaktif"
+        : supervisedStudents.length > 0
+        ? "Membimbing"
+        : "Standby";
+
+      map[Number(u.id)] = {
+        activePlacements,
+        supervisedStudents,
+        supervisedCompanies,
+        guruStatus,
+      };
+    });
+    return map;
+  }, [state.users, state.penempatans, companyMap, userMap]);
+
+  const computedGuruStats = useMemo(() => {
+    const gurus = (state.users || []).filter((u) => u.role === "guru");
+    let membimbing = 0;
+    let belumBimbingan = 0;
+    let nonaktif = 0;
+    let totalSiswaDibimbing = 0;
+
+    gurus.forEach((g) => {
+      const m = guruMetricsById[Number(g.id)];
+      if (!m) return;
+      if (m.guruStatus === "Membimbing") membimbing += 1;
+      else if (m.guruStatus === "Nonaktif") nonaktif += 1;
+      else belumBimbingan += 1;
+      totalSiswaDibimbing += m.supervisedStudents.length;
+    });
+
+    return {
+      total: gurus.length,
+      membimbing,
+      belumBimbingan,
+      nonaktif,
+      totalSiswaDibimbing,
+    };
+  }, [state.users, guruMetricsById]);
+
   const filteredUsers = useMemo(() => {
     const q = search.trim().toLowerCase();
     return roleUsers.filter((u) => {
@@ -278,6 +352,20 @@ export default function AdminAkun() {
         if (statusTab === "completed" && u.placementStatus !== "Selesai") return false;
         if (kelasFilter !== "all" && u.kelas !== kelasFilter) return false;
         if (dudiFilter !== "all" && String(u.company?.id || "") !== String(dudiFilter)) {
+          return false;
+        }
+      } else if (roleFilter === "guru") {
+        const gm = guruMetricsById[Number(u.id)] || {
+          guruStatus: u.is_active ? "Standby" : "Nonaktif",
+          supervisedCompanies: [],
+        };
+        if (statusTab === "active" && gm.guruStatus !== "Membimbing") return false;
+        if (statusTab === "unplaced" && gm.guruStatus !== "Standby") return false;
+        if (statusTab === "completed" && gm.guruStatus !== "Nonaktif") return false;
+        if (
+          dudiFilter !== "all" &&
+          !gm.supervisedCompanies.some((c) => String(c.id) === String(dudiFilter))
+        ) {
           return false;
         }
       } else {
@@ -301,7 +389,7 @@ export default function AdminAkun() {
         .toLowerCase();
       return haystack.includes(q);
     });
-  }, [roleUsers, roleFilter, statusTab, kelasFilter, dudiFilter, search]);
+  }, [roleUsers, roleFilter, statusTab, kelasFilter, dudiFilter, search, guruMetricsById]);
 
   const totalPages = Math.max(1, Math.ceil(filteredUsers.length / perPage));
   const safePage = Math.min(page, totalPages);
@@ -404,8 +492,8 @@ export default function AdminAkun() {
     }
 
     if (form.role === "siswa") {
-      if (!/^[a-zA-Z0-9._%+-]+@smk\.belajar\.id$/i.test(email)) {
-        setFormError("Email siswa wajib menggunakan akun belajar.id (@smk.belajar.id).");
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        setFormError("Format email siswa tidak valid.");
         return;
       }
       if (!/^\d{10}$/.test(form.nisn.trim())) {
@@ -476,6 +564,66 @@ export default function AdminAkun() {
     } finally {
       setSubmitting(false);
     }
+  }
+
+  const toggleSelect = (id) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const toggleSelectAllPage = () => {
+    const pageIds = paginatedUsers.map((u) => u.id);
+    const allSelected = pageIds.length > 0 && pageIds.every((id) => selectedIds.includes(id));
+    if (allSelected) {
+      setSelectedIds((prev) => prev.filter((id) => !pageIds.includes(id)));
+    } else {
+      setSelectedIds((prev) => Array.from(new Set([...prev, ...pageIds])));
+    }
+  };
+
+  function handleBulkStatus(targetActive) {
+    if (bulkProcessing || selectedIds.length === 0) return;
+    const targets = (state.users || []).filter(
+      (u) =>
+        selectedIds.includes(u.id) &&
+        !isSelfUser(u) &&
+        u.role !== "admin" &&
+        Boolean(u.is_active) !== targetActive
+    );
+    if (targets.length === 0) {
+      setSelectedIds([]);
+      return;
+    }
+    setConfirmDialog({
+      title: targetActive
+        ? `Aktifkan ${targets.length} Akun Terpilih?`
+        : `Nonaktifkan ${targets.length} Akun Terpilih?`,
+      description: targetActive
+        ? `Sebanyak ${targets.length} akun akan diaktifkan kembali sehingga dapat masuk ke sistem SIPKL.`
+        : `Sebanyak ${targets.length} akun akan dinonaktifkan dan tidak dapat masuk ke sistem sampai diaktifkan kembali.`,
+      confirmLabel: targetActive ? "Ya, Aktifkan Semua" : "Ya, Nonaktifkan Semua",
+      variant: targetActive ? "primary" : "danger",
+      action: async () => {
+        setBulkProcessing(true);
+        try {
+          for (const u of targets) {
+            await adminApi.toggleUserStatus(u.id);
+          }
+          await syncAdminFromApi();
+          setSelectedIds([]);
+          setSelectMode(false);
+          setToastMsg(
+            targetActive
+              ? `${targets.length} akun berhasil diaktifkan.`
+              : `${targets.length} akun berhasil dinonaktifkan.`
+          );
+          setTimeout(() => setToastMsg(""), 4000);
+        } finally {
+          setBulkProcessing(false);
+        }
+      },
+    });
   }
 
   function handleResetPassword(user) {
@@ -565,8 +713,8 @@ export default function AdminAkun() {
   function downloadCsvTemplate() {
     const csvContent = [
       "nama,nisn,email,kelas,jurusan,no_telp",
-      "Ahmad Fauzan,0081234567,ahmad.fauzan12@smk.belajar.id,XI PPLG 1,PPLG,081234567890",
-      "Siti Rahmawati,0081234568,siti.rahmawati34@smk.belajar.id,XI TJKT 2,TJKT,082198765432",
+      "Ahmad Fauzan,0081234567,ahmad.fauzan12@gmail.com,XI PPLG 1,PPLG,081234567890",
+      "Siti Rahmawati,0081234568,siti.rahmawati34@gmail.com,XI TJKT 2,TJKT,082198765432",
     ].join("\n");
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const blobUrl = URL.createObjectURL(blob);
@@ -599,13 +747,16 @@ export default function AdminAkun() {
   }
 
   const statusPillStyle = (status) => {
-    if (status === "Aktif") return "bg-[#1B5E3A]/10 text-[#1B5E3A]";
-    if (status === "Belum") return "bg-[#F5E000]/35 text-[#92400E]";
+    if (status === "Aktif" || status === "Membimbing") return "bg-[#1B5E3A]/10 text-[#1B5E3A]";
+    if (status === "Belum" || status === "Standby") return "bg-[#F5E000]/35 text-[#92400E]";
+    if (status === "Nonaktif") return "bg-rose-50 text-rose-700";
     return "bg-gray-100 text-gray-600";
   };
 
   const isSiswaView = roleFilter === "siswa";
   const pageTitle = isSiswaView ? "Siswa" : roleFilter === "guru" ? "Guru" : "Akun Pengguna";
+  const allPageSelected =
+    paginatedUsers.length > 0 && paginatedUsers.every((u) => selectedIds.includes(u.id));
   const dudiTotalCount = (state.perusahaans || []).length || 42;
 
   return (
@@ -618,7 +769,9 @@ export default function AdminAkun() {
               {pageTitle}
             </h1>
             <p className="text-xs text-gray-500">
-              {stats.total} siswa · {dudiTotalCount} DUDI
+              {roleFilter === "guru"
+                ? `${computedGuruStats.total} guru · ${computedGuruStats.membimbing} membimbing`
+                : `${stats.total} siswa · ${dudiTotalCount} DUDI`}
               <span className="hidden md:inline"> · TA 2026/2027</span>
             </p>
           </div>
@@ -668,7 +821,7 @@ export default function AdminAkun() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Cari nama, NISN, atau kelas"
+            placeholder={roleFilter === "guru" ? "Cari nama, NIP, atau DUDI" : "Cari nama, NISN, atau kelas"}
             className="w-full rounded-xl border border-gray-200/90 bg-white py-2.5 pl-10 pr-4 text-xs text-gray-700 placeholder:text-gray-400 focus:border-[#1B5E3A] focus:outline-none"
           />
         </div>
@@ -716,57 +869,109 @@ export default function AdminAkun() {
       {/* 1. KPI SUMMARY STRIP */}
       {/* Mobile: 2x2 Cards (< md) */}
       <section className="grid grid-cols-2 gap-3 md:hidden">
-        <div className="rounded-2xl border border-gray-200/80 bg-white p-4">
-          <p className="text-[11px] font-medium text-gray-500">Total Siswa</p>
-          <p className="mt-1.5 text-2xl font-extrabold text-[#111827]">{stats.total}</p>
-        </div>
-        <div className="rounded-2xl border border-gray-200/80 bg-white p-4">
-          <p className="text-[11px] font-medium text-gray-500">Ditempatkan</p>
-          <p className="mt-1.5 text-2xl font-extrabold text-[#111827]">{stats.ditempatkan}</p>
-        </div>
-        <div className="rounded-2xl border border-gray-200/80 bg-white p-4">
-          <p className="text-[11px] font-medium text-gray-500">Belum Ditempatkan</p>
-          <p className="mt-1.5 text-2xl font-extrabold text-amber-600">{stats.belum}</p>
-        </div>
-        <div className="rounded-2xl border border-gray-200/80 bg-white p-4">
-          <p className="text-[11px] font-medium text-gray-500">Menunggu Verifikasi</p>
-          <p className="mt-1.5 text-2xl font-extrabold text-amber-600">{stats.menungguVerif}</p>
-        </div>
+        {roleFilter === "guru" ? (
+          <>
+            <div className="rounded-2xl border border-gray-200/80 bg-white p-4">
+              <p className="text-[11px] font-medium text-gray-500">Total Guru</p>
+              <p className="mt-1.5 text-2xl font-extrabold text-[#111827]">{computedGuruStats.total}</p>
+            </div>
+            <div className="rounded-2xl border border-gray-200/80 bg-white p-4">
+              <p className="text-[11px] font-medium text-gray-500">Membimbing</p>
+              <p className="mt-1.5 text-2xl font-extrabold text-[#1B5E3A]">{computedGuruStats.membimbing}</p>
+            </div>
+            <div className="rounded-2xl border border-gray-200/80 bg-white p-4">
+              <p className="text-[11px] font-medium text-gray-500">Standby</p>
+              <p className="mt-1.5 text-2xl font-extrabold text-amber-600">{computedGuruStats.belumBimbingan}</p>
+            </div>
+            <div className="rounded-2xl border border-gray-200/80 bg-white p-4">
+              <p className="text-[11px] font-medium text-gray-500">Siswa Bimbingan</p>
+              <p className="mt-1.5 text-2xl font-extrabold text-[#111827]">{computedGuruStats.totalSiswaDibimbing}</p>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="rounded-2xl border border-gray-200/80 bg-white p-4">
+              <p className="text-[11px] font-medium text-gray-500">Total Siswa</p>
+              <p className="mt-1.5 text-2xl font-extrabold text-[#111827]">{stats.total}</p>
+            </div>
+            <div className="rounded-2xl border border-gray-200/80 bg-white p-4">
+              <p className="text-[11px] font-medium text-gray-500">Ditempatkan</p>
+              <p className="mt-1.5 text-2xl font-extrabold text-[#111827]">{stats.ditempatkan}</p>
+            </div>
+            <div className="rounded-2xl border border-gray-200/80 bg-white p-4">
+              <p className="text-[11px] font-medium text-gray-500">Belum Ditempatkan</p>
+              <p className="mt-1.5 text-2xl font-extrabold text-amber-600">{stats.belum}</p>
+            </div>
+            <div className="rounded-2xl border border-gray-200/80 bg-white p-4">
+              <p className="text-[11px] font-medium text-gray-500">Menunggu Verifikasi</p>
+              <p className="mt-1.5 text-2xl font-extrabold text-amber-600">{stats.menungguVerif}</p>
+            </div>
+          </>
+        )}
       </section>
 
       {/* Tablet & Desktop: Single KPI Card + Desktop Action Buttons (>= md) */}
-      <section className="hidden md:flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
-        <div className="grid flex-1 grid-cols-4 rounded-2xl border border-gray-200/80 bg-white px-5 py-4">
-          <div>
-            <p className="text-xs font-medium text-gray-500">Total Siswa</p>
-            <p className="mt-1 text-2xl font-extrabold text-[#111827]">{stats.total}</p>
+      <section className="hidden md:flex items-center justify-between gap-4 rounded-2xl border border-gray-200/80 bg-white px-5 py-4">
+        {roleFilter === "guru" ? (
+          <div className="grid flex-1 grid-cols-4 divide-x divide-gray-100">
+            <div className="pr-4">
+              <p className="text-xs font-medium text-gray-500">Total Guru</p>
+              <p className="mt-1 text-2xl font-extrabold text-[#111827]">{computedGuruStats.total}</p>
+            </div>
+            <div className="px-5">
+              <p className="text-xs font-medium text-gray-500">
+                <span className="xl:hidden">Membimbing</span>
+                <span className="hidden xl:inline">Aktif Membimbing</span>
+              </p>
+              <p className="mt-1 text-2xl font-extrabold text-[#1B5E3A]">{computedGuruStats.membimbing}</p>
+            </div>
+            <div className="px-5">
+              <p className="text-xs font-medium text-gray-500">
+                <span className="xl:hidden">Standby</span>
+                <span className="hidden xl:inline">Belum Ada Bimbingan</span>
+              </p>
+              <p className="mt-1 text-2xl font-extrabold text-amber-600">{computedGuruStats.belumBimbingan}</p>
+            </div>
+            <div className="pl-5">
+              <p className="text-xs font-medium text-gray-500">
+                <span className="xl:hidden">Siswa</span>
+                <span className="hidden xl:inline">Total Siswa Dibimbing</span>
+              </p>
+              <p className="mt-1 text-2xl font-extrabold text-[#111827]">{computedGuruStats.totalSiswaDibimbing}</p>
+            </div>
           </div>
-          <div>
-            <p className="text-xs font-medium text-gray-500">
-              <span className="xl:hidden">Ditempatkan</span>
-              <span className="hidden xl:inline">Sudah Ditempatkan</span>
-            </p>
-            <p className="mt-1 text-2xl font-extrabold text-[#111827]">{stats.ditempatkan}</p>
+        ) : (
+          <div className="grid flex-1 grid-cols-4 divide-x divide-gray-100">
+            <div className="pr-4">
+              <p className="text-xs font-medium text-gray-500">Total Siswa</p>
+              <p className="mt-1 text-2xl font-extrabold text-[#111827]">{stats.total}</p>
+            </div>
+            <div className="px-5">
+              <p className="text-xs font-medium text-gray-500">
+                <span className="xl:hidden">Ditempatkan</span>
+                <span className="hidden xl:inline">Sudah Ditempatkan</span>
+              </p>
+              <p className="mt-1 text-2xl font-extrabold text-[#111827]">{stats.ditempatkan}</p>
+            </div>
+            <div className="px-5">
+              <p className="text-xs font-medium text-gray-500">
+                <span className="xl:hidden">Belum</span>
+                <span className="hidden xl:inline">Belum Ditempatkan</span>
+              </p>
+              <p className="mt-1 text-2xl font-extrabold text-amber-600">{stats.belum}</p>
+            </div>
+            <div className="pl-5">
+              <p className="text-xs font-medium text-gray-500">
+                <span className="xl:hidden">Verifikasi</span>
+                <span className="hidden xl:inline">Menunggu Verifikasi</span>
+              </p>
+              <p className="mt-1 text-2xl font-extrabold text-amber-600">{stats.menungguVerif}</p>
+            </div>
           </div>
-          <div>
-            <p className="text-xs font-medium text-gray-500">
-              <span className="xl:hidden">Belum</span>
-              <span className="hidden xl:inline">Belum Ditempatkan</span>
-            </p>
-            <p className="mt-1 text-2xl font-extrabold text-amber-600">{stats.belum}</p>
-          </div>
-          <div>
-            <p className="text-xs font-medium text-gray-500">
-              <span className="xl:hidden">Verifikasi</span>
-              <span className="hidden xl:inline">Menunggu Verifikasi</span>
-            </p>
-            <p className="mt-1 text-2xl font-extrabold text-amber-600">{stats.menungguVerif}</p>
-          </div>
-        </div>
+        )}
 
-        {/* Desktop Action Buttons */}
-        <div className="hidden xl:flex items-center gap-2.5 shrink-0">
-          {isSiswaView && (
+        <div className="flex shrink-0 items-center gap-2.5">
+          {roleFilter === "siswa" && (
             <button
               type="button"
               onClick={() => {
@@ -775,7 +980,7 @@ export default function AdminAkun() {
                 setCsvResult(null);
                 setCsvModalOpen(true);
               }}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-xs font-semibold text-gray-700 transition hover:bg-gray-50"
+              className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-xs font-semibold text-gray-700 transition hover:bg-gray-50 active:scale-95"
             >
               <Upload className="h-3.5 w-3.5 text-gray-500" />
               <span>Impor CSV</span>
@@ -784,22 +989,76 @@ export default function AdminAkun() {
           <button
             type="button"
             onClick={() => openCreateModal(roleFilter)}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#1B5E3A] px-4 py-2.5 text-xs font-bold text-white shadow-2xs transition hover:bg-[#154A2E]"
+            className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#1B5E3A] px-4 py-2.5 text-xs font-bold text-white shadow-2xs transition hover:bg-[#154A2E] active:scale-95"
           >
             <Plus className="h-3.5 w-3.5" />
-            <span>{isSiswaView ? "Tambah Siswa" : "Tambah Akun"}</span>
+            <span>{roleFilter === "guru" ? "Tambah Guru" : "Tambah Siswa"}</span>
           </button>
         </div>
       </section>
 
+      {/* BULK ACTION BAR (MUNCUL SAAT MODE PILIH BEBERAPA AKTIF) */}
+      {selectMode && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#1B5E3A]/30 bg-[#1B5E3A]/8 px-4 py-3 text-xs">
+          <div className="flex items-center gap-3">
+            <span className="font-bold text-[#0D3B22]">
+              {selectedIds.length} {pageTitle.toLowerCase()} dipilih
+            </span>
+            <button
+              type="button"
+              onClick={toggleSelectAllPage}
+              className="cursor-pointer font-semibold text-[#1B5E3A] hover:underline"
+            >
+              {allPageSelected ? "Batal Pilih Halaman Ini" : "Pilih Semua di Halaman Ini"}
+            </button>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={bulkProcessing || selectedIds.length === 0}
+              onClick={() => handleBulkStatus(true)}
+              className="cursor-pointer rounded-xl bg-[#1B5E3A] px-3 py-1.5 font-semibold text-white transition hover:bg-[#154A2E] active:scale-95 disabled:opacity-40"
+            >
+              Aktifkan Terpilih
+            </button>
+            <button
+              type="button"
+              disabled={bulkProcessing || selectedIds.length === 0}
+              onClick={() => handleBulkStatus(false)}
+              className="cursor-pointer rounded-xl bg-rose-600 px-3 py-1.5 font-semibold text-white transition hover:bg-rose-700 active:scale-95 disabled:opacity-40"
+            >
+              Nonaktifkan Terpilih
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSelectMode(false);
+                setSelectedIds([]);
+              }}
+              className="cursor-pointer rounded-xl border border-gray-200 bg-white px-3 py-1.5 font-semibold text-gray-600 hover:bg-gray-50"
+            >
+              Selesai
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* 2. MOBILE STATUS TABS (< md) */}
-      <div className="flex items-center gap-5 border-b border-gray-200/80 md:hidden overflow-x-auto">
-        {[
-          { key: "all", label: "Semua", count: stats.total },
-          { key: "active", label: "Aktif", count: stats.aktif },
-          { key: "unplaced", label: "Belum", count: stats.belum },
-          { key: "completed", label: "Selesai", count: stats.selesai },
-        ].map((tab) => {
+      <div className="flex items-center gap-6 border-b border-gray-200/80 md:hidden overflow-x-auto">
+        {(roleFilter === "guru"
+          ? [
+              { key: "all", label: "Semua", count: computedGuruStats.total },
+              { key: "active", label: "Membimbing", count: computedGuruStats.membimbing },
+              { key: "unplaced", label: "Standby", count: computedGuruStats.belumBimbingan },
+              { key: "completed", label: "Nonaktif", count: computedGuruStats.nonaktif },
+            ]
+          : [
+              { key: "all", label: "Semua", count: stats.total },
+              { key: "active", label: "Aktif", count: stats.aktif },
+              { key: "unplaced", label: "Belum", count: stats.belum },
+              { key: "completed", label: "Selesai", count: stats.selesai },
+            ]
+        ).map((tab) => {
           const active = statusTab === tab.key;
           return (
             <button
@@ -819,90 +1078,165 @@ export default function AdminAkun() {
         })}
       </div>
 
-      {/* MOBILE STUDENT CARDS (< md) */}
+      {/* MOBILE CARDS (< md) */}
       <section className="space-y-3 md:hidden">
         {mobileDisplayedUsers.length === 0 ? (
           <div className="rounded-2xl border border-gray-200/80 bg-white p-8 text-center text-xs text-gray-400">
-            Tidak ada data siswa yang cocok dengan filter.
+            Tidak ada data {roleFilter === "guru" ? "guru" : "siswa"} yang cocok dengan filter.
           </div>
         ) : (
-          mobileDisplayedUsers.map((student) => (
-            <div
-              key={student.id}
-              onClick={() => setDetailUser(student)}
-              className="cursor-pointer rounded-2xl border border-gray-200/80 bg-white p-4 shadow-2xs transition hover:border-[#1B5E3A]/40"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-start gap-3">
-                  <UserAvatar user={student} size="md" />
-                  <div>
-                    <p className="text-xs font-bold text-[#111827]">{student.name}</p>
-                    <p className="text-[11px] text-gray-400">{student.nisn || student.nip || "-"}</p>
-                    <div className="mt-1 flex items-center gap-2 text-[11px] text-gray-400">
-                      <span>{student.no_telp || "0812-3456-7890"}</span>
-                      <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold text-gray-600">
-                        {ROLE_META[student.role]?.label || "Siswa"} •
-                      </span>
+          mobileDisplayedUsers.map((student) => {
+            const isGuruCard = roleFilter === "guru" || student.role === "guru";
+            const gMetric = isGuruCard
+              ? guruMetricsById[Number(student.id)] || {
+                  guruStatus: student.is_active ? "Standby" : "Nonaktif",
+                  supervisedCompanies: [],
+                  supervisedStudents: [],
+                }
+              : null;
+            const badgeLabel = isGuruCard ? gMetric.guruStatus : student.placementStatus;
+
+            return (
+              <div
+                key={student.id}
+                onClick={() => (selectMode ? toggleSelect(student.id) : setDetailUser(student))}
+                className={`cursor-pointer rounded-2xl border bg-white p-4 shadow-2xs transition ${
+                  selectMode && selectedIds.includes(student.id)
+                    ? "border-[#1B5E3A] ring-1 ring-[#1B5E3A]/30"
+                    : "border-gray-200/80 hover:border-[#1B5E3A]/40"
+                }`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-3">
+                    {selectMode && (
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.includes(student.id)}
+                        onClick={(e) => e.stopPropagation()}
+                        onChange={() => toggleSelect(student.id)}
+                        className="mt-1 h-4 w-4 rounded border-gray-300 accent-[#1B5E3A]"
+                      />
+                    )}
+                    <UserAvatar user={student} size="md" />
+                    <div>
+                      <p className="text-xs font-bold text-[#111827]">{student.name}</p>
+                      <p className="text-[11px] text-gray-400">
+                        {isGuruCard
+                          ? student.nip
+                            ? `NIP ${student.nip}`
+                            : student.email
+                          : student.nisn || student.nip || "-"}
+                      </p>
+                      <div className="mt-1 flex items-center gap-2 text-[11px] text-gray-400">
+                        <span>{student.no_telp || "-"}</span>
+                        <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold text-gray-600">
+                          {ROLE_META[student.role]?.label || (isGuruCard ? "Guru" : "Siswa")} •
+                        </span>
+                      </div>
                     </div>
                   </div>
-                </div>
-                <span
-                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold ${statusPillStyle(
-                    student.placementStatus
-                  )}`}
-                >
-                  {student.placementStatus} •
-                </span>
-              </div>
-
-              <div className="mt-3 space-y-1.5 text-[11px]">
-                <div className="flex items-center gap-2">
-                  <Building2
-                    className={`h-3.5 w-3.5 shrink-0 ${
-                      student.company ? "text-gray-400" : "text-amber-500"
-                    }`}
-                  />
                   <span
-                    className={
-                      student.company
-                        ? "font-medium text-gray-700"
-                        : "font-semibold text-amber-600"
-                    }
+                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold ${statusPillStyle(
+                      badgeLabel
+                    )}`}
                   >
-                    {student.company ? student.company.nama : "Belum ditempatkan"}
+                    {badgeLabel} •
                   </span>
                 </div>
-                <div className="flex items-center gap-2">
-                  <User
-                    className={`h-3.5 w-3.5 shrink-0 ${
-                      student.guru ? "text-gray-400" : "text-amber-500"
-                    }`}
-                  />
-                  <span
-                    className={
-                      student.guru ? "text-gray-500" : "font-medium text-amber-600"
-                    }
-                  >
-                    {student.guru ? student.guru.name : "Belum ada pembimbing"}
-                  </span>
-                </div>
-              </div>
 
-              {/* Jurnal Progress Bar */}
-              <div className="mt-3 flex items-center gap-3 border-t border-gray-100 pt-3">
-                <span className="text-[11px] font-medium text-gray-400">Jurnal</span>
-                <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-gray-100">
-                  <div
-                    className="h-full rounded-full bg-[#1B5E3A]"
-                    style={{ width: `${student.journalProgress}%` }}
-                  />
-                </div>
-                <span className="text-[11px] font-bold text-[#111827]">
-                  {student.journalProgress}%
-                </span>
+                {isGuruCard ? (
+                  <div className="mt-3 space-y-1.5 border-t border-gray-100 pt-3 text-[11px]">
+                    <div className="flex items-center gap-2">
+                      <Building2
+                        className={`h-3.5 w-3.5 shrink-0 ${
+                          gMetric.supervisedCompanies.length > 0
+                            ? "text-gray-400"
+                            : "text-amber-500"
+                        }`}
+                      />
+                      <span
+                        className={
+                          gMetric.supervisedCompanies.length > 0
+                            ? "truncate font-medium text-gray-700"
+                            : "font-semibold text-amber-600"
+                        }
+                      >
+                        {gMetric.supervisedCompanies.length > 0
+                          ? gMetric.supervisedCompanies.map((c) => c.nama).join(", ")
+                          : "Belum ada DUDI bimbingan"}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Users
+                        className={`h-3.5 w-3.5 shrink-0 ${
+                          gMetric.supervisedStudents.length > 0
+                            ? "text-[#1B5E3A]"
+                            : "text-gray-400"
+                        }`}
+                      />
+                      <span className="font-semibold text-[#111827]">
+                        {gMetric.supervisedStudents.length} Siswa Bimbingan
+                      </span>
+                      {gMetric.supervisedStudents.length > 0 && (
+                        <span className="truncate text-gray-400">
+                          ({gMetric.supervisedStudents.slice(0, 2).map((s) => s.name).join(", ")})
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <div className="mt-3 space-y-1.5 text-[11px]">
+                      <div className="flex items-center gap-2">
+                        <Building2
+                          className={`h-3.5 w-3.5 shrink-0 ${
+                            student.company ? "text-gray-400" : "text-amber-500"
+                          }`}
+                        />
+                        <span
+                          className={
+                            student.company
+                              ? "font-medium text-gray-700"
+                              : "font-semibold text-amber-600"
+                          }
+                        >
+                          {student.company ? student.company.nama : "Belum ditempatkan"}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <User
+                          className={`h-3.5 w-3.5 shrink-0 ${
+                            student.guru ? "text-gray-400" : "text-amber-500"
+                          }`}
+                        />
+                        <span
+                          className={
+                            student.guru ? "text-gray-500" : "font-medium text-amber-600"
+                          }
+                        >
+                          {student.guru ? student.guru.name : "Belum ada pembimbing"}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Jurnal Progress Bar (Khusus Siswa) */}
+                    <div className="mt-3 flex items-center gap-3 border-t border-gray-100 pt-3">
+                      <span className="text-[11px] font-medium text-gray-400">Jurnal</span>
+                      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-gray-100">
+                        <div
+                          className="h-full rounded-full bg-[#1B5E3A]"
+                          style={{ width: `${student.journalProgress}%` }}
+                        />
+                      </div>
+                      <span className="text-[11px] font-bold text-[#111827]">
+                        {student.journalProgress}%
+                      </span>
+                    </div>
+                  </>
+                )}
               </div>
-            </div>
-          ))
+            );
+          })
         )}
 
         {filteredUsers.length > 4 && !showAllMobile && (
@@ -911,7 +1245,7 @@ export default function AdminAkun() {
             onClick={() => setShowAllMobile(true)}
             className="w-full rounded-2xl border border-gray-200 bg-white py-3 text-center text-xs font-bold text-[#111827] hover:bg-gray-50"
           >
-            Lihat semua {filteredUsers.length} siswa
+            Lihat semua {filteredUsers.length} {roleFilter === "guru" ? "guru" : "siswa"}
           </button>
         )}
       </section>
@@ -922,17 +1256,19 @@ export default function AdminAkun() {
         <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4 border-b border-gray-100 pb-4">
           {/* Status Tabs */}
           <div className="flex items-center gap-6">
-            {[
-              { key: "all", label: "Semua", count: stats.total },
-              { key: "active", label: "Aktif", count: stats.aktif },
-              {
-                key: "unplaced",
-                label: "Belum Ditempatkan",
-                shortLabel: "Belum",
-                count: stats.belum,
-              },
-              { key: "completed", label: "Selesai", count: stats.selesai },
-            ].map((tab) => {
+            {(roleFilter === "guru"
+              ? [
+                  { key: "all", label: "Semua", count: computedGuruStats.total },
+                  { key: "active", label: "Membimbing", count: computedGuruStats.membimbing },
+                  { key: "unplaced", label: "Belum Bimbingan", shortLabel: "Standby", count: computedGuruStats.belumBimbingan },
+                  { key: "completed", label: "Nonaktif", count: computedGuruStats.nonaktif },
+                ]
+              : [
+                  { key: "all", label: "Semua", count: stats.total },
+                  { key: "active", label: "Aktif", count: stats.aktif },
+                  { key: "unplaced", label: "Belum Ditempatkan", shortLabel: "Belum", count: stats.belum },
+                  { key: "completed", label: "Selesai", count: stats.selesai },
+                ]).map((tab) => {
               const active = statusTab === tab.key;
               return (
                 <button
@@ -971,13 +1307,12 @@ export default function AdminAkun() {
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cari nama, NISN, atau kelas"
+                placeholder={roleFilter === "guru" ? "Cari nama, NIP, atau DUDI" : "Cari nama, NISN, atau kelas"}
                 className="w-full rounded-xl border border-gray-200 bg-white py-2 pl-9 pr-3 text-xs text-gray-700 placeholder:text-gray-400 focus:border-[#1B5E3A] focus:outline-none"
               />
             </div>
 
             {isSiswaView && (
-              <>
                 <div className="relative">
                   <GraduationCap className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
                   <select
@@ -994,7 +1329,8 @@ export default function AdminAkun() {
                   </select>
                   <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
                 </div>
-
+              )}
+              {(isSiswaView || roleFilter === "guru") && (
                 <div className="relative">
                   <Building2 className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
                   <select
@@ -1002,7 +1338,9 @@ export default function AdminAkun() {
                     onChange={(e) => setDudiFilter(e.target.value)}
                     className="appearance-none rounded-xl border border-gray-200 bg-white py-2 pl-8 pr-8 text-xs font-semibold text-gray-700 focus:border-[#1B5E3A] focus:outline-none"
                   >
-                    <option value="all">Semua DUDI</option>
+                    <option value="all">
+                      {roleFilter === "guru" ? "Semua DUDI Bimbingan" : "Semua DUDI"}
+                    </option>
                     {(state.perusahaans || []).map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.nama}
@@ -1011,8 +1349,7 @@ export default function AdminAkun() {
                   </select>
                   <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
                 </div>
-              </>
-            )}
+              )}
 
             {/* Desktop Search Input */}
             <div className="relative hidden xl:block">
@@ -1025,6 +1362,26 @@ export default function AdminAkun() {
                 className="w-56 rounded-xl border border-gray-200 bg-[#F6F7F5] py-2 pl-9 pr-3 text-xs text-gray-700 placeholder:text-gray-400 focus:border-[#1B5E3A] focus:bg-white focus:outline-none"
               />
             </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (selectMode) {
+                  setSelectMode(false);
+                  setSelectedIds([]);
+                } else {
+                  setSelectMode(true);
+                }
+              }}
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition active:scale-95 ${
+                selectMode
+                  ? "border-[#1B5E3A] bg-[#1B5E3A]/10 text-[#1B5E3A]"
+                  : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
+              }`}
+            >
+              <CheckSquare className="h-3.5 w-3.5" />
+              <span>{selectMode ? "Batal Pilih" : "Pilih Beberapa"}</span>
+            </button>
           </div>
         </div>
 
@@ -1033,9 +1390,20 @@ export default function AdminAkun() {
           <table className="w-full text-left">
             <thead>
               <tr className="border-b border-gray-100 text-[10px] font-bold uppercase tracking-wider text-gray-400">
-                <th className="py-3.5 pr-4">SISWA</th>
-                <th className="px-4 py-3.5">PENEMPATAN / DUDI</th>
-                <th className="px-4 py-3.5">JURNAL</th>
+                {selectMode && (
+                  <th className="w-9 py-3.5 pr-2">
+                    <input
+                      type="checkbox"
+                      checked={allPageSelected}
+                      onChange={toggleSelectAllPage}
+                      aria-label="Pilih semua di halaman ini"
+                      className="h-4 w-4 rounded border-gray-300 accent-[#1B5E3A]"
+                    />
+                  </th>
+                )}
+                <th className="py-3.5 pr-4">{pageTitle.toUpperCase()}</th>
+                <th className="px-4 py-3.5">{roleFilter === "guru" ? "DUDI BIMBINGAN" : "PENEMPATAN / DUDI"}</th>
+                <th className="px-4 py-3.5">{roleFilter === "guru" ? "SISWA BIMBINGAN" : "JURNAL"}</th>
                 <th className="px-4 py-3.5">STATUS</th>
                 <th className="pl-4 py-3.5 text-right">
                   <span className="hidden xl:inline">AKSI</span>
@@ -1052,11 +1420,26 @@ export default function AdminAkun() {
               ) : (
                 paginatedUsers.map((student) => (
                   <tr
-                    key={student.id}
-                    onClick={() => setDetailUser(student)}
-                    className="cursor-pointer transition hover:bg-gray-50/80"
-                  >
-                    {/* SISWA */}
+                      key={student.id}
+                      onClick={() => (selectMode ? toggleSelect(student.id) : setDetailUser(student))}
+                      className={`cursor-pointer transition ${
+                        selectMode && selectedIds.includes(student.id)
+                          ? "bg-[#1B5E3A]/5"
+                          : "hover:bg-gray-50/80"
+                      }`}
+                    >
+                      {selectMode && (
+                        <td className="py-4 pr-2" onClick={(e) => e.stopPropagation()}>
+                          <input
+                            type="checkbox"
+                            checked={selectedIds.includes(student.id)}
+                            onChange={() => toggleSelect(student.id)}
+                            aria-label={`Pilih ${student.name}`}
+                            className="h-4 w-4 rounded border-gray-300 accent-[#1B5E3A]"
+                          />
+                        </td>
+                      )}
+                      {/* SISWA */}
                     <td className="py-4 pr-4">
                       <div className="flex items-start gap-3">
                         <UserAvatar user={student} size="md" />
@@ -1077,7 +1460,36 @@ export default function AdminAkun() {
 
                     {/* PENEMPATAN / DUDI */}
                     <td className="px-4 py-4">
-                      {student.company ? (
+                      {roleFilter === "guru" ? (
+                        (() => {
+                          const gm = guruMetricsById[Number(student.id)] || {
+                            supervisedCompanies: [],
+                          };
+                          return gm.supervisedCompanies.length > 0 ? (
+                            <div>
+                              <p className="font-semibold text-gray-800">
+                                {gm.supervisedCompanies[0].nama}
+                                {gm.supervisedCompanies.length > 1 && (
+                                  <span className="ml-1.5 rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-bold text-gray-600">
+                                    +{gm.supervisedCompanies.length - 1} DUDI
+                                  </span>
+                                )}
+                              </p>
+                              <p className="mt-0.5 text-[11px] text-gray-400">
+                                {gm.supervisedCompanies
+                                  .slice(1, 3)
+                                  .map((c) => c.nama)
+                                  .join(", ") || student.email}
+                              </p>
+                            </div>
+                          ) : (
+                            <div>
+                              <p className="font-semibold text-amber-600">Belum ada DUDI bimbingan</p>
+                              <p className="mt-0.5 text-[11px] text-gray-400">{student.email}</p>
+                            </div>
+                          );
+                        })()
+                      ) : student.company ? (
                         <div>
                           <p className="font-semibold text-gray-800">{student.company.nama}</p>
                           <p className="mt-0.5 text-[11px] text-gray-400">
@@ -1094,19 +1506,40 @@ export default function AdminAkun() {
                       )}
                     </td>
 
-                    {/* JURNAL PROGRESS */}
+                    {/* JURNAL / SISWA BIMBINGAN */}
                     <td className="px-4 py-4">
-                      <div className="flex items-center gap-3">
-                        <div className="h-1.5 w-24 overflow-hidden rounded-full bg-gray-100">
-                          <div
-                            className="h-full rounded-full bg-[#1B5E3A]"
-                            style={{ width: `${student.journalProgress}%` }}
-                          />
+                      {roleFilter === "guru" ? (
+                        (() => {
+                          const list =
+                            guruMetricsById[Number(student.id)]?.supervisedStudents || [];
+                          return list.length > 0 ? (
+                            <div>
+                              <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#1B5E3A]/10 px-2.5 py-1 text-[11px] font-bold text-[#1B5E3A]">
+                                <Users className="h-3 w-3" />
+                                {list.length} Siswa Aktif
+                              </span>
+                              <p className="mt-1 max-w-[200px] truncate text-[11px] text-gray-400">
+                                {list.slice(0, 2).map((s) => s.name).join(", ")}
+                                {list.length > 2 ? ` +${list.length - 2}` : ""}
+                              </p>
+                            </div>
+                          ) : (
+                            <span className="text-[11px] text-gray-400">0 Siswa</span>
+                          );
+                        })()
+                      ) : (
+                        <div className="flex items-center gap-3">
+                          <div className="h-1.5 w-24 overflow-hidden rounded-full bg-gray-100">
+                            <div
+                              className="h-full rounded-full bg-[#1B5E3A]"
+                              style={{ width: `${student.journalProgress}%` }}
+                            />
+                          </div>
+                          <span className="w-9 font-bold text-[#111827]">
+                            {student.journalProgress}%
+                          </span>
                         </div>
-                        <span className="w-9 font-bold text-[#111827]">
-                          {student.journalProgress}%
-                        </span>
-                      </div>
+                      )}
                     </td>
 
                     {/* STATUS */}
@@ -1230,7 +1663,6 @@ export default function AdminAkun() {
                     options={[
                       { value: "siswa", label: "Siswa PKL" },
                       { value: "guru", label: "Guru Pembimbing" },
-                      { value: "mentor", label: "Mentor Industri" },
                     ]}
                   />
                 </div>
@@ -1260,14 +1692,14 @@ export default function AdminAkun() {
                 </div>
                 <div>
                   <label className="mb-1 block font-semibold text-gray-700">
-                    {form.role === "siswa" ? "Email Belajar.id *" : "Email Login *"}
+                    {form.role === "siswa" ? "Email Aktif Siswa *" : "Email Login *"}
                   </label>
                   <input
                     type="email"
                     required
                     value={form.email}
                     onChange={(e) => setForm({ ...form, email: e.target.value })}
-                    placeholder={form.role === "siswa" ? "nama@smk.belajar.id" : "nama@domain.id"}
+                    placeholder={"nama@email.com"}
                     className="w-full rounded-xl border border-gray-200 px-3 py-2 text-xs"
                   />
                 </div>
@@ -1333,34 +1765,7 @@ export default function AdminAkun() {
                 </div>
               )}
 
-              {form.role === "mentor" && (
-                <div className="space-y-3 rounded-xl bg-gray-50 p-3.5">
-                  <div>
-                    <label className="mb-1 block font-semibold text-gray-700">Perusahaan Mitra *</label>
-                    <SelectField
-                      value={form.perusahaan_id}
-                      onChange={(v) => setForm({ ...form, perusahaan_id: v })}
-                      options={[
-                        { value: "", label: "-- Pilih Perusahaan DUDI --" },
-                        ...(state.perusahaans || []).map((p) => ({
-                          value: String(p.id),
-                          label: `${p.nama} (${mentorCountByCompany[Number(p.id)] || 0} mentor)`,
-                        })),
-                      ]}
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block font-semibold text-gray-700">No. Surat Balasan Resmi *</label>
-                    <input
-                      type="text"
-                      value={form.nomor_surat_balasan}
-                      onChange={(e) => setForm({ ...form, nomor_surat_balasan: e.target.value })}
-                      className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs"
-                    />
-                  </div>
-                </div>
-              )}
-
+              
               <div className="flex justify-end gap-2 border-t border-gray-100 pt-4">
                 <button
                   type="button"
@@ -1457,7 +1862,7 @@ export default function AdminAkun() {
           onClick={() => setDetailUser(null)}
         >
           <div
-            className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-gray-200 bg-white p-6 shadow-xl"
+            className="w-full max-w-xl rounded-2xl border border-gray-200 bg-white p-6 shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3 border-b border-gray-100 pb-4">

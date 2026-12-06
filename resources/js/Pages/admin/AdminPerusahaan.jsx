@@ -1,22 +1,24 @@
 import { SelectField } from "../../component/mentor/ui";
+import ConfirmDialog from "../../component/ui/ConfirmDialog";
 import { useEffect, useMemo, useState } from "react";
 import {
-  Building2,
-  Calendar,
-  CalendarOff,
-  Clock,
+  AlertCircle,
+  ChevronDown,
   ExternalLink,
+  KeyRound,
+  Mail,
   MapPin,
+  MoreVertical,
   Pencil,
+  Phone,
   Plus,
   Power,
   Search,
-  Trash2,
+  UserCheck,
   Users,
   X,
 } from "lucide-react";
 import CompanyLocationPicker from "../../component/admin/CompanyLocationPicker";
-import { getAdminSession } from "../../utils/adminAuth";
 import {
   adminApi,
   DAY_NAME_TO_INDEX,
@@ -26,12 +28,7 @@ import {
 } from "../../utils/adminData";
 
 const HARI_OPTIONS = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"];
-
-const MODE_BADGE = {
-  WFO: "border-sky-200 bg-sky-50 text-sky-700",
-  WFH: "border-emerald-200 bg-emerald-50 text-emerald-700",
-  Hybrid: "border-indigo-200 bg-indigo-50 text-indigo-700",
-};
+const DISPLAY_DAYS = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
 
 const EMPTY_COMPANY_FORM = {
   nama: "",
@@ -50,38 +47,93 @@ const EMPTY_COMPANY_FORM = {
   is_active: true,
 };
 
-const EMPTY_HOLIDAY_FORM = {
-  perusahaan_id: "",
-  tanggal: "",
-  keterangan: "",
-};
+function getCompanyInitial(nama = "") {
+  const cleaned = String(nama)
+    .replace(/^(PT|CV|UD|PD|YAYASAN|KOPERASI)\.?\s+/i, "")
+    .trim();
+  return (cleaned.charAt(0) || nama.charAt(0) || "P").toUpperCase();
+}
+
+function extractWilayah(comp) {
+  if (comp?.kota) return String(comp.kota).trim();
+  const addr = String(comp?.alamat || "").trim();
+  if (!addr) return "Indonesia";
+  const parts = addr
+    .split(",")
+    .map((p) => p.trim())
+    .filter(Boolean);
+  return parts.length > 1 ? parts[parts.length - 1] : parts[0];
+}
+
+function formatTimeDot(t) {
+  return String(t || "08:00").replace(":", ".");
+}
+
+function modePillStyle(mode) {
+  if (mode === "Hybrid") return "bg-indigo-50 text-indigo-700";
+  if (mode === "WFH") return "bg-sky-50 text-sky-700";
+  return "bg-[#1B5E3A]/10 text-[#1B5E3A]";
+}
 
 export default function AdminPerusahaan() {
-  const [admin] = useState(() => getAdminSession());
   const [state, setState] = useState(() => loadAdminState());
   const [modeFilter, setModeFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [wilayahFilter, setWilayahFilter] = useState("all");
   const [search, setSearch] = useState("");
+  const [showAllMobile, setShowAllMobile] = useState(false);
 
+  const [openMenuId, setOpenMenuId] = useState(null);
+  const [toastMsg, setToastMsg] = useState("");
+  const [confirmDialog, setConfirmDialog] = useState(null);
+  const [confirmLoading, setConfirmLoading] = useState(false);
+
+  // Modal Tambah/Edit Perusahaan
   const [companyModalOpen, setCompanyModalOpen] = useState(false);
   const [editingCompany, setEditingCompany] = useState(null);
   const [companyForm, setCompanyForm] = useState(EMPTY_COMPANY_FORM);
   const [companyError, setCompanyError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  const [holidayModalOpen, setHolidayModalOpen] = useState(false);
-  const [holidayForm, setHolidayForm] = useState(EMPTY_HOLIDAY_FORM);
-  const [holidayError, setHolidayError] = useState("");
+  // Modal Kelola / Buat Akun Login DUDI (1 Perusahaan = 1 Akun DUDI)
+  const [accountModalCompany, setAccountModalCompany] = useState(null);
+  const [accountForm, setAccountForm] = useState({
+    name: "",
+    email: "",
+    no_telp: "",
+    jabatan: "PIC / Pembimbing DUDI",
+    password: "",
+  });
+  const [accountError, setAccountError] = useState("");
+  const [issuedCredential, setIssuedCredential] = useState(null);
+
+  // Modal Detail Perusahaan & Daftar Siswa PKL
+  const [detailCompany, setDetailCompany] = useState(null);
+
+  const showToast = (msg) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(""), 4500);
+  };
 
   useEffect(() => {
     const refresh = () => setState(loadAdminState());
     return onAdminDataChange(refresh);
   }, []);
 
-  const mentorsByCompany = useMemo(() => {
+  useEffect(() => {
+    const closeMenu = () => setOpenMenuId(null);
+    document.addEventListener("click", closeMenu);
+    return () => document.removeEventListener("click", closeMenu);
+  }, []);
+
+  useEffect(() => {
+    setShowAllMobile(false);
+  }, [modeFilter, statusFilter, wilayahFilter, search]);
+
+  const accountsByCompany = useMemo(() => {
     const map = {};
     (state.users || []).forEach((u) => {
-      if (u.role === "mentor" && u.perusahaan_id) {
+      if ((u.role === "mentor" || u.role === "perusahaan" || u.role === "dudi") && u.perusahaan_id) {
         const key = Number(u.perusahaan_id);
         if (!map[key]) map[key] = [];
         map[key].push(u);
@@ -89,19 +141,6 @@ export default function AdminPerusahaan() {
     });
     return map;
   }, [state.users]);
-
-  const activeStudentsByCompany = useMemo(() => {
-    const map = {};
-    (state.penempatans || []).forEach((p) => {
-      if (p.status === "Aktif" && p.perusahaan_id) {
-        const key = Number(p.perusahaan_id);
-        map[key] = (map[key] || 0) + 1;
-      }
-    });
-    return map;
-  }, [state.penempatans]);
-
-  const [studentListModalCompany, setStudentListModalCompany] = useState(null);
 
   const userMap = useMemo(() => {
     const map = {};
@@ -114,13 +153,13 @@ export default function AdminPerusahaan() {
   const activePlacementsByCompany = useMemo(() => {
     const map = {};
     (state.penempatans || []).forEach((p) => {
-      if (p.status === "Aktif" && p.perusahaan_id) {
+      const rawStatus = String(p.status || "").toLowerCase();
+      if ((rawStatus === "aktif" || rawStatus === "active") && p.perusahaan_id) {
         const key = Number(p.perusahaan_id);
         if (!map[key]) map[key] = [];
         map[key].push({
           ...p,
           siswa: userMap[Number(p.siswa_id)] || null,
-          mentor: p.mentor_id ? userMap[Number(p.mentor_id)] || null : null,
           guru: p.guru_id ? userMap[Number(p.guru_id)] || null : null,
         });
       }
@@ -128,31 +167,88 @@ export default function AdminPerusahaan() {
     return map;
   }, [state.penempatans, userMap]);
 
+  const enrichedCompanies = useMemo(() => {
+    return (state.perusahaans || []).map((comp) => {
+      const accounts = accountsByCompany[Number(comp.id)] || [];
+      const activeAccount = accounts.find((a) => a.is_active) || accounts[0] || null;
+      const placements = activePlacementsByCompany[Number(comp.id)] || [];
+      const wilayah = extractWilayah(comp);
+      const hasGeofence =
+        comp.latitude !== null &&
+        comp.latitude !== undefined &&
+        comp.latitude !== "" &&
+        Number(comp.radius_absensi || 0) > 0;
+
+      return {
+        ...comp,
+        wilayah,
+        accounts,
+        primaryAccount: activeAccount,
+        activePlacements: placements,
+        activeStudentCount: placements.length,
+        hasGeofence,
+      };
+    });
+  }, [state.perusahaans, accountsByCompany, activePlacementsByCompany]);
+
+  const wilayahOptions = useMemo(() => {
+    const set = new Set();
+    enrichedCompanies.forEach((c) => {
+      if (c.wilayah) set.add(c.wilayah);
+    });
+    return Array.from(set).sort();
+  }, [enrichedCompanies]);
+
   const stats = useMemo(() => {
-    const list = state.perusahaans || [];
+    const list = enrichedCompanies;
+    const aktif = list.filter((c) => c.is_active).length;
+    const wfo = list.filter((c) => (c.mode_kerja || "WFO") === "WFO").length;
+    const hybrid = list.filter((c) => c.mode_kerja === "Hybrid").length;
+    const wfh = list.filter((c) => c.mode_kerja === "WFH").length;
+    const akunAktif = list.filter((c) => c.primaryAccount && c.primaryAccount.is_active).length;
+    const tanpaAkun = list.filter((c) => c.is_active && !c.primaryAccount).length;
+    const siswaDitempatkan = list.reduce((sum, c) => sum + c.activeStudentCount, 0);
+
     return {
       total: list.length,
-      aktif: list.filter((c) => c.is_active).length,
-      wfo: list.filter((c) => c.mode_kerja === "WFO").length,
-      hybridWfh: list.filter((c) => c.mode_kerja === "Hybrid" || c.mode_kerja === "WFH").length,
-      libur: (state.hariLiburs || []).length,
+      aktif,
+      wfo,
+      hybrid,
+      wfh,
+      akunAktif,
+      tanpaAkun,
+      siswaDitempatkan,
     };
-  }, [state.perusahaans, state.hariLiburs]);
+  }, [enrichedCompanies]);
 
   const filteredCompanies = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return (state.perusahaans || []).filter((c) => {
-      if (modeFilter !== "all" && c.mode_kerja !== modeFilter) return false;
+    return enrichedCompanies.filter((c) => {
+      if (modeFilter !== "all" && (c.mode_kerja || "WFO") !== modeFilter) return false;
       if (statusFilter === "active" && !c.is_active) return false;
       if (statusFilter === "inactive" && c.is_active) return false;
+      if (wilayahFilter !== "all" && c.wilayah !== wilayahFilter) return false;
       if (!q) return true;
-      const haystack = [c.nama, c.bidang_usaha, c.alamat, c.email]
+      const haystack = [
+        c.nama,
+        c.bidang_usaha,
+        c.alamat,
+        c.wilayah,
+        c.email,
+        c.no_telp,
+        c.primaryAccount?.name,
+        c.primaryAccount?.email,
+      ]
         .filter(Boolean)
         .join(" ")
         .toLowerCase();
       return haystack.includes(q);
     });
-  }, [state.perusahaans, modeFilter, statusFilter, search]);
+  }, [enrichedCompanies, modeFilter, statusFilter, wilayahFilter, search]);
+
+  const mobileDisplayedCompanies = showAllMobile
+    ? filteredCompanies
+    : filteredCompanies.slice(0, 3);
 
   function openCreateCompany() {
     setEditingCompany(null);
@@ -170,15 +266,18 @@ export default function AdminPerusahaan() {
       alamat: comp.alamat || "",
       no_telp: comp.no_telp || "",
       email: comp.email || "",
-      latitude: comp.latitude !== undefined && comp.latitude !== null ? String(comp.latitude) : "",
-      longitude: comp.longitude !== undefined && comp.longitude !== null ? String(comp.longitude) : "",
+      latitude:
+        comp.latitude !== undefined && comp.latitude !== null ? String(comp.latitude) : "",
+      longitude:
+        comp.longitude !== undefined && comp.longitude !== null ? String(comp.longitude) : "",
       radius_absensi: Number(comp.radius_absensi ?? 100),
       jam_masuk: comp.jam_masuk || "08:00",
       jam_pulang: comp.jam_pulang || "17:00",
       toleransi_telat: Number(comp.toleransi_telat ?? 15),
-      hari_kerja: Array.isArray(comp.hari_kerja) && comp.hari_kerja.length > 0
-        ? comp.hari_kerja
-        : ["Senin", "Selasa", "Rabu", "Kamis", "Jumat"],
+      hari_kerja:
+        Array.isArray(comp.hari_kerja) && comp.hari_kerja.length > 0
+          ? comp.hari_kerja
+          : ["Senin", "Selasa", "Rabu", "Kamis", "Jumat"],
       mode_kerja: comp.mode_kerja || "WFO",
       is_active: Boolean(comp.is_active),
     });
@@ -214,376 +313,760 @@ export default function AdminPerusahaan() {
 
     const lat = Number(companyForm.latitude);
     const lng = Number(companyForm.longitude);
-    if (Number.isNaN(lat) || lat < -90 || lat > 90 || Number.isNaN(lng) || lng < -180 || lng > 180) {
+    if (
+      Number.isNaN(lat) ||
+      lat < -90 ||
+      lat > 90 ||
+      Number.isNaN(lng) ||
+      lng < -180 ||
+      lng > 180
+    ) {
       setCompanyError("Koordinat Latitude (-90 s.d. 90) dan Longitude (-180 s.d. 180) harus valid.");
       return;
     }
 
-    const radius = Math.max(10, Number(companyForm.radius_absensi) || 100);
+    const radius = Math.max(0, Number(companyForm.radius_absensi) || 0);
     const toleransi = Math.max(0, Number(companyForm.toleransi_telat) || 0);
 
     const companyPayload = {
-  nama,
-  bidang_usaha: companyForm.bidang_usaha.trim() || "Teknologi Informasi & Digital",
-  alamat,
-  no_telp: companyForm.no_telp.trim() || null,
-  email: companyForm.email.trim().toLowerCase() || null,
-  latitude: Number(lat.toFixed(6)),
-  longitude: Number(lng.toFixed(6)),
-  radius_absensi: radius,
-  is_active: Boolean(companyForm.is_active),
-};
+      nama,
+      bidang_usaha: companyForm.bidang_usaha.trim() || "Teknologi Informasi & Digital",
+      alamat,
+      no_telp: companyForm.no_telp.trim() || null,
+      email: companyForm.email.trim().toLowerCase() || null,
+      latitude: Number(lat.toFixed(6)),
+      longitude: Number(lng.toFixed(6)),
+      radius_absensi: radius,
+      is_active: Boolean(companyForm.is_active),
+    };
 
-const daysPayload = HARI_OPTIONS.map((hari) => {
-  const isWorkday = companyForm.hari_kerja.includes(hari);
-  return {
-    day_of_week: DAY_NAME_TO_INDEX[hari],
-    is_workday: isWorkday,
-    start_time: isWorkday ? (companyForm.jam_masuk || "08:00") : null,
-    end_time: isWorkday ? (companyForm.jam_pulang || "17:00") : null,
-  };
-});
+    const daysPayload = HARI_OPTIONS.map((hari) => {
+      const isWorkday = companyForm.hari_kerja.includes(hari);
+      return {
+        day_of_week: DAY_NAME_TO_INDEX[hari],
+        is_workday: isWorkday,
+        start_time: isWorkday ? companyForm.jam_masuk || "08:00" : null,
+        end_time: isWorkday ? companyForm.jam_pulang || "17:00" : null,
+      };
+    });
 
-const schedulePayload = {
-  effective_from: new Date().toISOString().slice(0, 10),
-  mode: String(companyForm.mode_kerja || "WFO").toLowerCase(),
-  timezone: "Asia/Jakarta",
-  grace_minutes: toleransi,
-  radius,
-  days: daysPayload,
-};
+    const schedulePayload = {
+      effective_from: new Date().toISOString().slice(0, 10),
+      mode: String(companyForm.mode_kerja || "WFO").toLowerCase(),
+      timezone: "Asia/Jakarta",
+      grace_minutes: toleransi,
+      radius,
+      days: daysPayload,
+    };
 
-setSubmitting(true);
-try {
-  const res = editingCompany
-    ? await adminApi.updatePerusahaan(editingCompany.id, companyPayload)
-    : await adminApi.createPerusahaan(companyPayload);
+    setSubmitting(true);
+    try {
+      const res = editingCompany
+        ? await adminApi.updatePerusahaan(editingCompany.id, companyPayload)
+        : await adminApi.createPerusahaan(companyPayload);
 
-  if (!res || !res.ok) {
-    setCompanyError(
-      res?.data?.message || `Gagal menyimpan data perusahaan (HTTP ${res?.status || "Offline"}).`
-    );
-    return;
-  }
+      if (!res || !res.ok) {
+        setCompanyError(
+          res?.data?.message || `Gagal menyimpan data perusahaan (HTTP ${res?.status || "Offline"}).`
+        );
+        return;
+      }
 
-  const companyId = res.data?.data?.id ?? editingCompany?.id;
-  if (companyId) {
-    const schRes = editingCompany?.schedule_id
-      ? await adminApi.updateCompanySchedule(companyId, editingCompany.schedule_id, schedulePayload)
-      : await adminApi.saveCompanySchedule(companyId, schedulePayload);
+      const companyId = res.data?.data?.id ?? editingCompany?.id;
+      if (companyId) {
+        const schRes = editingCompany?.schedule_id
+          ? await adminApi.updateCompanySchedule(
+              companyId,
+              editingCompany.schedule_id,
+              schedulePayload
+            )
+          : await adminApi.saveCompanySchedule(companyId, schedulePayload);
 
-    if (schRes && !schRes.ok) {
+        if (schRes && !schRes.ok) {
+          await syncAdminFromApi();
+          setCompanyError(
+            schRes.data?.message || "Perusahaan tersimpan, namun gagal menyimpan jadwal kerja."
+          );
+          return;
+        }
+      }
+
       await syncAdminFromApi();
-      setCompanyError(
-        schRes.data?.message || "Perusahaan tersimpan, namun gagal menyimpan jadwal kerja."
+      setCompanyModalOpen(false);
+      showToast(
+        editingCompany
+          ? `Pengaturan ${nama} berhasil diperbarui.`
+          : `Mitra ${nama} berhasil ditambahkan.`
       );
-      return;
+    } finally {
+      setSubmitting(false);
     }
   }
 
-  await syncAdminFromApi();
-  setCompanyModalOpen(false);
-} finally {
-  setSubmitting(false);
-}
-}
-
-async function handleToggleCompanyActive(comp) {
-const res = await adminApi.updatePerusahaan(comp.id, {
-  is_active: !comp.is_active,
-});
-if (!res || !res.ok) {
-  window.alert(res?.data?.message || "Gagal mengubah status aktif perusahaan.");
-  return;
-}
-await syncAdminFromApi();
-}
-
-function openAddHoliday(defaultCompanyId = "") {
-setHolidayError("");
-setHolidayForm({
-  perusahaan_id: defaultCompanyId ? String(defaultCompanyId) : "",
-  tanggal: "",
-  keterangan: "",
-});
-setHolidayModalOpen(true);
-}
-
-async function handleSaveHoliday(e) {
-e.preventDefault();
-setHolidayError("");
-
-if (!holidayForm.tanggal || !holidayForm.keterangan.trim()) {
-  setHolidayError("Tanggal dan keterangan hari libur wajib diisi.");
-  return;
-}
-
-const current = loadAdminState();
-const targets = holidayForm.perusahaan_id
-  ? (current.perusahaans || []).filter(
-      (c) => Number(c.id) === Number(holidayForm.perusahaan_id)
-    )
-  : current.perusahaans || [];
-
-if (targets.length === 0) {
-  setHolidayError("Tambahkan minimal satu perusahaan mitra terlebih dahulu.");
-  return;
-}
-
-setSubmitting(true);
-try {
-  const results = await Promise.all(
-    targets.map((c) =>
-      adminApi.createCompanyHoliday(c.id, {
-        perusahaan_schedule_id: c.schedule_id || null,
-        date: holidayForm.tanggal,
-        label: holidayForm.keterangan.trim(),
-        is_full_day: true,
-      })
-    )
-  );
-
-  const failed = results.find((r) => !r || !r.ok);
-  if (failed && targets.length === 1) {
-    setHolidayError(failed.data?.message || "Gagal menyimpan tanggal hari libur.");
-    return;
+  function handleToggleCompanyActive(comp) {
+    const nextActive = !comp.is_active;
+    setConfirmDialog({
+      title: nextActive ? `Aktifkan Mitra ${comp.nama}?` : `Nonaktifkan Mitra ${comp.nama}?`,
+      description: nextActive
+        ? `${comp.nama} akan kembali aktif dan dapat menerima penempatan siswa PKL baru.`
+        : `${comp.nama} akan ditandai Belum Aktif / Nonaktif. Riwayat penempatan dan jurnal siswa tetap aman tersimpan.`,
+      confirmLabel: nextActive ? "Ya, Aktifkan" : "Ya, Nonaktifkan",
+      variant: nextActive ? "primary" : "warning",
+      action: async () => {
+        const res = await adminApi.updatePerusahaan(comp.id, {
+          is_active: nextActive,
+        });
+        if (!res || !res.ok) {
+          showToast(res?.data?.message || "Gagal mengubah status mitra perusahaan.");
+          return;
+        }
+        await syncAdminFromApi();
+        showToast(
+          nextActive
+            ? `${comp.nama} berhasil diaktifkan.`
+            : `${comp.nama} berhasil dinonaktifkan.`
+        );
+      },
+    });
   }
 
-  await syncAdminFromApi();
-  setHolidayModalOpen(false);
-} finally {
-  setSubmitting(false);
-}
-}
-
-async function handleDeleteHoliday(holiday) {
-if (!holiday.perusahaan_id) return;
-const res = await adminApi.deleteCompanyHoliday(holiday.perusahaan_id, holiday.id);
-if (!res || !res.ok) {
-  window.alert(res?.data?.message || "Gagal menghapus hari libur.");
-  return;
-}
-await syncAdminFromApi();
-}
-
-const companyMap = useMemo(() => {
-    const map = {};
-    (state.perusahaans || []).forEach((c) => {
-      map[Number(c.id)] = c;
+  // Kelola / Buat Akun Login DUDI (1 Perusahaan = 1 Akun)
+  function openAccountModal(comp) {
+    setAccountError("");
+    setIssuedCredential(null);
+    const acc = comp.primaryAccount;
+    setAccountForm({
+      name: acc?.name || `Admin ${comp.nama}`,
+      email: acc?.email || comp.email || "",
+      no_telp: acc?.no_telp || comp.no_telp || "",
+      jabatan: acc?.jabatan || "PIC / Pembimbing Industri",
+      password: "",
     });
-    return map;
-  }, [state.perusahaans]);
+    setAccountModalCompany(comp);
+  }
+
+  async function handleSaveCompanyAccount(e) {
+    e.preventDefault();
+    if (!accountModalCompany || submitting) return;
+    setAccountError("");
+
+    const name = accountForm.name.trim();
+    const email = accountForm.email.trim().toLowerCase();
+    if (!name || !email) {
+      setAccountError("Nama penanggung jawab (PIC) dan email login DUDI wajib diisi.");
+      return;
+    }
+
+    const existing = accountModalCompany.primaryAccount;
+    setSubmitting(true);
+    try {
+      if (existing) {
+        const res = await adminApi.updateUser(existing.id, {
+          name,
+          email,
+          no_telp: accountForm.no_telp.trim() || null,
+          jabatan: accountForm.jabatan.trim() || "PIC / Pembimbing Industri",
+          perusahaan_id: accountModalCompany.id,
+        });
+        if (!res?.ok) {
+          setAccountError(res?.data?.message || "Gagal memperbarui akun login DUDI.");
+          return;
+        }
+        await syncAdminFromApi();
+        setAccountModalCompany(null);
+        showToast(`Akun DUDI untuk ${accountModalCompany.nama} diperbarui.`);
+      } else {
+        const tempPassword =
+          accountForm.password.trim() ||
+          `DUDI@${Math.floor(1000 + Math.random() * 9000)}`;
+        const res = await adminApi.createUser({
+          role: "mentor",
+          name,
+          email,
+          no_telp: accountForm.no_telp.trim() || null,
+          jabatan: accountForm.jabatan.trim() || "PIC / Pembimbing Industri",
+          perusahaan_id: accountModalCompany.id,
+          password: tempPassword,
+          is_active: true,
+        });
+        if (!res?.ok) {
+          setAccountError(res?.data?.message || "Gagal membuat akun login DUDI.");
+          return;
+        }
+        await syncAdminFromApi();
+        setIssuedCredential({
+          company: accountModalCompany.nama,
+          email,
+          password: res.data?.temporary_password || tempPassword,
+        });
+        showToast(`Akun login DUDI ${accountModalCompany.nama} berhasil dibuat.`);
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function handleResetCompanyAccountPassword(comp) {
+    const acc = comp.primaryAccount;
+    if (!acc) return;
+    setConfirmDialog({
+      title: `Reset Sandi Akun ${comp.nama}?`,
+      description: `Kata sandi sementara baru akan dibuat untuk akun ${acc.email}.`,
+      confirmLabel: "Ya, Reset Sandi",
+      variant: "warning",
+      action: async () => {
+        if (typeof adminApi.resetUserPassword !== "function") {
+          showToast("Fitur reset sandi belum tersedia di endpoint ini.");
+          return;
+        }
+        const res = await adminApi.resetUserPassword(acc.id);
+        if (!res?.ok) {
+          showToast(res?.data?.message || "Gagal mereset kata sandi akun DUDI.");
+          return;
+        }
+        await syncAdminFromApi();
+        setIssuedCredential({
+          company: comp.nama,
+          email: acc.email,
+          password: res.data?.temporary_password || res.data?.password || "DUDI@2026",
+        });
+      },
+    });
+  }
 
   return (
-    <div className="space-y-6">
-      {/* Header & Ringkasan KPI */}
-      <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xs">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+    <div className="space-y-5">
+      {toastMsg && (
+        <div className="flex items-center justify-between rounded-2xl border border-[#1B5E3A]/30 bg-[#1B5E3A] px-4 py-3 text-xs font-semibold text-white shadow-sm">
+          <span>{toastMsg}</span>
+          <button
+            type="button"
+            onClick={() => setToastMsg("")}
+            className="cursor-pointer rounded-lg p-1 hover:bg-white/15"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* MOBILE SUBHEADER & SEARCH (< md) */}
+      <div className="space-y-3 md:hidden">
+        <div className="flex items-start justify-between gap-3">
           <div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-[11px] font-semibold text-sky-700">
-              <MapPin className="h-3.5 w-3.5" />
-              Jadwal Dinamis • Geofencing Haversine • Multi-Mentor
-            </div>
-            <h1 className="mt-2.5 text-xl font-bold text-slate-900">
-              Manajemen Perusahaan Mitra (DUDI)
+            <h1 className="text-xl font-extrabold tracking-tight text-[#111827]">
+              Perusahaan (DUDI)
             </h1>
-            <p className="mt-1 text-xs text-slate-500">
-              Atur titik koordinat GPS kantor, radius absensi, jam kerja, hari kerja aktif, mode WFO/WFH/Hybrid, serta libur lokal kantor.
+            <p className="mt-0.5 text-xs text-gray-400">
+              {stats.aktif} mitra · {stats.akunAktif} akun DUDI
             </p>
           </div>
-
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => openAddHoliday("")}
-              className="inline-flex items-center gap-1.5 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-            >
-              <CalendarOff className="h-4 w-4 text-amber-600" />
-              Tambah Hari Libur
-            </button>
-            <button
-              type="button"
-              onClick={openCreateCompany}
-              className="inline-flex items-center gap-1.5 rounded-2xl bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-slate-800"
-            >
-              <Plus className="h-4 w-4" />
-              Tambah Perusahaan DUDI
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={openCreateCompany}
+            aria-label="Tambah Perusahaan"
+            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-[#1B5E3A] text-white shadow-2xs transition hover:bg-[#154A2E] active:scale-95"
+          >
+            <Plus className="h-5 w-5" />
+          </button>
         </div>
 
-        <div className="mt-5 grid grid-cols-2 gap-3 border-t border-slate-100 pt-4 sm:grid-cols-4">
-          <div className="rounded-2xl border border-slate-200/70 bg-slate-50/70 p-3.5">
-            <p className="text-[11px] font-medium text-slate-500">Mitra DUDI Aktif</p>
-            <p className="mt-1 text-lg font-bold text-slate-900">
-              {stats.aktif} <span className="text-xs font-normal text-slate-400">/ {stats.total}</span>
-            </p>
-          </div>
-          <div className="rounded-2xl border border-slate-200/70 bg-slate-50/70 p-3.5">
-            <p className="text-[11px] font-medium text-slate-500">Mode WFO Penuh</p>
-            <p className="mt-1 text-lg font-bold text-sky-700">{stats.wfo} Kantor</p>
-          </div>
-          <div className="rounded-2xl border border-slate-200/70 bg-slate-50/70 p-3.5">
-            <p className="text-[11px] font-medium text-slate-500">Mode Hybrid / WFH</p>
-            <p className="mt-1 text-lg font-bold text-indigo-700">{stats.hybridWfh} Kantor</p>
-          </div>
-          <div className="rounded-2xl border border-slate-200/70 bg-slate-50/70 p-3.5">
-            <p className="text-[11px] font-medium text-slate-500">Hari Libur Terdaftar</p>
-            <p className="mt-1 text-lg font-bold text-amber-700">{stats.libur} Tanggal</p>
-          </div>
+        <div className="relative">
+          <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-gray-400" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Cari perusahaan atau bidang"
+            className="w-full rounded-xl border border-gray-200/90 bg-white py-2.5 pr-4 pl-10 text-xs text-gray-700 placeholder:text-gray-400 focus:border-[#1B5E3A] focus:outline-none"
+          />
         </div>
       </div>
 
-      {/* Filter & Daftar Perusahaan */}
-      <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xs">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-wrap gap-1.5">
-            {[
-              { key: "all", label: "Semua Mode" },
-              { key: "WFO", label: "WFO" },
-              { key: "Hybrid", label: "Hybrid" },
-              { key: "WFH", label: "WFH" },
-            ].map((tab) => (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => setModeFilter(tab.key)}
-                className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
-                  modeFilter === tab.key
-                    ? "bg-slate-900 text-white"
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200/70"
-                }`}
+      {/* 1. KPI SUMMARY STRIP */}
+      {/* Mobile: 2x2 Cards (< md) */}
+      <section className="grid grid-cols-2 gap-3 md:hidden">
+        <div className="rounded-2xl border border-gray-200/80 bg-white p-4">
+          <p className="text-[11px] font-medium text-gray-500">Mitra Aktif</p>
+          <p className="mt-1.5 text-2xl font-extrabold text-[#111827]">{stats.aktif}</p>
+        </div>
+        <div className="rounded-2xl border border-gray-200/80 bg-white p-4">
+          <p className="text-[11px] font-medium text-gray-500">Akun DUDI</p>
+          <p className="mt-1.5 text-2xl font-extrabold text-[#111827]">{stats.akunAktif}</p>
+        </div>
+        <div className="rounded-2xl border border-gray-200/80 bg-white p-4">
+          <p className="text-[11px] font-medium text-gray-500">Siswa Ditempatkan</p>
+          <p className="mt-1.5 text-2xl font-extrabold text-[#111827]">{stats.siswaDitempatkan}</p>
+        </div>
+        <div className="rounded-2xl border border-gray-200/80 bg-white p-4">
+          <p className="text-[11px] font-medium text-gray-500">Tanpa Akun</p>
+          <p
+            className={`mt-1.5 text-2xl font-extrabold ${
+              stats.tanpaAkun > 0 ? "text-amber-600" : "text-[#111827]"
+            }`}
+          >
+            {stats.tanpaAkun}
+          </p>
+        </div>
+      </section>
+
+      {/* Tablet & Desktop: Single KPI Card dengan Tombol + Tambah Perusahaan DI DALAM Card (>= md) */}
+      <section className="hidden md:flex items-center justify-between gap-4 rounded-2xl border border-gray-200/80 bg-white px-5 py-4">
+        <div className="grid flex-1 grid-cols-4 divide-x divide-gray-100">
+          <div className="pr-4">
+            <p className="text-xs font-medium text-gray-500">Mitra Aktif</p>
+            <p className="mt-1 text-2xl font-extrabold text-[#111827]">{stats.aktif}</p>
+          </div>
+          <div className="px-5">
+            <p className="text-xs font-medium text-gray-500">
+              <span className="xl:hidden">Akun DUDI</span>
+              <span className="hidden xl:inline">Akun Login DUDI</span>
+            </p>
+            <p className="mt-1 text-2xl font-extrabold text-[#111827]">{stats.akunAktif}</p>
+          </div>
+          <div className="px-5">
+            <p className="text-xs font-medium text-gray-500">
+              <span className="xl:hidden">Siswa</span>
+              <span className="hidden xl:inline">Siswa Ditempatkan</span>
+            </p>
+            <p className="mt-1 text-2xl font-extrabold text-[#111827]">{stats.siswaDitempatkan}</p>
+          </div>
+          <div className="pl-5">
+            <p className="text-xs font-medium text-gray-500">
+              <span className="xl:hidden">Tanpa Akun</span>
+              <span className="hidden xl:inline">Belum Punya Akun</span>
+            </p>
+            <p
+              className={`mt-1 text-2xl font-extrabold ${
+                stats.tanpaAkun > 0 ? "text-amber-600" : "text-[#111827]"
+              }`}
+            >
+              {stats.tanpaAkun}
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={openCreateCompany}
+          className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-xl bg-[#1B5E3A] px-4 py-2.5 text-xs font-bold text-white shadow-2xs transition hover:bg-[#154A2E] active:scale-95"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          <span>Tambah Perusahaan</span>
+        </button>
+      </section>
+
+      {/* 2. MOBILE MODE TABS (< md) */}
+      <div className="flex items-center gap-6 border-b border-gray-200/80 md:hidden overflow-x-auto">
+        {[
+          { key: "all", label: "Semua", count: stats.total },
+          { key: "WFO", label: "WFO", count: stats.wfo },
+          { key: "Hybrid", label: "Hybrid", count: stats.hybrid },
+          { key: "WFH", label: "WFH", count: stats.wfh },
+        ].map((tab) => {
+          const active = modeFilter === tab.key;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setModeFilter(tab.key)}
+              className={`shrink-0 border-b-2 pb-2.5 text-xs font-bold transition ${
+                active
+                  ? "border-[#1B5E3A] text-[#1B5E3A]"
+                  : "border-transparent text-gray-500 hover:text-gray-800"
+              }`}
+            >
+              <span>{tab.label}</span>
+              <span className="ml-1.5 text-[11px] font-medium text-gray-400">{tab.count}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* MOBILE COMPANY CARDS (< md) */}
+      <section className="space-y-3 md:hidden">
+        {mobileDisplayedCompanies.length === 0 ? (
+          <div className="rounded-2xl border border-gray-200/80 bg-white p-8 text-center text-xs text-gray-400">
+            Tidak ada perusahaan mitra yang sesuai filter.
+          </div>
+        ) : (
+          mobileDisplayedCompanies.map((comp) => (
+            <div
+              key={comp.id}
+              onClick={() => setDetailCompany(comp)}
+              className="cursor-pointer rounded-2xl border border-gray-200/80 bg-white p-4 shadow-2xs transition hover:border-[#1B5E3A]/40"
+            >
+              <div className="flex items-start justify-between gap-2.5">
+                <div className="flex items-start gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1B5E3A]/10 text-sm font-extrabold text-[#1B5E3A]">
+                    {getCompanyInitial(comp.nama)}
+                  </div>
+                  <div>
+                    <p className="text-xs font-bold text-[#111827]">{comp.nama}</p>
+                    <p className="mt-0.5 text-[11px] text-gray-400">
+                      {comp.bidang_usaha} · {comp.wilayah}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${modePillStyle(
+                      comp.mode_kerja || "WFO"
+                    )}`}
+                  >
+                    {comp.mode_kerja || "WFO"} •
+                  </span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      comp.is_active
+                        ? "bg-[#1B5E3A]/10 text-[#1B5E3A]"
+                        : "bg-amber-50 text-amber-700"
+                    }`}
+                  >
+                    {comp.is_active ? "Aktif •" : "Belum Aktif •"}
+                  </span>
+                </div>
+              </div>
+
+              <div className="mt-3 space-y-1 text-[11px] text-gray-500">
+                <p className="flex items-center gap-1.5">
+                  <MapPin className="h-3.5 w-3.5 shrink-0 text-gray-400" />
+                  <span className="truncate">{comp.alamat}</span>
+                </p>
+                <p className="flex items-center gap-1.5">
+                  <Mail className="h-3.5 w-3.5 shrink-0 text-gray-400" />
+                  <span className="truncate">
+                    {[comp.email, comp.no_telp].filter(Boolean).join(" • ") || "-"}
+                  </span>
+                </p>
+              </div>
+
+              {/* Inner Info Box */}
+              <div className="mt-3 grid grid-cols-2 gap-3 rounded-xl bg-[#F6F7F5] p-3 text-[11px]">
+                <div>
+                  <p className="text-gray-400">Jam Kerja</p>
+                  <p className="mt-0.5 font-bold text-[#111827]">
+                    {formatTimeDot(comp.jam_masuk)} – {formatTimeDot(comp.jam_pulang)} WIB
+                  </p>
+                </div>
+                <div className="border-l border-gray-200/80 pl-3">
+                  <p className="text-gray-400">Geofencing</p>
+                  <p className="mt-0.5 font-bold text-[#111827]">
+                    {comp.hasGeofence ? `Radius ${comp.radius_absensi} m` : "Belum disetel"}
+                  </p>
+                </div>
+              </div>
+
+              {/* Footer */}
+              <div
+                className="mt-3 flex items-center justify-between gap-2 pt-1"
+                onClick={(e) => e.stopPropagation()}
               >
-                {tab.label}
-              </button>
-            ))}
+                <div className="flex items-center gap-2">
+                  <UserCheck
+                    className={`h-4 w-4 shrink-0 ${
+                      comp.primaryAccount ? "text-[#1B5E3A]" : "text-amber-500"
+                    }`}
+                  />
+                  <div>
+                    <p
+                      className={`text-xs font-bold ${
+                        comp.primaryAccount ? "text-[#111827]" : "text-amber-600"
+                      }`}
+                    >
+                      {comp.primaryAccount ? comp.primaryAccount.name : "Belum ada akun"}
+                    </p>
+                    <p className="text-[11px] text-gray-400">
+                      {comp.activeStudentCount} siswa aktif
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => openAccountModal(comp)}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-[11px] font-bold text-[#111827] hover:bg-gray-50"
+                >
+                  <KeyRound className="h-3 w-3 text-[#1B5E3A]" />
+                  <span>{comp.primaryAccount ? "Kelola Akun" : "Buat Akun"}</span>
+                </button>
+              </div>
+            </div>
+          ))
+        )}
+
+        {filteredCompanies.length > 3 && !showAllMobile && (
+          <button
+            type="button"
+            onClick={() => setShowAllMobile(true)}
+            className="w-full rounded-2xl border border-gray-200 bg-white py-3 text-center text-xs font-bold text-[#111827] hover:bg-gray-50"
+          >
+            Lihat semua {filteredCompanies.length} perusahaan
+          </button>
+        )}
+      </section>
+
+      {/* 3. TABLET & DESKTOP MAIN SECTION (>= md) */}
+      <section className="hidden md:block rounded-2xl border border-gray-200/80 bg-white p-5 sm:p-6">
+        {/* Filter Toolbar */}
+        <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4 border-b border-gray-100 pb-4">
+          {/* Mode Tabs */}
+          <div className="flex items-center gap-6">
+            {[
+              { key: "all", label: "Semua Mitra", count: stats.total },
+              { key: "WFO", label: "WFO", count: stats.wfo },
+              { key: "Hybrid", label: "Hybrid", count: stats.hybrid },
+              { key: "WFH", label: "WFH", count: stats.wfh },
+            ].map((tab) => {
+              const active = modeFilter === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setModeFilter(tab.key)}
+                  className={`relative cursor-pointer pb-2 text-xs font-bold transition ${
+                    active ? "text-[#1B5E3A]" : "text-gray-500 hover:text-gray-800"
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  <span
+                    className={`ml-1.5 rounded-md px-1.5 py-0.5 text-[11px] ${
+                      active ? "bg-[#1B5E3A]/10 text-[#1B5E3A]" : "bg-gray-100 text-gray-500"
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                  {active && (
+                    <span className="absolute inset-x-0 -bottom-[17px] h-[2px] bg-[#1B5E3A]" />
+                  )}
+                </button>
+              );
+            })}
           </div>
 
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <SelectField value={statusFilter} onChange={setStatusFilter} className="w-full sm:w-48" options={[{value:"all",label:"Semua Status"},{value:"active",label:"Aktif"},{value:"inactive",label:"Nonaktif"}]} />
-
-            <div className="relative">
-              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+          {/* Right Dropdowns & Search */}
+          <div className="flex flex-wrap items-center gap-2.5">
+            {/* Tablet Search Input */}
+            <div className="relative flex-1 xl:hidden">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cari nama perusahaan, bidang, alamat..."
-                className="w-full rounded-xl border border-slate-200 py-2 pr-3 pl-8 text-xs text-slate-700 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none sm:w-64"
+                placeholder="Cari perusahaan atau bidang"
+                className="w-full rounded-xl border border-gray-200 bg-white py-2 pr-3 pl-9 text-xs text-gray-700 placeholder:text-gray-400 focus:border-[#1B5E3A] focus:outline-none"
+              />
+            </div>
+
+            <div className="relative">
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="appearance-none rounded-xl border border-gray-200 bg-white py-2 pr-8 pl-3.5 text-xs font-semibold text-gray-700 focus:border-[#1B5E3A] focus:outline-none"
+              >
+                <option value="all">Semua Status</option>
+                <option value="active">Aktif</option>
+                <option value="inactive">Belum Aktif / Nonaktif</option>
+              </select>
+              <ChevronDown className="pointer-events-none absolute top-1/2 right-2.5 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
+            </div>
+
+            <div className="relative">
+              <MapPin className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
+              <select
+                value={wilayahFilter}
+                onChange={(e) => setWilayahFilter(e.target.value)}
+                className="appearance-none rounded-xl border border-gray-200 bg-white py-2 pr-8 pl-8 text-xs font-semibold text-gray-700 focus:border-[#1B5E3A] focus:outline-none"
+              >
+                <option value="all">Semua Wilayah</option>
+                {wilayahOptions.map((w) => (
+                  <option key={w} value={w}>
+                    {w}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="pointer-events-none absolute top-1/2 right-2.5 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
+            </div>
+
+            {/* Desktop Search Input */}
+            <div className="relative hidden xl:block">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Cari DUDI"
+                className="w-48 rounded-xl border border-gray-200 bg-[#F6F7F5] py-2 pr-3 pl-9 text-xs text-gray-700 placeholder:text-gray-400 focus:border-[#1B5E3A] focus:bg-white focus:outline-none"
               />
             </div>
           </div>
         </div>
 
+        {/* Company Cards Grid: 2 Columns on Desktop (xl), 1 Column on Tablet (md) */}
         {filteredCompanies.length === 0 ? (
-          <div className="mt-6 rounded-2xl border border-dashed border-slate-200 py-12 text-center text-xs text-slate-400">
+          <div className="mt-5 rounded-2xl border border-dashed border-gray-200 py-14 text-center text-xs text-gray-400">
             Tidak ada perusahaan mitra yang sesuai dengan filter saat ini.
           </div>
         ) : (
           <div className="mt-5 grid grid-cols-1 gap-4 xl:grid-cols-2">
             {filteredCompanies.map((comp) => {
-              const mentors = mentorsByCompany[Number(comp.id)] || [];
-              const activeMentors = mentors.filter((m) => m.is_active);
-              const activeStudents = activeStudentsByCompany[Number(comp.id)] || 0;
               const mapsUrl = `https://www.google.com/maps?q=${comp.latitude},${comp.longitude}`;
-
               return (
                 <div
                   key={comp.id}
-                  className="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-slate-50/40 p-5 transition hover:border-slate-300"
+                  className="flex flex-col justify-between rounded-2xl border border-gray-200/80 bg-white p-5 transition hover:border-[#1B5E3A]/40"
                 >
                   <div>
-                    {/* Top Bar */}
+                    {/* Card Header */}
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-start gap-3">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-slate-900 text-white">
-                          <Building2 className="h-5 w-5" />
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1B5E3A]/10 text-sm font-extrabold text-[#1B5E3A]">
+                          {getCompanyInitial(comp.nama)}
                         </div>
                         <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <h2 className="text-sm font-bold text-slate-900">{comp.nama}</h2>
-                            <span
-                              className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
-                                MODE_BADGE[comp.mode_kerja] || MODE_BADGE.WFO
-                              }`}
-                            >
-                              {comp.mode_kerja}
-                            </span>
-                            <span
-                              className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
-                                comp.is_active
-                                  ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                                  : "border-rose-200 bg-rose-50 text-rose-700"
-                              }`}
-                            >
-                              {comp.is_active ? "Aktif" : "Nonaktif"}
-                            </span>
-                          </div>
-                          <p className="mt-0.5 text-[11px] font-medium text-slate-500">
-                            {comp.bidang_usaha}
+                          <h2 className="text-sm font-bold text-[#111827]">{comp.nama}</h2>
+                          <p className="mt-0.5 text-[11px] text-gray-400">
+                            {comp.bidang_usaha} · {comp.wilayah}
                           </p>
                         </div>
                       </div>
+
+                      <div
+                        className="relative flex shrink-0 items-center gap-1.5"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${modePillStyle(
+                            comp.mode_kerja || "WFO"
+                          )}`}
+                        >
+                          {comp.mode_kerja || "WFO"} •
+                        </span>
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                            comp.is_active
+                              ? "bg-[#1B5E3A]/10 text-[#1B5E3A]"
+                              : "bg-amber-50 text-amber-700"
+                          }`}
+                        >
+                          {comp.is_active ? "Aktif •" : "Belum Aktif •"}
+                        </span>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setOpenMenuId((prev) => (prev === comp.id ? null : comp.id))
+                          }
+                          aria-label="Menu opsi perusahaan"
+                          className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-gray-400 transition hover:bg-gray-100 hover:text-gray-700"
+                        >
+                          <MoreVertical className="h-4 w-4" />
+                        </button>
+
+                        {openMenuId === comp.id && (
+                          <div className="absolute top-8 right-0 z-30 w-44 rounded-xl border border-gray-200 bg-white p-1 text-left text-xs shadow-lg">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setOpenMenuId(null);
+                                openEditCompany(comp);
+                              }}
+                              className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 font-medium text-gray-700 hover:bg-gray-50"
+                            >
+                              <Pencil className="h-3.5 w-3.5 text-gray-400" />
+                              <span>Edit Jadwal & GPS</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setOpenMenuId(null);
+                                handleToggleCompanyActive(comp);
+                              }}
+                              className={`flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 font-medium ${
+                                comp.is_active
+                                  ? "text-rose-600 hover:bg-rose-50"
+                                  : "text-[#1B5E3A] hover:bg-[#1B5E3A]/8"
+                              }`}
+                            >
+                              <Power className="h-3.5 w-3.5" />
+                              <span>{comp.is_active ? "Nonaktifkan Mitra" : "Aktifkan Mitra"}</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </div>
 
-                    <p className="mt-3 text-xs text-slate-600">{comp.alamat}</p>
-                    {(comp.email || comp.no_telp) && (
-                      <p className="mt-1 text-[11px] text-slate-400">
-                        {[comp.email, comp.no_telp].filter(Boolean).join(" • ")}
+                    {/* Address & Contact */}
+                    <div className="mt-3 space-y-1.5 text-xs text-gray-500">
+                      <p className="flex items-center gap-2">
+                        <MapPin className="h-3.5 w-3.5 shrink-0 text-gray-400" />
+                        <span>{comp.alamat}</span>
                       </p>
-                    )}
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-gray-400">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Mail className="h-3.5 w-3.5 shrink-0" />
+                          {comp.email || "-"}
+                        </span>
+                        <span className="inline-flex items-center gap-1.5">
+                          <Phone className="h-3.5 w-3.5 shrink-0" />
+                          {comp.no_telp || "-"}
+                        </span>
+                      </div>
+                    </div>
 
-                    {/* Jadwal & Geofencing Info Grid */}
-                    <div className="mt-4 grid grid-cols-1 gap-2.5 rounded-2xl border border-slate-200/80 bg-white p-3.5 text-xs sm:grid-cols-2">
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500">
-                          <Clock className="h-3.5 w-3.5 text-indigo-600" />
+                    {/* Inner Box: Jam Kerja & Geofencing Kantor */}
+                    <div className="mt-3.5 grid grid-cols-2 gap-4 rounded-xl bg-[#F6F7F5] p-3.5 text-xs">
+                      <div>
+                        <p className="text-[11px] font-medium text-gray-400">
                           Jam Kerja & Toleransi
-                        </div>
-                        <p className="font-bold text-slate-900">
-                          {comp.jam_masuk} – {comp.jam_pulang} WIB
                         </p>
-                        <p className="text-[11px] text-slate-500">
-                          Toleransi terlambat: <span className="font-semibold">{comp.toleransi_telat} menit</span>
+                        <p className="mt-1 font-bold text-[#111827]">
+                          {formatTimeDot(comp.jam_masuk)} – {formatTimeDot(comp.jam_pulang)} WIB
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-gray-400">
+                          Toleransi {comp.toleransi_telat ?? 15} menit
                         </p>
                       </div>
 
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500">
-                          <MapPin className="h-3.5 w-3.5 text-rose-600" />
-                          Geofencing GPS Kantor
-                        </div>
-                        <p className="font-mono text-[11px] font-semibold text-slate-800">
-                          {comp.latitude}, {comp.longitude}
+                      <div className="border-l border-gray-200/80 pl-4">
+                        <p className="text-[11px] font-medium text-gray-400">Geofencing Kantor</p>
+                        <p className="mt-1 font-bold text-[#111827]">
+                          {comp.hasGeofence ? `Radius ${comp.radius_absensi} m` : "Belum disetel"}
                         </p>
-                        <div className="flex items-center gap-2 text-[11px] text-slate-500">
-                          <span>
-                            Radius: <strong className="text-slate-800">{comp.radius_absensi}m</strong>
-                          </span>
+                        {comp.hasGeofence ? (
                           <a
                             href={mapsUrl}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex items-center gap-0.5 font-semibold text-sky-600 hover:underline"
+                            className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-semibold text-gray-500 hover:text-[#1B5E3A] hover:underline"
                           >
-                            Peta <ExternalLink className="h-3 w-3" />
+                            <MapPin className="h-3 w-3" />
+                            <span>Lihat peta</span>
                           </a>
-                        </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => openEditCompany(comp)}
+                            className="mt-0.5 inline-flex cursor-pointer items-center gap-1 text-[11px] font-semibold text-[#1B5E3A] hover:underline"
+                          >
+                            <MapPin className="h-3 w-3" />
+                            <span>Atur radius</span>
+                          </button>
+                        )}
                       </div>
                     </div>
 
-                    {/* Hari Kerja Pills */}
+                    {/* Hari Kerja */}
                     <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                      <span className="mr-1 text-[11px] font-medium text-slate-500">Hari Kerja:</span>
-                      {HARI_OPTIONS.map((hari) => {
+                      <span className="mr-1 text-[11px] text-gray-400">Hari kerja</span>
+                      {DISPLAY_DAYS.map((hari) => {
                         const active = (comp.hari_kerja || []).includes(hari);
                         return (
                           <span
                             key={hari}
-                            className={`rounded-lg px-2 py-0.5 text-[10px] font-semibold ${
+                            className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${
                               active
-                                ? "bg-slate-800 text-white"
-                                : "bg-slate-100 text-slate-400 line-through"
+                                ? "bg-gray-100 text-gray-700"
+                                : "bg-gray-50 text-gray-300"
                             }`}
                           >
                             {hari.slice(0, 3)}
@@ -591,168 +1074,78 @@ const companyMap = useMemo(() => {
                         );
                       })}
                     </div>
-
-                    {/* Relasi Mentor & Siswa */}
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 pt-3 text-[11px]">
-                      <div className="flex items-center gap-1.5 text-slate-600">
-                        <Users className="h-3.5 w-3.5 text-sky-600" />
-                        <span>
-                          <strong className="text-slate-900">{activeMentors.length}</strong> Mentor Aktif
-                          {activeMentors.length > 0 && (
-                            <span className="text-slate-400">
-                              {" "}
-                              ({activeMentors.map((m) => m.name).join(", ")})
-                            </span>
-                          )}
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setStudentListModalCompany(comp)}
-                        title="Klik untuk melihat daftar siswa PKL aktif"
-                        className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 font-semibold text-emerald-700 transition hover:bg-emerald-100 hover:underline"
-                      >
-                        {activeStudents} Siswa PKL Aktif
-                      </button>
-                    </div>
                   </div>
 
-                  {/* Footer Actions */}
-                  <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-slate-200/70 pt-3">
+                  {/* Card Footer: Akun DUDI & Siswa PKL + Action Buttons */}
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-3.5">
                     <button
                       type="button"
-                      onClick={() => openAddHoliday(comp.id)}
-                      className="inline-flex items-center gap-1 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-1.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-100"
+                      onClick={() => setDetailCompany(comp)}
+                      className="flex cursor-pointer items-center gap-2.5 text-left"
                     >
-                      <CalendarOff className="h-3 w-3" />
-                      Libur Lokal
+                      <UserCheck
+                        className={`h-4 w-4 shrink-0 ${
+                          comp.primaryAccount ? "text-[#1B5E3A]" : "text-amber-500"
+                        }`}
+                      />
+                      <div>
+                        <p
+                          className={`text-xs font-bold ${
+                            comp.primaryAccount ? "text-[#111827]" : "text-amber-600"
+                          }`}
+                        >
+                          {comp.primaryAccount ? comp.primaryAccount.name : "Belum ada akun DUDI"}
+                        </p>
+                        <p className="text-[11px] text-gray-400">
+                          {comp.activeStudentCount} siswa PKL aktif
+                        </p>
+                      </div>
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => openEditCompany(comp)}
-                      className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
-                    >
-                      <Pencil className="h-3 w-3" />
-                      Edit Jadwal & GPS
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleToggleCompanyActive(comp)}
-                      className={`inline-flex items-center gap-1 rounded-xl border px-3 py-1.5 text-[11px] font-semibold ${
-                        comp.is_active
-                          ? "border-rose-200 bg-rose-50/70 text-rose-700 hover:bg-rose-100"
-                          : "border-emerald-200 bg-emerald-50/70 text-emerald-700 hover:bg-emerald-100"
-                      }`}
-                    >
-                      <Power className="h-3 w-3" />
-                      {comp.is_active ? "Nonaktifkan" : "Aktifkan"}
-                    </button>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openAccountModal(comp)}
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-[11px] font-bold text-[#111827] transition hover:bg-gray-50 active:scale-95"
+                      >
+                        <KeyRound className="h-3 w-3 text-[#1B5E3A]" />
+                        <span>{comp.primaryAccount ? "Kelola Akun" : "Buat Akun DUDI"}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDetailCompany(comp)}
+                        className="inline-flex cursor-pointer items-center rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-[11px] font-bold text-gray-600 transition hover:bg-gray-50 active:scale-95"
+                      >
+                        Detail
+                      </button>
+                    </div>
                   </div>
                 </div>
               );
             })}
           </div>
         )}
-      </div>
+      </section>
 
-      {/* Kalender Hari Libur Nasional & Libur Lokal Kantor */}
-      <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xs">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
-              <Calendar className="h-4 w-4 text-amber-600" />
-              Kalender Hari Libur Nasional & Libur Lokal Kantor
-            </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Tanggal libur mengecualikan siswa dari perhitungan Auto-Alpha pukul 23:59 pada kantor terkait.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => openAddHoliday("")}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Tambah Tanggal Libur
-          </button>
-        </div>
-
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full border-collapse text-left text-xs">
-            <thead>
-              <tr className="border-b border-slate-200 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
-                <th className="py-2.5 pr-4">Tanggal</th>
-                <th className="px-3 py-2.5">Cakupan Perusahaan</th>
-                <th className="px-3 py-2.5">Keterangan Libur</th>
-                <th className="py-2.5 pl-3 text-right">Aksi</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {(state.hariLiburs || []).length === 0 ? (
-                <tr>
-                  <td colSpan={4} className="py-8 text-center text-xs text-slate-400">
-                    Belum ada tanggal libur yang terdaftar.
-                  </td>
-                </tr>
-              ) : (
-                (state.hariLiburs || []).map((libur) => {
-                  const targetComp = libur.perusahaan_id
-                    ? companyMap[Number(libur.perusahaan_id)]
-                    : null;
-                  return (
-                    <tr key={libur.id} className="hover:bg-slate-50/70">
-                      <td className="py-3 pr-4 font-mono font-semibold text-slate-900">
-                        {libur.tanggal}
-                      </td>
-                      <td className="px-3 py-3">
-                        {targetComp ? (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700">
-                            <Building2 className="h-3 w-3" />
-                            {targetComp.nama}
-                          </span>
-                        ) : (
-                          <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
-                            Nasional / Semua Kantor
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-3 py-3 text-slate-700">{libur.keterangan}</td>
-                      <td className="py-3 pl-3 text-right">
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteHoliday(libur)}
-                          className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50/70 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100"
-                        >
-                          <Trash2 className="h-3 w-3" />
-                          Hapus
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* Modal Tambah / Edit Perusahaan */}
+      {/* MODAL TAMBAH / EDIT PERUSAHAAN & JADWAL */}
       {companyModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-slate-200 bg-white p-6 shadow-xl">
-            <div className="flex items-start justify-between border-b border-slate-100 pb-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-gray-200 bg-white p-6 shadow-xl">
+            <div className="flex items-start justify-between border-b border-gray-100 pb-4">
               <div>
-                <h2 className="text-base font-bold text-slate-900">
-                  {editingCompany ? "Edit Perusahaan & Jadwal Kerja" : "Tambah Perusahaan Mitra (DUDI)"}
+                <h2 className="text-base font-bold text-[#111827]">
+                  {editingCompany
+                    ? "Edit Perusahaan & Jadwal Kerja"
+                    : "Tambah Perusahaan Mitra (DUDI)"}
                 </h2>
-                <p className="mt-0.5 text-xs text-slate-500">
+                <p className="mt-0.5 text-xs text-gray-500">
                   Konfigurasi titik koordinat GPS geofencing, radius absensi, mode kerja, dan jam operasional.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setCompanyModalOpen(false)}
-                className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                className="cursor-pointer rounded-xl p-1.5 text-gray-400 hover:bg-gray-100"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -760,102 +1153,114 @@ const companyMap = useMemo(() => {
 
             <form onSubmit={handleSaveCompany} className="mt-4 space-y-4 text-xs">
               {companyError && (
-                <div className="rounded-2xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 font-medium text-rose-700">
+                <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 font-medium text-rose-700">
                   {companyError}
                 </div>
               )}
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block font-semibold text-slate-700">Nama Perusahaan *</label>
+                  <label className="mb-1 block font-semibold text-gray-700">Nama Perusahaan *</label>
                   <input
                     type="text"
                     value={companyForm.nama}
                     onChange={(e) => setCompanyForm({ ...companyForm, nama: e.target.value })}
-                    placeholder="PT Contoh Teknologi Nusantara"
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800"
+                    placeholder="PT Telkom Indonesia"
+                    className="w-full rounded-xl border border-gray-200 px-3 py-2 text-gray-800"
                     required
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block font-semibold text-slate-700">Bidang Usaha</label>
+                  <label className="mb-1 block font-semibold text-gray-700">Bidang Usaha</label>
                   <input
                     type="text"
                     value={companyForm.bidang_usaha}
-                    onChange={(e) => setCompanyForm({ ...companyForm, bidang_usaha: e.target.value })}
-                    placeholder="Software House & IT Consultant"
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800"
+                    onChange={(e) =>
+                      setCompanyForm({ ...companyForm, bidang_usaha: e.target.value })
+                    }
+                    placeholder="Teknologi & Telekomunikasi"
+                    className="w-full rounded-xl border border-gray-200 px-3 py-2 text-gray-800"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="mb-1 block font-semibold text-slate-700">Alamat Lengkap Kantor *</label>
+                <label className="mb-1 block font-semibold text-gray-700">
+                  Alamat Lengkap Kantor *
+                </label>
                 <input
                   type="text"
                   value={companyForm.alamat}
                   onChange={(e) => setCompanyForm({ ...companyForm, alamat: e.target.value })}
-                  placeholder="Jl. Jend. Sudirman No. 188, Pekanbaru"
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800"
+                  placeholder="Jl. Letjen S. Parman No. 12, Jakarta Barat"
+                  className="w-full rounded-xl border border-gray-200 px-3 py-2 text-gray-800"
                   required
                 />
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block font-semibold text-slate-700">Email Perusahaan</label>
+                  <label className="mb-1 block font-semibold text-gray-700">Email Perusahaan</label>
                   <input
                     type="email"
                     value={companyForm.email}
                     onChange={(e) => setCompanyForm({ ...companyForm, email: e.target.value })}
-                    placeholder="hr@perusahaan.co.id"
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800"
+                    placeholder="hrd@perusahaan.co.id"
+                    className="w-full rounded-xl border border-gray-200 px-3 py-2 text-gray-800"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block font-semibold text-slate-700">No. Telepon Kantor</label>
+                  <label className="mb-1 block font-semibold text-gray-700">No. Telepon Kantor</label>
                   <input
                     type="text"
                     value={companyForm.no_telp}
                     onChange={(e) => setCompanyForm({ ...companyForm, no_telp: e.target.value })}
-                    placeholder="0761-889900"
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800"
+                    placeholder="021-555-0198"
+                    className="w-full rounded-xl border border-gray-200 px-3 py-2 text-gray-800"
                   />
                 </div>
               </div>
 
-              {/* Jadwal & Mode Kerja Dinamis */}
-              <div className="space-y-3 rounded-2xl border border-indigo-100 bg-indigo-50/40 p-4">
-                <p className="font-bold text-slate-800">Jadwal & Mode Kerja Dinamis</p>
+              <div className="space-y-3 rounded-2xl border border-[#1B5E3A]/15 bg-[#F6F7F5] p-4">
+                <p className="font-bold text-[#111827]">Jadwal & Mode Kerja Dinamis</p>
 
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   <div>
-                    <label className="mb-1 block font-semibold text-slate-700">Mode Kerja</label>
-                    <SelectField value={companyForm.mode_kerja} onChange={(v)=>setCompanyForm({...companyForm,mode_kerja:v})} options={[{value:"WFO",label:"WFO"},{value:"Hybrid",label:"Hybrid"},{value:"WFH",label:"WFH"}]} />
+                    <label className="mb-1 block font-semibold text-gray-700">Mode Kerja</label>
+                    <SelectField
+                      value={companyForm.mode_kerja}
+                      onChange={(v) => setCompanyForm({ ...companyForm, mode_kerja: v })}
+                      options={[
+                        { value: "WFO", label: "WFO" },
+                        { value: "Hybrid", label: "Hybrid" },
+                        { value: "WFH", label: "WFH" },
+                      ]}
+                    />
                   </div>
-
                   <div>
-                    <label className="mb-1 block font-semibold text-slate-700">Jam Masuk</label>
+                    <label className="mb-1 block font-semibold text-gray-700">Jam Masuk</label>
                     <input
                       type="time"
                       value={companyForm.jam_masuk}
-                      onChange={(e) => setCompanyForm({ ...companyForm, jam_masuk: e.target.value })}
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-800"
+                      onChange={(e) =>
+                        setCompanyForm({ ...companyForm, jam_masuk: e.target.value })
+                      }
+                      className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-gray-800"
                     />
                   </div>
-
                   <div>
-                    <label className="mb-1 block font-semibold text-slate-700">Jam Pulang</label>
+                    <label className="mb-1 block font-semibold text-gray-700">Jam Pulang</label>
                     <input
                       type="time"
                       value={companyForm.jam_pulang}
-                      onChange={(e) => setCompanyForm({ ...companyForm, jam_pulang: e.target.value })}
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-800"
+                      onChange={(e) =>
+                        setCompanyForm({ ...companyForm, jam_pulang: e.target.value })
+                      }
+                      className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-gray-800"
                     />
                   </div>
-
                   <div>
-                    <label className="mb-1 block font-semibold text-slate-700">Toleransi (Menit)</label>
+                    <label className="mb-1 block font-semibold text-gray-700">Toleransi (Menit)</label>
                     <input
                       type="number"
                       min={0}
@@ -864,13 +1269,13 @@ const companyMap = useMemo(() => {
                       onChange={(e) =>
                         setCompanyForm({ ...companyForm, toleransi_telat: e.target.value })
                       }
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-800"
+                      className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-gray-800"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="mb-1.5 block font-semibold text-slate-700">Hari Kerja Aktif *</label>
+                  <label className="mb-1.5 block font-semibold text-gray-700">Hari Kerja Aktif *</label>
                   <div className="flex flex-wrap gap-1.5">
                     {HARI_OPTIONS.map((hari) => {
                       const selected = companyForm.hari_kerja.includes(hari);
@@ -879,10 +1284,10 @@ const companyMap = useMemo(() => {
                           key={hari}
                           type="button"
                           onClick={() => toggleHariKerja(hari)}
-                          className={`rounded-xl border px-3 py-1.5 text-[11px] font-semibold transition ${
+                          className={`cursor-pointer rounded-xl border px-3 py-1.5 text-[11px] font-semibold transition ${
                             selected
-                              ? "border-slate-900 bg-slate-900 text-white"
-                              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                              ? "border-[#1B5E3A] bg-[#1B5E3A] text-white"
+                              : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
                           }`}
                         >
                           {hari}
@@ -894,200 +1299,330 @@ const companyMap = useMemo(() => {
               </div>
 
               <CompanyLocationPicker
-            latitude={companyForm.latitude}
-            longitude={companyForm.longitude}
-            radius={companyForm.radius_absensi}
-            onChangeCoords={(lat, lng) =>
-              setCompanyForm((prev) => ({ ...prev, latitude: lat, longitude: lng }))
-            }
-            onChangeRadius={(val) =>
-              setCompanyForm((prev) => ({ ...prev, radius_absensi: val }))
-            }
-          />
+                latitude={companyForm.latitude}
+                longitude={companyForm.longitude}
+                radius={companyForm.radius_absensi}
+                onChangeCoords={(lat, lng) =>
+                  setCompanyForm((prev) => ({ ...prev, latitude: lat, longitude: lng }))
+                }
+                onChangeRadius={(val) =>
+                  setCompanyForm((prev) => ({ ...prev, radius_absensi: val }))
+                }
+              />
 
-          <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-4">
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={() => setCompanyModalOpen(false)}
-              className="rounded-xl border border-slate-200 bg-white px-4 py-2 font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
-            >
-              Batal
-            </button>
-            <button
-              type="submit"
-              disabled={submitting}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              {submitting
-                ? "Menyimpan..."
-                : editingCompany
-                ? "Simpan Pengaturan"
-                : "Simpan Perusahaan"}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  )}
-
-
-
-      {/* Modal Tambah Hari Libur */}
-      {holidayModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-xl">
-            <div className="flex items-start justify-between border-b border-slate-100 pb-3">
-              <div>
-                <h2 className="text-base font-bold text-slate-900">Tambah Tanggal Hari Libur</h2>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Mendukung hari libur nasional maupun libur lokal khusus perusahaan tertentu.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setHolidayModalOpen(false)}
-                className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveHoliday} className="mt-4 space-y-4 text-xs">
-              {holidayError && (
-                <div className="rounded-2xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 font-medium text-rose-700">
-                  {holidayError}
-                </div>
-              )}
-
-              <div>
-                <label className="mb-1 block font-semibold text-slate-700">Cakupan Perusahaan</label>
-                <SelectField value={holidayForm.perusahaan_id} onChange={(v)=>setHolidayForm({...holidayForm,perusahaan_id:v})} options={[{value:"",label:"Nasional / Berlaku untuk Semua Perusahaan"},...(state.perusahaans||[]).map((c)=>({value:String(c.id),label:`Libur Lokal: ${c.nama}`}))]} />
-              </div>
-
-              <div>
-                <label className="mb-1 block font-semibold text-slate-700">Tanggal Libur *</label>
-                <input
-                  type="date"
-                  value={holidayForm.tanggal}
-                  onChange={(e) => setHolidayForm({ ...holidayForm, tanggal: e.target.value })}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block font-semibold text-slate-700">Keterangan *</label>
-                <input
-                  type="text"
-                  value={holidayForm.keterangan}
-                  onChange={(e) => setHolidayForm({ ...holidayForm, keterangan: e.target.value })}
-                  placeholder="Contoh: Cuti Bersama Kantor / HUT Perusahaan"
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800"
-                  required
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-4">
+              <div className="flex items-center justify-end gap-2 border-t border-gray-100 pt-4">
                 <button
                   type="button"
-                  onClick={() => setHolidayModalOpen(false)}
-                  className="rounded-xl border border-slate-200 bg-white px-4 py-2 font-semibold text-slate-600 hover:bg-slate-50"
+                  disabled={submitting}
+                  onClick={() => setCompanyModalOpen(false)}
+                  className="cursor-pointer rounded-xl border border-gray-200 bg-white px-4 py-2 font-semibold text-gray-600 hover:bg-gray-50"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-slate-900 px-4 py-2 font-semibold text-white hover:bg-slate-800"
+                  disabled={submitting}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#1B5E3A] px-4 py-2 font-bold text-white hover:bg-[#154A2E] disabled:opacity-50"
                 >
-                  Simpan Hari Libur
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>
+                    {submitting
+                      ? "Menyimpan..."
+                      : editingCompany
+                      ? "Simpan Pengaturan"
+                      : "Simpan Perusahaan"}
+                  </span>
                 </button>
               </div>
             </form>
           </div>
         </div>
       )}
-      {studentListModalCompany && (() => {
-        const list = activePlacementsByCompany[Number(studentListModalCompany.id)] || [];
-        return (
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
-            onClick={() => setStudentListModalCompany(null)}
-          >
-            <div
-              className="w-full max-w-xl rounded-3xl border border-slate-200 bg-white p-6 shadow-xl"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
-                <div>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
-                    <Users className="h-3.5 w-3.5" />
-                    {list.length} Siswa PKL Aktif
-                  </span>
-                  <h3 className="mt-1.5 text-base font-bold text-slate-900">
-                    {studentListModalCompany.nama}
-                  </h3>
-                  <p className="text-xs text-slate-500">
-                    Daftar siswa yang sedang aktif melaksanakan PKL di perusahaan mitra ini.
-                  </p>
+
+      {/* MODAL KELOLA / BUAT AKUN LOGIN DUDI (1 PERUSAHAAN = 1 AKUN) */}
+      {accountModalCompany && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-6 shadow-xl">
+            <div className="flex items-start justify-between border-b border-gray-100 pb-3">
+              <div>
+                <h2 className="text-base font-bold text-[#111827]">
+                  {accountModalCompany.primaryAccount
+                    ? "Kelola Akun Login DUDI"
+                    : "Buat Akun Login DUDI"}
+                </h2>
+                <p className="mt-0.5 text-xs text-gray-500">
+                  {accountModalCompany.nama} · 1 akun untuk memantau seluruh siswa PKL di kantor ini.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAccountModalCompany(null)}
+                className="cursor-pointer rounded-lg p-1 text-gray-400 hover:bg-gray-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {issuedCredential && (
+              <div className="mt-4 rounded-xl border border-[#1B5E3A]/30 bg-[#1B5E3A]/8 p-3.5 text-xs">
+                <p className="font-bold text-[#0D3B22]">
+                  Kredensial Akun DUDI Siap Dibagikan
+                </p>
+                <p className="mt-1 text-gray-700">
+                  Email: <strong className="font-mono">{issuedCredential.email}</strong>
+                </p>
+                <p className="mt-0.5 text-gray-700">
+                  Sandi Sementara: <strong className="font-mono">{issuedCredential.password}</strong>
+                </p>
+              </div>
+            )}
+
+            <form onSubmit={handleSaveCompanyAccount} className="mt-4 space-y-3 text-xs">
+              {accountError && (
+                <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 font-medium text-rose-700">
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                  <span>{accountError}</span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setStudentListModalCompany(null)}
-                  className="rounded-xl border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-500 hover:bg-slate-50"
-                >
-                  Tutup
-                </button>
+              )}
+
+              <div>
+                <label className="mb-1 block font-semibold text-gray-700">
+                  Nama PIC / Pembimbing Industri *
+                </label>
+                <input
+                  type="text"
+                  value={accountForm.name}
+                  onChange={(e) => setAccountForm({ ...accountForm, name: e.target.value })}
+                  placeholder="Contoh: Suguru Geto (HRD / Pembimbing)"
+                  className="w-full rounded-xl border border-gray-200 px-3 py-2 text-gray-800"
+                  required
+                />
               </div>
 
-              <div className="mt-4 max-h-80 space-y-2.5 overflow-y-auto pr-1">
-                {list.length === 0 ? (
-                  <div className="rounded-2xl border border-dashed border-slate-200 py-8 text-center text-xs text-slate-400">
-                    Belum ada siswa PKL aktif yang ditempatkan di perusahaan ini.
-                  </div>
+              <div>
+                <label className="mb-1 block font-semibold text-gray-700">Email Login DUDI *</label>
+                <input
+                  type="email"
+                  value={accountForm.email}
+                  onChange={(e) => setAccountForm({ ...accountForm, email: e.target.value })}
+                  placeholder="hrd@perusahaan.co.id"
+                  className="w-full rounded-xl border border-gray-200 px-3 py-2 text-gray-800"
+                  required
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block font-semibold text-gray-700">No. WhatsApp / Telp</label>
+                  <input
+                    type="text"
+                    value={accountForm.no_telp}
+                    onChange={(e) => setAccountForm({ ...accountForm, no_telp: e.target.value })}
+                    placeholder="0812-xxxx-xxxx"
+                    className="w-full rounded-xl border border-gray-200 px-3 py-2 text-gray-800"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-semibold text-gray-700">Jabatan</label>
+                  <input
+                    type="text"
+                    value={accountForm.jabatan}
+                    onChange={(e) => setAccountForm({ ...accountForm, jabatan: e.target.value })}
+                    className="w-full rounded-xl border border-gray-200 px-3 py-2 text-gray-800"
+                  />
+                </div>
+              </div>
+
+              {!accountModalCompany.primaryAccount && (
+                <div>
+                  <label className="mb-1 block font-semibold text-gray-700">
+                    Sandi Awal (Opsional, otomatis jika kosong)
+                  </label>
+                  <input
+                    type="text"
+                    value={accountForm.password}
+                    onChange={(e) => setAccountForm({ ...accountForm, password: e.target.value })}
+                    placeholder="Contoh: DUDI@2026"
+                    className="w-full rounded-xl border border-gray-200 px-3 py-2 font-mono text-gray-800"
+                  />
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-3">
+                {accountModalCompany.primaryAccount ? (
+                  <button
+                    type="button"
+                    onClick={() => handleResetCompanyAccountPassword(accountModalCompany)}
+                    className="cursor-pointer rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 font-semibold text-amber-800 hover:bg-amber-100"
+                  >
+                    Reset Sandi
+                  </button>
                 ) : (
-                  list.map((item, idx) => (
-                    <div
-                      key={item.id || idx}
-                      className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-3.5 text-xs"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span />
+                )}
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setAccountModalCompany(null)}
+                    className="cursor-pointer rounded-xl border border-gray-200 px-4 py-2 font-semibold text-gray-600"
+                  >
+                    Tutup
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="cursor-pointer rounded-xl bg-[#1B5E3A] px-4 py-2 font-bold text-white hover:bg-[#154A2E] disabled:opacity-50"
+                  >
+                    {submitting
+                      ? "Menyimpan..."
+                      : accountModalCompany.primaryAccount
+                      ? "Simpan Perubahan"
+                      : "Buat Akun DUDI"}
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL DETAIL PERUSAHAAN & DAFTAR SISWA PKL */}
+      {detailCompany && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-gray-200 bg-white p-6 shadow-xl">
+            <div className="flex items-start justify-between border-b border-gray-100 pb-4">
+              <div className="flex items-start gap-3">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#1B5E3A]/10 text-base font-extrabold text-[#1B5E3A]">
+                  {getCompanyInitial(detailCompany.nama)}
+                </div>
+                <div>
+                  <h2 className="text-base font-bold text-[#111827]">{detailCompany.nama}</h2>
+                  <p className="mt-0.5 text-xs text-gray-500">
+                    {detailCompany.bidang_usaha} · {detailCompany.wilayah}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDetailCompany(null)}
+                className="cursor-pointer rounded-lg p-1.5 text-gray-400 hover:bg-gray-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-4 text-xs">
+              <div className="grid grid-cols-1 gap-3 rounded-xl bg-[#F6F7F5] p-4 sm:grid-cols-2">
+                <div>
+                  <p className="text-[11px] text-gray-400">Akun Login DUDI</p>
+                  <p className="mt-0.5 font-bold text-[#111827]">
+                    {detailCompany.primaryAccount?.name || "Belum dibuat"}
+                  </p>
+                  <p className="text-[11px] text-gray-500">
+                    {detailCompany.primaryAccount?.email || detailCompany.email || "-"}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11px] text-gray-400">Geofencing & Jam Kerja</p>
+                  <p className="mt-0.5 font-bold text-[#111827]">
+                    {formatTimeDot(detailCompany.jam_masuk)} –{" "}
+                    {formatTimeDot(detailCompany.jam_pulang)} WIB (Radius{" "}
+                    {detailCompany.radius_absensi} m)
+                  </p>
+                  <a
+                    href={`https://www.google.com/maps?q=${detailCompany.latitude},${detailCompany.longitude}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-0.5 inline-flex items-center gap-1 font-semibold text-[#1B5E3A] hover:underline"
+                  >
+                    Buka Koordinat di Google Maps <ExternalLink className="h-3 w-3" />
+                  </a>
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between pb-2">
+                  <h3 className="flex items-center gap-1.5 font-bold text-[#111827]">
+                    <Users className="h-4 w-4 text-[#1B5E3A]" />
+                    Siswa PKL Aktif ({detailCompany.activeStudentCount})
+                  </h3>
+                </div>
+
+                {(detailCompany.activePlacements || []).length === 0 ? (
+                  <p className="rounded-xl border border-dashed border-gray-200 py-6 text-center text-gray-400">
+                    Belum ada siswa PKL aktif di perusahaan ini.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-gray-100 rounded-xl border border-gray-200/80">
+                    {detailCompany.activePlacements.map((p) => (
+                      <div key={p.id} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
                         <div>
-                          <p className="font-bold text-slate-900">
-                            {item.siswa?.name || `Siswa #${item.siswa_id}`}
+                          <p className="font-bold text-[#111827]">
+                            {p.siswa?.name || `Siswa #${p.siswa_id}`}
                           </p>
-                          <p className="text-[11px] text-slate-500">
-                            NISN: {item.siswa?.nisn || "-"} • {item.siswa?.kelas || item.siswa?.jurusan || "-"}
+                          <p className="text-[11px] text-gray-400">
+                            {p.siswa?.kelas || "-"} · Pembimbing: {p.guru?.name || "-"}
                           </p>
                         </div>
-                        <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-slate-600 ring-1 ring-slate-200">
-                          Mulai: {item.tanggal_mulai || item.start_date || "-"}
+                        <span className="rounded-full bg-[#1B5E3A]/10 px-2.5 py-0.5 text-[10px] font-bold text-[#1B5E3A]">
+                          Aktif
                         </span>
                       </div>
-                      <div className="mt-2.5 grid grid-cols-1 gap-1.5 border-t border-slate-200/70 pt-2 text-[11px] text-slate-600 sm:grid-cols-2">
-                        <div>
-                          <span className="text-slate-400">Mentor Industri: </span>
-                          <strong className="font-semibold text-slate-800">
-                            {item.mentor?.name || "Belum ditentukan"}
-                          </strong>
-                        </div>
-                        <div>
-                          <span className="text-slate-400">Guru Pembimbing: </span>
-                          <strong className="font-semibold text-slate-800">
-                            {item.guru?.name || "-"}
-                          </strong>
-                        </div>
-                      </div>
-                    </div>
-                  ))
+                    ))}
+                  </div>
                 )}
+              </div>
+
+              <div className="flex flex-wrap justify-end gap-2 border-t border-gray-100 pt-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = detailCompany;
+                    setDetailCompany(null);
+                    openAccountModal(target);
+                  }}
+                  className="cursor-pointer rounded-xl border border-gray-200 px-3.5 py-2 font-semibold text-gray-700 hover:bg-gray-50"
+                >
+                  {detailCompany.primaryAccount ? "Kelola Akun DUDI" : "Buat Akun DUDI"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = detailCompany;
+                    setDetailCompany(null);
+                    openEditCompany(target);
+                  }}
+                  className="cursor-pointer rounded-xl bg-[#1B5E3A] px-4 py-2 font-bold text-white hover:bg-[#154A2E]"
+                >
+                  Edit Jadwal & GPS
+                </button>
               </div>
             </div>
           </div>
-        );
-      })()}
+        </div>
+      )}
 
+      {/* DIALOG KONFIRMASI GLOBAL */}
+      <ConfirmDialog
+        open={Boolean(confirmDialog)}
+        title={confirmDialog?.title}
+        description={confirmDialog?.description}
+        confirmLabel={confirmDialog?.confirmLabel}
+        variant={confirmDialog?.variant || "warning"}
+        loading={confirmLoading}
+        onCancel={() => !confirmLoading && setConfirmDialog(null)}
+        onConfirm={async () => {
+          if (!confirmDialog?.action) return;
+          setConfirmLoading(true);
+          try {
+            await confirmDialog.action();
+            setConfirmDialog(null);
+          } finally {
+            setConfirmLoading(false);
+          }
+        }}
+      />
     </div>
   );
 }

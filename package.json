@@ -21,11 +21,13 @@
         "@inertiajs/react": "^3.11.0",
         "@inertiajs/vite": "^3.11.0",
         "@react-oauth/google": "^0.13.5",
+        "@tinymce/tinymce-react": "^6.3.1",
         "aos": "^2.3.4",
         "lucide-react": "^1.78.0",
         "react": "^19.3.1",
         "react-countup": "^6.5.3",
         "react-dom": "^19.3.1",
-        "swiper": "^14.4.0"
+        "swiper": "^14.4.0",
+        "tinymce": "^8.11.1"
     }
 }
