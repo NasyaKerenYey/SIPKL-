@@ -4,16 +4,27 @@ namespace App\Http\Requests;
 
 use Illuminate\Validation\Rule;
 
-use Illuminate\ValidationRule;
-
 class UpdateUserRequest extends BaseFormRequest
 {
     protected function prepareForValidation(): void
     {
+        $merged = [];
+
         if ($this->has('email') && is_string($this->input('email'))) {
-            $this->merge([
-                'email' => strtolower(trim($this->input('email'))),
-            ]);
+            $merged['email'] = strtolower(trim($this->input('email')));
+        }
+
+        if ($this->has('name') && is_string($this->input('name'))) {
+            $merged['name'] = preg_replace('/\s+/', ' ', trim($this->input('name')));
+        }
+
+        if ($this->has('no_telp') && is_string($this->input('no_telp'))) {
+            $cleanedPhone = preg_replace('/[\s\-\x{2010}-\x{2015}\(\)\.]+/u', '', trim($this->input('no_telp')));
+            $merged['no_telp'] = $cleanedPhone !== '' ? $cleanedPhone : null;
+        }
+
+        if (!empty($merged)) {
+            $this->merge($merged);
         }
     }
 
@@ -21,15 +32,12 @@ class UpdateUserRequest extends BaseFormRequest
     {
         $user = $this->route('user');
         $userId = is_object($user) ? $user->id : $user;
-        $role = is_object($user) ? $user->role : null;
         $siswaId = is_object($user) ? $user->siswa?->id : null;
         $guruId = is_object($user) ? $user->guru?->id : null;
 
-        $emailRules = ['sometimes', 'email', 'max:255', Rule::unique('users', 'email')->ignore($userId)];
-
         return [
-            'name' => ['sometimes', 'string', 'max:100'],
-            'email' => $emailRules,
+            'name' => ['sometimes', 'string', 'max:100', 'regex:/^[A-Za-zÀ-ÖØ-öø-ÿ\s]+$/u'],
+            'email' => ['sometimes', 'email', 'max:255', Rule::unique('users', 'email')->ignore($userId)],
             'role' => ['prohibited'],
             'password' => ['prohibited'],
             'is_active' => ['sometimes', 'boolean'],
@@ -43,7 +51,7 @@ class UpdateUserRequest extends BaseFormRequest
             ],
             'kelas' => ['sometimes', 'string', 'max:50'],
             'jurusan' => ['nullable', 'string', 'max:100'],
-            'nip' => ['nullable', 'string', 'max:20', Rule::unique('gurus', 'nip')->ignore($guruId)],
+            'nip' => ['nullable', 'digits:18', Rule::unique('gurus', 'nip')->ignore($guruId)],
             'nuptk' => ['nullable', 'string', 'max:20', Rule::unique('gurus', 'nuptk')->ignore($guruId)],
             'bidang_keahlian' => ['nullable', 'string', 'max:100'],
             'perusahaan_id' => ['sometimes', 'integer', 'exists:perusahaans,id'],
@@ -55,6 +63,17 @@ class UpdateUserRequest extends BaseFormRequest
     public function messages(): array
     {
         return [
-            ];
+            'name.regex' => 'Nama lengkap hanya boleh berisi huruf dan spasi (tanpa angka atau simbol).',
+            'name.max' => 'Nama lengkap maksimal 100 karakter.',
+            'email.email' => 'Format alamat email tidak valid.',
+            'email.unique' => 'Alamat email ini sudah digunakan akun lain.',
+            'no_telp.regex' => 'Hanya nomor HP Indonesia yang diperbolehkan (awalan 08 atau +62, 10–14 digit).',
+            'no_telp.max' => 'Nomor HP maksimal 20 karakter.',
+            'nisn.digits' => 'NISN wajib terdiri dari tepat 10 digit angka.',
+            'nisn.unique' => 'NISN ini sudah terdaftar pada siswa lain.',
+            'nip.digits' => 'NIP wajib terdiri dari tepat 18 digit angka.',
+            'nip.unique' => 'NIP ini sudah terdaftar pada guru lain.',
+            'nuptk.unique' => 'NUPTK ini sudah terdaftar pada guru lain.',
+        ];
     }
 }
