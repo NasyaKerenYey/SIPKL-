@@ -252,7 +252,7 @@ function AttendanceModal({ open, onClose, onSave, schedule = DEFAULT_SCHEDULE })
             Kamu terlambat {late} menit dari jam masukmu ({schedule.jamMasuk}), melewati toleransi{" "}
             {schedule.toleransiMenit} menit. Absensimu tercatat terlambat.
             {late > BATAS_TERLAMBAT_LAMA_MENIT &&
-              ` Keterlambatan lebih dari ${BATAS_TERLAMBAT_LAMA_MENIT} menit ditandai untuk mentor.`}
+              ` Keterlambatan lebih dari ${BATAS_TERLAMBAT_LAMA_MENIT} menit ditandai untuk perusahaan.`}
           </p>
         )}
 
@@ -321,7 +321,7 @@ function AttendanceModal({ open, onClose, onSave, schedule = DEFAULT_SCHEDULE })
 
         <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
           Absensi hanya bisa diisi sekali per hari dan tidak bisa diubah setelah disimpan.
-          {needNote && " Sakit dan izin menunggu verifikasi mentor."}
+          {needNote && " Sakit dan izin menunggu verifikasi perusahaan."}
         </p>
 
         <div className="space-y-1.5">

@@ -29,7 +29,7 @@ const MAX_UKURAN_MB = 5;
 // Batas minimal panjang isi jurnal (spesifikasi 3.3). Angkanya perlu disepakati dengan sekolah.
 const MIN_KARAKTER = 30;
 
-// Status verifikasi mentor (spesifikasi 3.1 dan 3.2)
+// Status verifikasi perusahaan (spesifikasi 3.1 dan 3.2)
 const STATUS = {
   MENUNGGU: "Menunggu Verifikasi",
   DISETUJUI: "Disetujui",
@@ -93,7 +93,11 @@ const findPrevious = (list, tanggal) =>
 // Data lama yang belum punya status dianggap menunggu verifikasi
 const migrate = (list) =>
   Array.isArray(list)
-    ? list.map((d) => ({ status: STATUS.MENUNGGU, komentarMentor: "", ...d }))
+    ? list.map(({ komentarMentor, ...item }) => ({
+        status: STATUS.MENUNGGU,
+        ...item,
+        komentarPerusahaan: item.komentarPerusahaan ?? komentarMentor ?? "",
+      }))
     : [];
 
 // State yang otomatis tersimpan di localStorage
@@ -122,7 +126,7 @@ function usePersistentState(key, initial, transform = (v) => v) {
 
 /* ============================== DATA AWAL (DUMMY) ============================== */
 // Hapus bagian ini kalau data sudah diambil dari backend.
-// Status dan komentar mentor nanti diisi mentor lewat backend; di sini hanya contoh tampilan.
+// Status dan komentar perusahaan nanti diisi perusahaan lewat backend; di sini hanya contoh tampilan.
 
 const initialHarian = [
   {
@@ -131,14 +135,14 @@ const initialHarian = [
     uraian:
       "Mempelajari Tailwindcss, Membuat folder baru, berlatih menggunakan class dasar di tailwindcss",
     status: STATUS.MENUNGGU,
-    komentarMentor: "",
+    komentarPerusahaan: "",
   },
   {
     id: "h2",
     tanggal: "2026-11-05",
     uraian: "Memperbaiki logika absensi, satu hari hanya bisa diisi satu kali dan tidak bisa diubah",
     status: STATUS.DISETUJUI,
-    komentarMentor: "Sudah sesuai.",
+    komentarPerusahaan: "Sudah sesuai.",
   },
 ];
 
@@ -152,7 +156,7 @@ const initialProject = [
     pelaksanaan: "Membuat landing page dan slicing UI ke react",
     fotos: [],
     status: STATUS.REVISI,
-    komentarMentor: "Tambahkan detail hasil kerja dan foto dokumentasi.",
+    komentarPerusahaan: "Tambahkan detail hasil kerja dan foto dokumentasi.",
   },
   {
     id: "p2",
@@ -163,7 +167,7 @@ const initialProject = [
     pelaksanaan: "Setup project React Vite & Install Tailwind CSS",
     fotos: [],
     status: STATUS.MENUNGGU,
-    komentarMentor: "",
+    komentarPerusahaan: "",
   },
 ];
 
@@ -301,14 +305,14 @@ function CardActions({ locked, onEdit, onDelete }) {
   );
 }
 
-function MentorNote({ item }) {
-  if (!item.komentarMentor) return null;
+function PerusahaanNote({ item }) {
+  if (!item.komentarPerusahaan) return null;
   return (
     <div className="flex gap-2 rounded-xl bg-slate-50 border border-slate-200 p-3 text-xs">
       <MessageSquare className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
       <div className="min-w-0">
-        <span className="font-bold text-slate-700">Komentar mentor</span>
-        <p className="text-slate-600 break-words">{item.komentarMentor}</p>
+        <span className="font-bold text-slate-700">Komentar perusahaan</span>
+        <p className="text-slate-600 break-words">{item.komentarPerusahaan}</p>
       </div>
     </div>
   );
@@ -824,10 +828,10 @@ function JurnalPage() {
       return;
     }
 
-    // Entri baru atau yang baru diedit selalu menunggu verifikasi mentor
+    // Entri baru atau yang baru diedit selalu menunggu verifikasi perusahaan
     const next = old
       ? { ...old, ...entry, status: STATUS.MENUNGGU }
-      : { ...entry, status: STATUS.MENUNGGU, komentarMentor: "" };
+      : { ...entry, status: STATUS.MENUNGGU, komentarPerusahaan: "" };
 
     setActiveData((prev) => (old ? prev.map((d) => (d.id === next.id ? next : d)) : [next, ...prev]));
     setFormState(null);
@@ -956,7 +960,7 @@ function JurnalPage() {
             {revisiCount > 0 && selectedStatus !== STATUS.REVISI && (
               <div className="flex items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700">
                 <span className="font-medium">
-                  {revisiCount} {label} perlu direvisi sesuai komentar mentor.
+                  {revisiCount} {label} perlu direvisi sesuai komentar perusahaan.
                 </span>
                 <button
                   type="button"
@@ -1008,7 +1012,7 @@ function JurnalPage() {
                       {item.uraian}
                     </p>
                   </div>
-                  <MentorNote item={item} />
+                  <PerusahaanNote item={item} />
                 </article>
               ))}
 
@@ -1052,7 +1056,7 @@ function JurnalPage() {
                       <span className="text-[11px] text-slate-400">Tidak ada foto</span>
                     )}
 
-                    <MentorNote item={item} />
+                    <PerusahaanNote item={item} />
                   </div>
                 </article>
               ))}

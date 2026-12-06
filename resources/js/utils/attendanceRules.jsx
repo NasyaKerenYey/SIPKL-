@@ -8,7 +8,7 @@ export const JURNAL_HARIAN_KEY = "sipkl_jurnal_harian";
 // Jadwal bawaan sampai data penempatan dari backend tersedia (spesifikasi 2.1)
 export const DEFAULT_SCHEDULE = { jamMasuk: "08:00", toleransiMenit: 10 };
 
-// Terlambat lebih dari sekian menit ditandai "terlambat lama" untuk perhatian mentor.
+// Terlambat lebih dari sekian menit ditandai "terlambat lama" untuk perhatian perusahaan.
 // Tidak memblokir absen (spesifikasi 2.4 tidak menetapkan batas). Ubah sesuai kebijakan sekolah.
 export const BATAS_TERLAMBAT_LAMA_MENIT = 30;
 

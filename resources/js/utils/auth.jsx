@@ -55,7 +55,7 @@ export const getRole = () => (isLoggedIn() ? decodeToken()?.role ?? null : null)
 // Halaman utama tiap peran. Sesuaikan jalurnya dengan route di App.jsx.
 const HOME_BY_ROLE = {
   siswa: "/dashboard",
-  mentor: "/mentor",
+  perusahaan: "/perusahaan/dashboard",
   guru: "/guru",
   admin: "/admin",
 };

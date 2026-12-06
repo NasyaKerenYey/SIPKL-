@@ -31,8 +31,17 @@ Route::get('/settings', fn () => Inertia::render('HalamanSementara', [
     'kembali' => '/dashboard',
 ]))->name('settings');
 
+// Halaman Perusahaan
+Route::prefix('/perusahaan')->name('perusahaan.')->group(function () {
+    Route::get('/', fn () => redirect()->route('perusahaan.dashboard'))->name('index');
+    Route::get('/dashboard', fn () => Inertia::render('Perusahaan/Dashboard'))->name('dashboard');
+    Route::get('/siswa', fn () => Inertia::render('Perusahaan/Siswa'))->name('siswa');
+    Route::get('/jurnal', fn () => Inertia::render('Perusahaan/Jurnal'))->name('jurnal');
+    Route::get('/nilai', fn () => Inertia::render('Perusahaan/Nilai'))->name('nilai');
+    Route::get('/lapor', fn () => Inertia::render('Perusahaan/Lapor'))->name('lapor');
+});
+
 // Halaman Role Lain
-Route::get('/mentor', fn () => Inertia::render('HalamanSementara', ['peran' => 'Mentor']))->name('mentor');
 Route::get('/guru', fn () => Inertia::render('HalamanSementara', ['peran' => 'Guru Pembimbing']))->name('guru');
 Route::get('/admin', fn () => Inertia::render('HalamanSementara', ['peran' => 'Admin']))->name('admin');
 
