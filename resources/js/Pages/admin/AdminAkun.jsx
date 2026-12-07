@@ -1127,12 +1127,9 @@ export default function AdminAkun() {
                             : student.email
                           : student.nisn || student.nip || "-"}
                       </p>
-                      <div className="mt-1 flex items-center gap-2 text-[11px] text-gray-400">
-                        <span>{student.no_telp || "-"}</span>
-                        <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold text-gray-600">
-                          {ROLE_META[student.role]?.label || (isGuruCard ? "Guru" : "Siswa")} •
-                        </span>
-                      </div>
+                      <p className="mt-0.5 text-[11px] text-gray-400">
+                        {student.no_telp || "-"}
+                      </p>
                     </div>
                   </div>
                   <span
@@ -1448,12 +1445,9 @@ export default function AdminAkun() {
                           <p className="text-[11px] text-gray-400">
                             {student.nisn || student.nip || "-"}
                           </p>
-                          <div className="mt-1 flex items-center gap-2 text-[11px] text-gray-400">
-                            <span>{student.no_telp || "0812-3456-7890"}</span>
-                            <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold text-gray-600">
-                              {ROLE_META[student.role]?.label || "Siswa"} •
-                            </span>
-                          </div>
+                          <p className="mt-0.5 text-[11px] text-gray-400">
+                            {student.no_telp || "-"}
+                          </p>
                         </div>
                       </div>
                     </td>

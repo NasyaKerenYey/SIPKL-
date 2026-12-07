@@ -50,6 +50,7 @@ Route::get('/user', function (Request $request) {
 
 Route::post('/v1/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
 Route::post('/v1/activate', [AuthController::class, 'activate'])->middleware('throttle:5,1');
+Route::get('/v1/login-help', [AuthController::class, 'loginHelp'])->middleware('throttle:30,1');
 
 Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::post('/v1/logout', [AuthController::class, 'logout']);

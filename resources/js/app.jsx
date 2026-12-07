@@ -43,6 +43,7 @@ const JUDUL_HALAMAN = {
     "guru/GuruLapor": "Laporan & Monitoring PKL",
     "guru/GuruProfil": "Profil Guru Pembimbing",
         "guru/GuruGantiPassword": "Ganti Kata Sandi",
+    "admin/AdminLogin": "Login Administrator",
     "admin/AdminDashboard": "Dashboard Admin",
     "admin/AdminAkun": "Manajemen Akun Pengguna",
     "admin/AdminPerusahaan": "Manajemen Perusahaan DUDI",
@@ -122,6 +123,7 @@ const DEFAULT_LAYOUT = (page) => (
 const layoutUntuk = (name) => {
     if (name === "LandingPage") return LANDING_LAYOUT;
     if (name === "guru/GuruGantiPassword") return GURU_TEMP_LAYOUT;
+    if (name === "admin/AdminLogin") return DEFAULT_LAYOUT;
     if (name.startsWith("admin/")) return ADMIN_LAYOUT;
     if (name.startsWith("guru/")) return GURU_LAYOUT;
     if (name.startsWith("mentor/")) return MENTOR_LAYOUT;

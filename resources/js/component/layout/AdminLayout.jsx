@@ -92,13 +92,16 @@ export default function AdminLayout() {
   const notifRef = useRef(null);
 
   useEffect(() => {
-    return onAuthChange(() => {
-      if (!isLoggedIn()) {
-        window.location.replace("/login");
+    const syncAdminGuard = () => {
+      const session = getAdminSession();
+      if (!isLoggedIn() || !session) {
+        window.location.replace("/admin/login");
         return;
       }
-      setAdmin(getAdminSession());
-    });
+      setAdmin(session);
+    };
+    syncAdminGuard();
+    return onAuthChange(syncAdminGuard);
   }, []);
 
   useEffect(() => {
@@ -199,7 +202,7 @@ export default function AdminLayout() {
     setBuka(false);
     setProfileOpen(false);
     await logoutAdmin();
-    router.visit("/login", { replace: true });
+    router.visit("/admin/login", { replace: true });
   };
 
   return (
@@ -417,6 +420,14 @@ export default function AdminLayout() {
                       <p className="truncate text-[11px] text-gray-500">Administrator</p>
                     </div>
 
+                    <Link
+                      href="/admin/profil"
+                      onClick={() => setProfileOpen(false)}
+                      className="mt-1 flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                    >
+                      <UserCircle className="h-4 w-4 text-gray-500" />
+                      <span>Profil Saya</span>
+                    </Link>
 
                     <button
                       type="button"

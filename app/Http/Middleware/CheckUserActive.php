@@ -1,19 +1,25 @@
 <?php
 
-namespace App\Http\Middleware;
+namespace AppHttpMiddleware;
 
 use Closure;
-use Illuminate\Http\Request;
-use Symfony\Component\HttpFoundation\Response;
+use IlluminateHttpRequest;
+use SymfonyComponentHttpFoundationResponse;
 
 class CheckUserActive
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if (!$request->user() || !$request->user()->is_active) {
+        $user = $request->user();
+        if (!$user || !$user->is_active) {
+            if ($user) {
+                $user->tokens()->delete();
+            }
+
             return response()->json([
                 'success' => false,
-                'message' => 'Akun tidak aktif. Silahkan hubungi Admin.'
+                'account_inactive' => true,
+                'message' => 'Akun dinonaktifkan oleh Admin Pokja PKL. Sesi Anda telah dihentikan.',
             ], 403);
         }
 

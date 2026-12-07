@@ -19,6 +19,7 @@ class AuthController extends Controller
         $credentials = $request->validate([
             'email' => ['required', 'email'],
             'password' => ['required', 'string'],
+            'portal' => ['nullable', 'string', 'in:public,admin'],
         ]);
 
         $email = strtolower(trim($credentials['email']));
@@ -52,6 +53,23 @@ class AuthController extends Controller
                 'message' => 'Email atau password salah.',
             ], 401);
         }
+
+        $portal = $credentials['portal'] ?? null;
+        if ($portal === 'admin' && $user->role !== 'admin') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Akses ditolak. Portal ini khusus untuk Administrator sekolah.',
+            ], 403);
+        }
+        if ($portal === 'public' && $user->role === 'admin') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Akun Administrator hanya dapat masuk melalui portal khusus Administrator.',
+            ], 403);
+        }
+
+        // Kebijakan 1 akun = 1 sesi aktif: cabut token pada perangkat/browser sebelumnya
+        $user->tokens()->delete();
 
         $token = $user->createToken('sipkl-token')->plainTextToken;
 
@@ -161,6 +179,9 @@ class AuthController extends Controller
             [],
             $request
         );
+
+        // Kebijakan 1 akun = 1 sesi aktif: cabut token pada perangkat/browser sebelumnya
+        $user->tokens()->delete();
 
         $token = $user->createToken('sipkl-token')->plainTextToken;
 
@@ -307,6 +328,40 @@ class AuthController extends Controller
             'message' => 'Foto profil berhasil dihapus.',
             'avatar_url' => null,
             'data' => new UserResource($fresh),
+        ], 200);
+    }
+
+    public function loginHelp()
+    {
+        $admins = User::where('role', 'admin')
+            ->where('is_active', true)
+            ->with('admin')
+            ->orderBy('id')
+            ->get();
+
+        $adminUser = $admins->first(function ($u) {
+            $digits = preg_replace('/\D+/', '', (string) ($u->admin?->no_telp ?? ''));
+            return strlen($digits) >= 9;
+        }) ?? $admins->first();
+
+        $rawPhone = trim((string) ($adminUser?->admin?->no_telp ?? ''));
+        $digits = preg_replace('/\D+/', '', $rawPhone);
+        if (str_starts_with($digits, '0')) {
+            $digits = '62' . substr($digits, 1);
+        } elseif (str_starts_with($digits, '8')) {
+            $digits = '62' . $digits;
+        }
+
+        $hasWa = strlen($digits) >= 10;
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'admin_name' => $adminUser?->name ?: 'Admin Pokja PKL',
+                'jabatan' => $adminUser?->admin?->jabatan ?: 'Koordinator Pokja PKL',
+                'phone_display' => $hasWa ? $rawPhone : null,
+                'wa_number' => $hasWa ? $digits : null,
+            ],
         ], 200);
     }
 
