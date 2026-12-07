@@ -38,13 +38,19 @@ const MENU_ADMIN = [
     label: "Siswa",
     path: "/admin/akun?role=siswa",
     match: (u, full) =>
-      u.startsWith("/admin/akun") && !full.includes("role=guru") ,
+      u.startsWith("/admin/akun") && !full.includes("role=guru") && !full.includes("role=admin"),
   },
   {
     icon: GraduationCap,
     label: "Guru",
     path: "/admin/akun?role=guru",
     match: (u, full) => u.startsWith("/admin/akun") && full.includes("role=guru"),
+  },
+  {
+    icon: UserCheck,
+    label: "Admin",
+    path: "/admin/akun?role=admin",
+    match: (u, full) => u.startsWith("/admin/akun") && full.includes("role=admin"),
   },
   {
     icon: Building2,
@@ -77,6 +83,7 @@ export default function AdminLayout() {
   const cleanUrl = url.split("?")[0];
   const isAkunPage = cleanUrl.startsWith("/admin/akun");
   const isGuruMode = isAkunPage && url.includes("role=guru");
+  const isAdminMode = isAkunPage && url.includes("role=admin");
   const isPeriodePage = cleanUrl.startsWith("/admin/periode");
   
   const [admin, setAdmin] = useState(() => getAdminSession());
@@ -123,6 +130,13 @@ export default function AdminLayout() {
   }, []);
 
   const currentMeta = useMemo(() => {
+    if (isAdminMode) {
+      return {
+        title: "Admin",
+        subtitle: "Kelola akun administrator Pokja PKL",
+        placeholder: "Cari nama, email, atau jabatan admin",
+      };
+    }
     if (isGuruMode) {
       return {
         title: "Guru",
@@ -170,7 +184,7 @@ export default function AdminLayout() {
       subtitle: "Ringkasan program PKL · TA 2026/2027",
       placeholder: "Cari siswa, NIS, atau DUDI",
     };
-  }, [cleanUrl, isAkunPage, isGuruMode]);
+  }, [cleanUrl, isAkunPage, isGuruMode, isAdminMode]);
 
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -193,7 +207,7 @@ export default function AdminLayout() {
     setSearchFocused(false);
     if (isPeriodePage) return;
     const q = searchQuery.trim();
-    const roleParam = isGuruMode ? "guru" : "siswa";
+    const roleParam = isGuruMode ? "guru" : isAdminMode ? "admin" : "siswa";
     const base = `/admin/akun?role=${roleParam}`;
     router.visit(q ? `${base}&q=${encodeURIComponent(q)}` : base);
   };

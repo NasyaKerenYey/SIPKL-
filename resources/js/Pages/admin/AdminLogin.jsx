@@ -80,6 +80,10 @@ export default function AdminLogin() {
     }
 
     setSession(token, user);
+    if (user.must_change_password) {
+      router.visit("/admin/profil?tab=keamanan", { replace: true });
+      return;
+    }
     router.visit("/admin", { replace: true });
   };
 

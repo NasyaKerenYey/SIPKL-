@@ -1353,7 +1353,7 @@ export default function AdminPenempatan() {
                       {row.siswa?.name || `Siswa #${row.siswaId}`}
                     </p>
                     <p className="mt-0.5 text-[11px] text-gray-400">
-                      {row.siswa?.nisn || "-"} · {row.siswa?.kelas || "-"}
+                      {[row.siswa?.nisn, row.siswa?.kelas].filter(Boolean).join(" · ") || row.siswa?.email || "-"}
                     </p>
                   </div>
                 </div>
@@ -1636,7 +1636,7 @@ export default function AdminPenempatan() {
                             {row.siswa?.name || `Siswa #${row.siswaId}`}
                           </p>
                           <p className="mt-0.5 text-[11px] text-gray-400">
-                            {row.siswa?.nisn || "-"} · {row.siswa?.kelas || "-"}
+                            {[row.siswa?.nisn, row.siswa?.kelas].filter(Boolean).join(" · ") || row.siswa?.email || "-"}
                           </p>
                         </div>
                       </div>
@@ -1959,7 +1959,7 @@ export default function AdminPenempatan() {
                                 <div>
                                   <p className="font-bold text-[#111827]">{st.name}</p>
                                   <p className="text-[11px] text-gray-400">
-                                    NISN {st.nisn || "-"} · {st.kelas || st.jurusan || "-"}
+                                    {[st.nisn ? `NISN ${st.nisn}` : null, st.kelas || st.jurusan].filter(Boolean).join(" · ") || st.email || "-"}
                                   </p>
                                 </div>
                               </div>

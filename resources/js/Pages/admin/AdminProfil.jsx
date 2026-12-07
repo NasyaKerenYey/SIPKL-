@@ -3,7 +3,7 @@ import { Link } from "@inertiajs/react";
 import { ArrowRight, Briefcase, Building2, Camera, CheckCircle2, ExternalLink, Eye, EyeOff, GitBranch, Lock, Mail, MapPin, Palette, Phone, ShieldCheck, SquarePen, Trash2, User, Users, X } from "lucide-react";
 import { getAdminSession } from "../../utils/adminAuth";
 import { api } from "../../utils/api";
-import { getToken, setSession } from "../../utils/auth";
+import { getToken, getUser, setSession } from "../../utils/auth";
 import {
   getAdminSummary,
   loadAdminState,
@@ -478,7 +478,11 @@ export default function AdminProfil() {
   };
   const tema = ubah.tema || TEMA[0];
 
-  const [tab, setTab] = useState("biodata");
+  const [tab, setTab] = useState(() => {
+    if (typeof window === "undefined") return "biodata";
+    const t = new URLSearchParams(window.location.search).get("tab");
+    return ["biodata", "ringkasan", "keamanan"].includes(t) ? t : "biodata";
+  });
   const [edit, setEdit] = useState(null);
   const [palet, setPalet] = useState(false);
   const [telp, setTelp] = useState("");
@@ -935,13 +939,21 @@ export default function AdminProfil() {
                           {summary?.aktif ?? 0} penempatan siswa aktif.
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => setTab("ringkasan")}
-                        className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 self-start rounded-xl bg-white px-3.5 py-2 text-xs font-semibold text-emerald-700 shadow-2xs ring-1 ring-emerald-200/70 transition hover:bg-emerald-50 sm:self-center"
-                      >
-                        Lihat Ringkasan PKL <ArrowRight className="h-3.5 w-3.5" />
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Link
+                          href="/admin/akun?role=admin"
+                          className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white shadow-2xs transition hover:bg-emerald-800"
+                        >
+                          <Users className="h-3.5 w-3.5" /> Kelola Akun Admin
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => setTab("ringkasan")}
+                          className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-semibold text-emerald-700 shadow-2xs ring-1 ring-emerald-200/70 transition hover:bg-emerald-50"
+                        >
+                          Ringkasan PKL <ArrowRight className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </>
@@ -952,10 +964,20 @@ export default function AdminProfil() {
               )}
 
               {tab === "keamanan" && (
-                <div className="grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_260px]">
+                <div className="space-y-4">
+                  {getUser()?.must_change_password && (
+                    <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900">
+                      Anda sedang masuk menggunakan <strong>kata sandi sementara</strong>. Silakan buat kata sandi baru di bawah ini untuk mengamankan akun administrator Anda.
+                    </div>
+                  )}
+                  <div className="grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_260px]">
                   <div className="max-w-sm">
                     <FormGantiPasswordAdmin
-                      onDone={() => showToast("Password berhasil diganti.")}
+                      onDone={() => {
+                        const cur = getUser();
+                        if (cur) setSession(getToken(), { ...cur, must_change_password: false });
+                        showToast("Password berhasil diganti.");
+                      }}
                     />
                   </div>
                   <div className="rounded-2xl bg-slate-50 p-4">
@@ -969,6 +991,7 @@ export default function AdminProfil() {
                       <li>Jangan pakai tanggal lahir</li>
                       <li>Jangan dibagikan ke siapa pun</li>
                     </ul>
+                  </div>
                   </div>
                 </div>
               )}

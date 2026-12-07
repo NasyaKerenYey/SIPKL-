@@ -231,7 +231,9 @@ export default function AdminAkun() {
       const guru = activeP ? userMap[Number(activeP.guru_id)] || null : null;
 
       let placementStatus = "Belum";
-      if (activeP) {
+      if (!u.is_active) {
+        placementStatus = "Nonaktif";
+      } else if (activeP) {
         if (activeP.status === "Selesai") placementStatus = "Selesai";
         else if (activeP.status === "Aktif") placementStatus = "Aktif";
         else placementStatus = "Belum";
@@ -270,18 +272,29 @@ export default function AdminAkun() {
     return Array.from(set).sort();
   }, [state.users]);
 
+  const adminStats = useMemo(() => {
+    const admins = enrichedUsers.filter((u) => u.role === "admin");
+    const aktif = admins.filter((u) => u.is_active).length;
+    return {
+      total: admins.length,
+      aktif,
+      nonaktif: admins.length - aktif,
+    };
+  }, [enrichedUsers]);
+
   const stats = useMemo(() => {
     const siswaList = enrichedUsers.filter((u) => u.role === "siswa");
     const total = siswaList.length;
     const selesai = siswaList.filter((u) => u.placementStatus === "Selesai").length;
     const belum = siswaList.filter((u) => u.placementStatus === "Belum").length;
     const aktif = siswaList.filter((u) => u.placementStatus === "Aktif").length;
+    const nonaktif = siswaList.filter((u) => !u.is_active).length;
     const ditempatkan = total - belum;
     const menungguVerif = siswaList.filter(
       (u) => u.is_activated === false || u.must_change_password
     ).length;
 
-    return { total, ditempatkan, aktif, belum, selesai, menungguVerif };
+    return { total, ditempatkan, aktif, belum, selesai, nonaktif, menungguVerif };
   }, [enrichedUsers]);
 
   const guruMetricsById = useMemo(() => {
@@ -350,6 +363,7 @@ export default function AdminAkun() {
         if (statusTab === "active" && u.placementStatus !== "Aktif") return false;
         if (statusTab === "unplaced" && u.placementStatus !== "Belum") return false;
         if (statusTab === "completed" && u.placementStatus !== "Selesai") return false;
+        if (statusTab === "inactive" && u.placementStatus !== "Nonaktif") return false;
         if (kelasFilter !== "all" && u.kelas !== kelasFilter) return false;
         if (dudiFilter !== "all" && String(u.company?.id || "") !== String(dudiFilter)) {
           return false;
@@ -446,7 +460,7 @@ export default function AdminAkun() {
 
   function openCreateModal(defaultRole = "siswa") {
     const firstActiveCompany = (state.perusahaans || []).find((p) => p.is_active);
-    const safeRole = defaultRole === "all" || defaultRole === "admin" ? "siswa" : defaultRole;
+    const safeRole = defaultRole === "all" ? "siswa" : defaultRole;
     setEditingUser(null);
     setFormError("");
     setForm({
@@ -458,7 +472,6 @@ export default function AdminAkun() {
   }
 
   function openEditModal(user) {
-    if (user.role === "admin") return;
     setEditingUser(user);
     setFormError("");
     setForm({
@@ -518,6 +531,9 @@ export default function AdminAkun() {
         nip: form.nip.trim() || null,
         nuptk: form.nuptk.trim() || null,
         bidang_keahlian: form.bidang_keahlian.trim(),
+      }),
+      ...(form.role === "admin" && {
+        jabatan: form.jabatan.trim() || "Admin Pokja PKL",
       }),
       ...(form.role === "mentor" && {
         perusahaan_id: Number(form.perusahaan_id),
@@ -588,7 +604,6 @@ export default function AdminAkun() {
       (u) =>
         selectedIds.includes(u.id) &&
         !isSelfUser(u) &&
-        u.role !== "admin" &&
         Boolean(u.is_active) !== targetActive
     );
     if (targets.length === 0) {
@@ -627,7 +642,7 @@ export default function AdminAkun() {
   }
 
   function handleResetPassword(user) {
-    if (user.role === "admin") return;
+    if (isSelfUser(user)) return;
     const isSiswa = user.role === "siswa";
     setConfirmDialog({
       title: isSiswa ? "Terbitkan Ulang Kode Aktivasi?" : "Reset Sandi Akun?",
@@ -663,7 +678,7 @@ export default function AdminAkun() {
   }
 
   function handleToggleActive(user) {
-    if (isSelfUser(user) || user.role === "admin") return;
+    if (isSelfUser(user)) return;
     const willActivate = !user.is_active;
     setConfirmDialog({
       title: willActivate ? "Aktifkan Kembali Akun?" : "Nonaktifkan Akun Pengguna?",
@@ -754,7 +769,8 @@ export default function AdminAkun() {
   };
 
   const isSiswaView = roleFilter === "siswa";
-  const pageTitle = isSiswaView ? "Siswa" : roleFilter === "guru" ? "Guru" : "Akun Pengguna";
+  const isAdminView = roleFilter === "admin";
+  const pageTitle = isSiswaView ? "Siswa" : roleFilter === "guru" ? "Guru" : isAdminView ? "Admin" : "Akun Pengguna";
   const allPageSelected =
     paginatedUsers.length > 0 && paginatedUsers.every((u) => selectedIds.includes(u.id));
   const dudiTotalCount = (state.perusahaans || []).length || 42;
@@ -869,7 +885,22 @@ export default function AdminAkun() {
       {/* 1. KPI SUMMARY STRIP */}
       {/* Mobile: 2x2 Cards (< md) */}
       <section className="grid grid-cols-2 gap-3 md:hidden">
-        {roleFilter === "guru" ? (
+        {isAdminView ? (
+          <div className="grid flex-1 grid-cols-3 divide-x divide-gray-100">
+            <div className="pr-4">
+              <p className="text-xs font-medium text-gray-500">Total Admin</p>
+              <p className="mt-1 text-2xl font-extrabold text-[#111827]">{adminStats.total}</p>
+            </div>
+            <div className="px-5">
+              <p className="text-xs font-medium text-gray-500">Admin Aktif</p>
+              <p className="mt-1 text-2xl font-extrabold text-[#1B5E3A]">{adminStats.aktif}</p>
+            </div>
+            <div className="pl-5">
+              <p className="text-xs font-medium text-gray-500">Nonaktif</p>
+              <p className="mt-1 text-2xl font-extrabold text-gray-500">{adminStats.nonaktif}</p>
+            </div>
+          </div>
+        ) : roleFilter === "guru" ? (
           <>
             <div className="rounded-2xl border border-gray-200/80 bg-white p-4">
               <p className="text-[11px] font-medium text-gray-500">Total Guru</p>
@@ -992,7 +1023,7 @@ export default function AdminAkun() {
             className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#1B5E3A] px-4 py-2.5 text-xs font-bold text-white shadow-2xs transition hover:bg-[#154A2E] active:scale-95"
           >
             <Plus className="h-3.5 w-3.5" />
-            <span>{roleFilter === "guru" ? "Tambah Guru" : "Tambah Siswa"}</span>
+            <span>{roleFilter === "guru" ? "Tambah Guru" : isAdminView ? "Tambah Admin" : "Tambah Siswa"}</span>
           </button>
         </div>
       </section>
@@ -1045,7 +1076,13 @@ export default function AdminAkun() {
 
       {/* 2. MOBILE STATUS TABS (< md) */}
       <div className="flex items-center gap-6 border-b border-gray-200/80 md:hidden overflow-x-auto">
-        {(roleFilter === "guru"
+        {(isAdminView
+          ? [
+              { key: "all", label: "Semua", count: adminStats.total },
+              { key: "active", label: "Aktif", count: adminStats.aktif },
+              { key: "unplaced", label: "Nonaktif", count: adminStats.nonaktif },
+            ]
+          : roleFilter === "guru"
           ? [
               { key: "all", label: "Semua", count: computedGuruStats.total },
               { key: "active", label: "Membimbing", count: computedGuruStats.membimbing },
@@ -1057,6 +1094,7 @@ export default function AdminAkun() {
               { key: "active", label: "Aktif", count: stats.aktif },
               { key: "unplaced", label: "Belum", count: stats.belum },
               { key: "completed", label: "Selesai", count: stats.selesai },
+              { key: "inactive", label: "Nonaktif", count: stats.nonaktif },
             ]
         ).map((tab) => {
           const active = statusTab === tab.key;
@@ -1087,6 +1125,7 @@ export default function AdminAkun() {
         ) : (
           mobileDisplayedUsers.map((student) => {
             const isGuruCard = roleFilter === "guru" || student.role === "guru";
+            const isAdminCard = isAdminView || student.role === "admin";
             const gMetric = isGuruCard
               ? guruMetricsById[Number(student.id)] || {
                   guruStatus: student.is_active ? "Standby" : "Nonaktif",
@@ -1094,7 +1133,18 @@ export default function AdminAkun() {
                   supervisedStudents: [],
                 }
               : null;
-            const badgeLabel = isGuruCard ? gMetric.guruStatus : student.placementStatus;
+            const badgeLabel = isAdminCard
+              ? student.is_active
+                ? "Aktif"
+                : "Nonaktif"
+              : isGuruCard
+              ? gMetric.guruStatus
+              : student.placementStatus;
+            const primarySub = isAdminCard
+              ? student.jabatan || "Admin Pokja PKL"
+              : isGuruCard
+              ? [student.nip ? `NIP ${student.nip}` : null, student.bidang_keahlian].filter(Boolean).join(" · ")
+              : [student.nisn, student.kelas].filter(Boolean).join(" · ");
 
             return (
               <div
@@ -1120,15 +1170,11 @@ export default function AdminAkun() {
                     <UserAvatar user={student} size="md" />
                     <div>
                       <p className="text-xs font-bold text-[#111827]">{student.name}</p>
-                      <p className="text-[11px] text-gray-400">
-                        {isGuruCard
-                          ? student.nip
-                            ? `NIP ${student.nip}`
-                            : student.email
-                          : student.nisn || student.nip || "-"}
-                      </p>
-                      <p className="mt-0.5 text-[11px] text-gray-400">
-                        {student.no_telp || "-"}
+                      {primarySub && (
+                        <p className="text-[11px] text-gray-500">{primarySub}</p>
+                      )}
+                      <p className="mt-0.5 truncate text-[11px] text-gray-400">
+                        {student.email}
                       </p>
                     </div>
                   </div>
@@ -1141,7 +1187,12 @@ export default function AdminAkun() {
                   </span>
                 </div>
 
-                {isGuruCard ? (
+                {isAdminCard ? (
+                  <div className="mt-3 flex items-center justify-between border-t border-gray-100 pt-3 text-[11px] text-gray-500">
+                    <span>{student.no_telp || "No. WhatsApp belum diisi"}</span>
+                    <span className="font-semibold text-[#1B5E3A]">Lihat Profil →</span>
+                  </div>
+                ) : isGuruCard ? (
                   <div className="mt-3 space-y-1.5 border-t border-gray-100 pt-3 text-[11px]">
                     <div className="flex items-center gap-2">
                       <Building2
@@ -1253,7 +1304,13 @@ export default function AdminAkun() {
         <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4 border-b border-gray-100 pb-4">
           {/* Status Tabs */}
           <div className="flex items-center gap-6">
-            {(roleFilter === "guru"
+            {(isAdminView
+              ? [
+                  { key: "all", label: "Semua", count: adminStats.total },
+                  { key: "active", label: "Aktif", count: adminStats.aktif },
+                  { key: "unplaced", label: "Nonaktif", count: adminStats.nonaktif },
+                ]
+              : roleFilter === "guru"
               ? [
                   { key: "all", label: "Semua", count: computedGuruStats.total },
                   { key: "active", label: "Membimbing", count: computedGuruStats.membimbing },
@@ -1265,6 +1322,7 @@ export default function AdminAkun() {
                   { key: "active", label: "Aktif", count: stats.aktif },
                   { key: "unplaced", label: "Belum Ditempatkan", shortLabel: "Belum", count: stats.belum },
                   { key: "completed", label: "Selesai", count: stats.selesai },
+                  { key: "inactive", label: "Nonaktif", count: stats.nonaktif },
                 ]).map((tab) => {
               const active = statusTab === tab.key;
               return (
@@ -1399,8 +1457,8 @@ export default function AdminAkun() {
                   </th>
                 )}
                 <th className="py-3.5 pr-4">{pageTitle.toUpperCase()}</th>
-                <th className="px-4 py-3.5">{roleFilter === "guru" ? "DUDI BIMBINGAN" : "PENEMPATAN / DUDI"}</th>
-                <th className="px-4 py-3.5">{roleFilter === "guru" ? "SISWA BIMBINGAN" : "JURNAL"}</th>
+                <th className="px-4 py-3.5">{isAdminView ? "JABATAN / PERAN" : roleFilter === "guru" ? "DUDI BIMBINGAN" : "PENEMPATAN / DUDI"}</th>
+                <th className="px-4 py-3.5">{isAdminView ? "NO. WHATSAPP" : roleFilter === "guru" ? "SISWA BIMBINGAN" : "JURNAL"}</th>
                 <th className="px-4 py-3.5">STATUS</th>
                 <th className="pl-4 py-3.5 text-right">
                   <span className="hidden xl:inline">AKSI</span>
@@ -1436,25 +1494,38 @@ export default function AdminAkun() {
                           />
                         </td>
                       )}
-                      {/* SISWA */}
+                      {/* SISWA / GURU / ADMIN */}
                     <td className="py-4 pr-4">
                       <div className="flex items-start gap-3">
                         <UserAvatar user={student} size="md" />
-                        <div>
+                        <div className="min-w-0">
                           <p className="font-bold text-[#111827]">{student.name}</p>
-                          <p className="text-[11px] text-gray-400">
-                            {student.nisn || student.nip || "-"}
-                          </p>
-                          <p className="mt-0.5 text-[11px] text-gray-400">
-                            {student.no_telp || "-"}
+                          {(() => {
+                            const sub =
+                              student.role === "admin"
+                                ? student.jabatan || "Admin Pokja PKL"
+                                : student.role === "guru"
+                                ? [student.nip ? `NIP ${student.nip}` : null, student.bidang_keahlian].filter(Boolean).join(" · ")
+                                : [student.nisn, student.kelas].filter(Boolean).join(" · ");
+                            return sub ? (
+                              <p className="text-[11px] font-medium text-gray-500">{sub}</p>
+                            ) : null;
+                          })()}
+                          <p className="mt-0.5 truncate text-[11px] text-gray-400">
+                            {student.email}
                           </p>
                         </div>
                       </div>
                     </td>
 
-                    {/* PENEMPATAN / DUDI */}
+                    {/* PENEMPATAN / DUDI / JABATAN */}
                     <td className="px-4 py-4">
-                      {roleFilter === "guru" ? (
+                      {isAdminView ? (
+                        <div>
+                          <p className="font-semibold text-gray-800">{student.jabatan || "Admin Pokja PKL"}</p>
+                          <p className="mt-0.5 text-[11px] text-gray-400">Administrator Sistem</p>
+                        </div>
+                      ) : roleFilter === "guru" ? (
                         (() => {
                           const gm = guruMetricsById[Number(student.id)] || {
                             supervisedCompanies: [],
@@ -1500,9 +1571,13 @@ export default function AdminAkun() {
                       )}
                     </td>
 
-                    {/* JURNAL / SISWA BIMBINGAN */}
+                    {/* JURNAL / SISWA BIMBINGAN / KONTAK */}
                     <td className="px-4 py-4">
-                      {roleFilter === "guru" ? (
+                      {isAdminView ? (
+                        <span className="text-xs font-medium text-gray-600">
+                          {student.no_telp || "Belum diisi"}
+                        </span>
+                      ) : roleFilter === "guru" ? (
                         (() => {
                           const list =
                             guruMetricsById[Number(student.id)]?.supervisedStudents || [];
@@ -1538,13 +1613,25 @@ export default function AdminAkun() {
 
                     {/* STATUS */}
                     <td className="px-4 py-4">
-                      <span
-                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold ${statusPillStyle(
-                          student.placementStatus
-                        )}`}
-                      >
-                        {student.placementStatus} •
-                      </span>
+                      {(() => {
+                        const pillText = isAdminView
+                          ? student.is_active
+                            ? "Aktif"
+                            : "Nonaktif"
+                          : roleFilter === "guru"
+                          ? guruMetricsById[Number(student.id)]?.guruStatus ||
+                            (student.is_active ? "Standby" : "Nonaktif")
+                          : student.placementStatus;
+                        return (
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold ${statusPillStyle(
+                              pillText
+                            )}`}
+                          >
+                            {pillText} •
+                          </span>
+                        );
+                      })()}
                     </td>
 
                     {/* AKSI */}
@@ -1657,6 +1744,7 @@ export default function AdminAkun() {
                     options={[
                       { value: "siswa", label: "Siswa PKL" },
                       { value: "guru", label: "Guru Pembimbing" },
+                      { value: "admin", label: "Admin Pokja PKL" },
                     ]}
                   />
                 </div>
@@ -1680,7 +1768,7 @@ export default function AdminAkun() {
                     required
                     value={form.name}
                     onChange={(e) => setForm({ ...form, name: e.target.value })}
-                    placeholder="Nama lengkap siswa"
+                    placeholder={form.role === "admin" ? "Nama lengkap admin" : form.role === "guru" ? "Nama lengkap guru" : "Nama lengkap siswa"}
                     className="w-full rounded-xl border border-gray-200 px-3 py-2 text-xs"
                   />
                 </div>
@@ -1732,6 +1820,22 @@ export default function AdminAkun() {
                       className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs"
                     />
                   </div>
+                </div>
+              )}
+
+              {form.role === "admin" && (
+                <div className="rounded-xl bg-gray-50 p-3.5">
+                  <label className="mb-1 block font-semibold text-gray-700">Jabatan Pokja PKL</label>
+                  <input
+                    type="text"
+                    value={form.jabatan}
+                    onChange={(e) => setForm({ ...form, jabatan: e.target.value })}
+                    placeholder="Contoh: Koordinator Pokja PKL"
+                    className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs"
+                  />
+                  <p className="mt-1.5 text-[11px] text-gray-500">
+                    Kata sandi sementara akan diterbitkan otomatis dan dapat digunakan untuk masuk melalui portal Admin.
+                  </p>
                 </div>
               )}
 
@@ -1880,11 +1984,38 @@ export default function AdminAkun() {
                   />
                 </div>
                 <div>
-                  <h2 className="text-base font-bold text-[#111827]">{detailRelations.user.name}</h2>
-                  <p className="text-xs text-gray-500">{detailRelations.user.email}</p>
-                  <p className="mt-0.5 text-[11px] text-gray-400">
-                    NISN: {detailRelations.user.nisn || "-"} · {detailRelations.user.kelas || "-"}
-                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-base font-bold text-[#111827]">{detailRelations.user.name}</h2>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        ROLE_META[detailRelations.user.role]?.badge || "bg-gray-100 text-gray-700"
+                      }`}
+                    >
+                      {ROLE_META[detailRelations.user.role]?.label || detailRelations.user.role}
+                    </span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        detailRelations.user.is_active
+                          ? "bg-[#1B5E3A]/10 text-[#1B5E3A]"
+                          : "bg-rose-50 text-rose-700"
+                      }`}
+                    >
+                      {detailRelations.user.is_active ? "Aktif" : "Nonaktif"}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-xs text-gray-500">{detailRelations.user.email}</p>
+                  {(() => {
+                    const u = detailRelations.user;
+                    const metaLine =
+                      u.role === "admin"
+                        ? u.jabatan || "Admin Pokja PKL"
+                        : u.role === "guru"
+                        ? [u.nip ? `NIP ${u.nip}` : null, u.bidang_keahlian].filter(Boolean).join(" · ")
+                        : [u.nisn ? `NISN ${u.nisn}` : null, u.kelas, u.jurusan].filter(Boolean).join(" · ");
+                    return metaLine ? (
+                      <p className="mt-0.5 text-[11px] font-medium text-gray-400">{metaLine}</p>
+                    ) : null;
+                  })()}
                 </div>
               </div>
 
@@ -1898,6 +2029,64 @@ export default function AdminAkun() {
             </div>
 
             <div className="mt-4 space-y-4 text-xs">
+              {/* Biodata & Kontak Lengkap */}
+              <div className="grid grid-cols-1 gap-2.5 rounded-xl border border-gray-200/80 bg-white p-3.5 sm:grid-cols-2">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Email</p>
+                  <p className="mt-0.5 break-all font-semibold text-gray-800">{detailRelations.user.email || "-"}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">No. HP / WhatsApp</p>
+                  <p className="mt-0.5 font-semibold text-gray-800">{detailRelations.user.no_telp || "Belum diisi"}</p>
+                </div>
+                {detailRelations.user.role === "siswa" && (
+                  <>
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">NISN</p>
+                      <p className="mt-0.5 font-mono font-semibold text-gray-800">{detailRelations.user.nisn || "-"}</p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Kelas &amp; Jurusan</p>
+                      <p className="mt-0.5 font-semibold text-gray-800">
+                        {[detailRelations.user.kelas, detailRelations.user.jurusan].filter(Boolean).join(" — ") || "Belum diisi"}
+                      </p>
+                    </div>
+                  </>
+                )}
+                {detailRelations.user.role === "guru" && (
+                  <>
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">NIP / NUPTK</p>
+                      <p className="mt-0.5 font-mono font-semibold text-gray-800">
+                        {[detailRelations.user.nip, detailRelations.user.nuptk].filter(Boolean).join(" / ") || "Belum diisi"}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Bidang Keahlian</p>
+                      <p className="mt-0.5 font-semibold text-gray-800">{detailRelations.user.bidang_keahlian || "Belum diisi"}</p>
+                    </div>
+                  </>
+                )}
+                {detailRelations.user.role === "admin" && (
+                  <>
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Jabatan</p>
+                      <p className="mt-0.5 font-semibold text-gray-800">{detailRelations.user.jabatan || "Admin Pokja PKL"}</p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Hak Akses</p>
+                      <p className="mt-0.5 font-semibold text-[#1B5E3A]">Administrator Pokja PKL</p>
+                    </div>
+                  </>
+                )}
+                {detailRelations.user.alamat && (
+                  <div className="sm:col-span-2">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Alamat</p>
+                    <p className="mt-0.5 font-medium text-gray-700">{detailRelations.user.alamat}</p>
+                  </div>
+                )}
+              </div>
+
               {detailRelations.user.role === "siswa" && (
                 <div className="rounded-xl border border-gray-200/80 bg-[#F6F7F5] p-4 space-y-2">
                   <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
@@ -1913,8 +2102,10 @@ export default function AdminAkun() {
                         <strong>{detailRelations.activePlacement.guru?.name || "Belum ditetapkan"}</strong>
                       </p>
                       <p className="text-gray-500">
-                        Periode: {detailRelations.activePlacement.tanggal_mulai || "-"} s.d.{" "}
-                        {detailRelations.activePlacement.tanggal_selesai || "-"}
+                        Periode:{" "}
+                        {detailRelations.activePlacement.tanggal_selesai
+                          ? `${detailRelations.activePlacement.tanggal_mulai || "-"} s.d. ${detailRelations.activePlacement.tanggal_selesai}`
+                          : `Mulai ${detailRelations.activePlacement.tanggal_mulai || "-"} (Berjalan)`}
                       </p>
                     </>
                   ) : (
@@ -1925,29 +2116,29 @@ export default function AdminAkun() {
                 </div>
               )}
 
-              {detailRelations.user.role !== "admin" && (
-                <div className="flex flex-wrap items-center gap-2.5 border-t border-gray-100 pt-4">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const u = detailRelations.user;
-                      setDetailUser(null);
-                      openEditModal(u);
-                    }}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3.5 py-2 font-semibold text-gray-700 shadow-2xs transition-all duration-150 hover:-translate-y-0.5 hover:bg-gray-50 hover:shadow-xs active:translate-y-0 active:scale-95"
-                  >
-                    <Pencil className="h-3.5 w-3.5 text-gray-500" />
-                    Edit Data
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleResetPassword(detailRelations.user)}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 font-semibold text-amber-800 shadow-2xs transition-all duration-150 hover:-translate-y-0.5 hover:bg-amber-100 hover:shadow-xs active:translate-y-0 active:scale-95"
-                  >
-                    <KeyRound className="h-3.5 w-3.5" />
-                    Reset Kode / Sandi
-                  </button>
-                  {!isSelfUser(detailRelations.user) && (
+              <div className="flex flex-wrap items-center gap-2.5 border-t border-gray-100 pt-4">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const u = detailRelations.user;
+                    setDetailUser(null);
+                    openEditModal(u);
+                  }}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3.5 py-2 font-semibold text-gray-700 shadow-2xs transition-all duration-150 hover:-translate-y-0.5 hover:bg-gray-50 hover:shadow-xs active:translate-y-0 active:scale-95"
+                >
+                  <Pencil className="h-3.5 w-3.5 text-gray-500" />
+                  Edit Data
+                </button>
+                {!isSelfUser(detailRelations.user) && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => handleResetPassword(detailRelations.user)}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 font-semibold text-amber-800 shadow-2xs transition-all duration-150 hover:-translate-y-0.5 hover:bg-amber-100 hover:shadow-xs active:translate-y-0 active:scale-95"
+                    >
+                      <KeyRound className="h-3.5 w-3.5" />
+                      Reset Kode / Sandi
+                    </button>
                     <button
                       type="button"
                       onClick={() => handleToggleActive(detailRelations.user)}
@@ -1960,9 +2151,9 @@ export default function AdminAkun() {
                       <Power className="h-3.5 w-3.5" />
                       {detailRelations.user.is_active ? "Nonaktifkan" : "Aktifkan"}
                     </button>
-                  )}
-                </div>
-              )}
+                  </>
+                )}
+              </div>
             </div>
           </div>
         </div>

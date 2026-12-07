@@ -35,7 +35,7 @@ class StoreUserRequest extends BaseFormRequest
         return [
             'name' => ['required', 'string', 'max:100', 'regex:/^[A-Za-zÀ-ÖØ-öø-ÿ\s]+$/u'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'role' => ['required', Rule::in(['siswa', 'guru', 'mentor'])],
+            'role' => ['required', Rule::in(['siswa', 'guru', 'mentor', 'admin'])],
             'is_active' => ['sometimes', 'boolean'],
             'no_telp' => ['nullable', 'string', 'max:20', 'regex:/^(\+62|62|0)8[1-9][0-9]{6,11}$/'],
             'alamat' => ['nullable', 'string', 'max:500'],

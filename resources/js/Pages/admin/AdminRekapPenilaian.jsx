@@ -1361,7 +1361,7 @@ export default function AdminRekapPenilaian({ onBack }) {
                               {row.siswa?.nisn || "-"}
                               <span className="hidden xl:inline">
                                 {" "}
-                                · {row.siswa?.kelas || "-"}
+                                {row.siswa?.kelas ? ` · ${row.siswa.kelas}` : ""}
                               </span>
                             </p>
                           </div>

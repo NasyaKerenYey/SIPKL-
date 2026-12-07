@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use App\Http\Requests\StoreUserRequest;
 use App\Http\Requests\UpdateUserRequest;
+use App\Models\Admin;
 use App\Models\User;
 use App\Models\Siswa;
 use App\Models\Guru;
@@ -74,6 +75,13 @@ class UserController extends BaseController
         $expiresAt = $isSiswa ? now()->addDays(14) : null;
         $sekolahId = $this->userSchoolId($request) ?? Sekolah::query()->value('id');
 
+        if (!$sekolahId && $data['role'] === 'admin') {
+            $sekolahId = Sekolah::firstOrCreate(
+                ['nama' => 'SMK Negeri 2 Pekanbaru'],
+                ['alamat' => '-']
+            )->id;
+        }
+
         if (in_array($data['role'], ['siswa', 'guru'], true) && !$sekolahId) {
             return $this->errorResponse('Data sekolah belum dikonfigurasi pada sistem.', 422);
         }
@@ -111,6 +119,13 @@ class UserController extends BaseController
                     'no_telp' => $data['no_telp'] ?? null,
                     'alamat' => $data['alamat'] ?? null,
                     'bidang_keahlian' => $data['bidang_keahlian'] ?? null,
+                ]);
+            } elseif ($data['role'] === 'admin') {
+                Admin::create([
+                    'user_id' => $user->id,
+                    'sekolah_id' => $sekolahId,
+                    'jabatan' => !empty($data['jabatan']) ? $data['jabatan'] : 'Admin Pokja PKL',
+                    'no_telp' => $data['no_telp'] ?? null,
                 ]);
             } elseif ($data['role'] === 'mentor') {
                 Mentor::create([
@@ -297,11 +312,16 @@ class UserController extends BaseController
 
     public function update(UpdateUserRequest $request, User $user)
     {
-        if ($user->role === 'admin') {
-            return $this->errorResponse('Akun Admin tidak dapat diubah melalui manajemen akun pengguna.', 403);
-        }
-
         $data = $request->validated();
+
+        if ($user->role === 'admin' && array_key_exists('is_active', $data) && !$data['is_active']) {
+            if ($user->id === $request->user()?->id) {
+                return $this->errorResponse('Anda tidak dapat menonaktifkan akun Anda sendiri.', 403);
+            }
+            if ($user->is_active && User::where('role', 'admin')->where('is_active', true)->count() <= 1) {
+                return $this->errorResponse('Minimal harus ada satu akun Admin yang aktif di sistem.', 422);
+            }
+        }
 
         DB::transaction(function () use ($user, $data, $request) {
             $userFields = array_intersect_key($data, array_flip(['name', 'email', 'is_active']));
@@ -327,6 +347,21 @@ class UserController extends BaseController
                 if (!empty($mentorFields)) {
                     $user->mentor->update($mentorFields);
                 }
+            } elseif ($user->role === 'admin') {
+                $adminFields = array_intersect_key($data, array_flip(['jabatan', 'no_telp']));
+                if (!empty($adminFields)) {
+                    $sekolahId = $this->userSchoolId($request) ?? Sekolah::query()->value('id');
+                    Admin::updateOrCreate(
+                        ['user_id' => $user->id],
+                        array_merge(
+                            ['sekolah_id' => $user->admin?->sekolah_id ?? $sekolahId],
+                            $adminFields
+                        )
+                    );
+                }
+                if (array_key_exists('is_active', $data) && !$data['is_active']) {
+                    $user->tokens()->delete();
+                }
             }
 
             AuditLogger::record(
@@ -348,8 +383,8 @@ class UserController extends BaseController
 
     public function resetPassword(Request $request, User $user)
     {
-        if ($user->role === 'admin') {
-            return $this->errorResponse('Kata sandi akun Admin tidak dapat direset melalui antarmuka ini.', 403);
+        if ($user->role === 'admin' && $user->id === $request->user()?->id) {
+            return $this->errorResponse('Gunakan halaman Profil Saya untuk mengubah kata sandi akun Anda sendiri.', 403);
         }
 
         $isSiswa = $user->role === 'siswa';
@@ -399,8 +434,15 @@ class UserController extends BaseController
 
     public function toggleStatus(Request $request, User $user)
     {
-        if ($user->role === 'admin' || $user->id === $request->user()?->id) {
-            return $this->errorResponse('Status akun Admin tidak dapat dinonaktifkan.', 403);
+        if ($user->id === $request->user()?->id) {
+            return $this->errorResponse('Anda tidak dapat menonaktifkan akun Anda sendiri.', 403);
+        }
+
+        if ($user->role === 'admin' && $user->is_active) {
+            $activeAdminCount = User::where('role', 'admin')->where('is_active', true)->count();
+            if ($activeAdminCount <= 1) {
+                return $this->errorResponse('Minimal harus ada satu akun Admin yang aktif di sistem.', 422);
+            }
         }
 
         $nextStatus = !$user->is_active;
@@ -425,7 +467,7 @@ class UserController extends BaseController
         });
 
         return $this->successResponse(
-            new UserResource($user->fresh()),
+            new UserResource($user->fresh()->load('siswa', 'guru', 'mentor.perusahaan', 'admin')),
             $nextStatus ? 'Akun pengguna berhasil diaktifkan.' : 'Akun pengguna berhasil dinonaktifkan.'
         );
     }
