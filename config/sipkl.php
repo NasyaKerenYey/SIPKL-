@@ -66,6 +66,12 @@ return [
         'sanctum_expiration_minutes' => env('SANCTUM_TOKEN_EXPIRATION', 10080),
     ],
 
+    // Frontend URLs
+    'frontend' => [
+        'url' => env('FRONTEND_URL', 'https://app.sipkl.example.com'),
+        'activation_path' => env('FRONTEND_ACTIVATION_PATH', '/activate'),
+    ],
+
     // Daily Absence Job
     'absence_job' => [
         'schedule_time' => env('SIPKL_ABSENCE_JOB_TIME', '23:59'),

@@ -4,7 +4,7 @@ namespace App\Services;
 
 use App\Models\AuditLog;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Request as RequestFacade;
+use Illuminate\Support\Str;
 
 class AuditService
 {
@@ -26,11 +26,12 @@ class AuditService
                 ?? $request->header('X-Correlation-ID');
         }
 
-        if (!$correlationId) {
-            $correlationId = RequestFacade::attributes->get('correlation_id')
-                ?? RequestFacade::header('X-Request-ID')
-                ?? RequestFacade::header('X-Correlation-ID')
-                ?? (string) \Illuminate\Support\Str::uuid();
+        if (! $correlationId) {
+            $currentRequest = app('request');
+            $correlationId = $currentRequest->attributes->get('correlation_id')
+                ?? $currentRequest->header('X-Request-ID')
+                ?? $currentRequest->header('X-Correlation-ID')
+                ?? (string) Str::uuid();
         }
 
         return AuditLog::create([

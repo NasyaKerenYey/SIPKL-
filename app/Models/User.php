@@ -6,13 +6,13 @@ namespace App\Models;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
-use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
-#[Fillable(['name', 'email', 'password', 'role', 'is_active', 'activation_token', 'activation_token_expires_at', 'activation_token_used_at'])]
+#[Fillable(['name', 'email', 'password', 'role', 'is_active', 'activation_token', 'activation_token_expires_at', 'activation_token_used_at', 'activation_metadata'])]
 #[Hidden(['password', 'remember_token', 'activation_token'])]
 class User extends Authenticatable
 {
@@ -32,6 +32,7 @@ class User extends Authenticatable
             'is_active' => 'boolean',
             'activation_token_expires_at' => 'datetime',
             'activation_token_used_at' => 'datetime',
+            'activation_metadata' => 'array',
         ];
     }
 
@@ -57,6 +58,6 @@ class User extends Authenticatable
 
     public function isActivated(): bool
     {
-        return !is_null($this->activation_token_used_at);
+        return ! is_null($this->activation_token_used_at);
     }
 }

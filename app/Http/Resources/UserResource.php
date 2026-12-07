@@ -15,6 +15,8 @@ class UserResource extends JsonResource
             'email' => $this->email,
             'role' => $this->role,
             'is_active' => $this->is_active,
+            'is_activated' => $this->isActivated(),
+            'activation_token_expires_at' => $this->activation_token_expires_at?->toIso8601String(),
             'created_at' => $this->created_at?->toIso8601String(),
             'profile' => $this->profileResource(),
         ];
