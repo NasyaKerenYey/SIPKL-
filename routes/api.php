@@ -49,7 +49,8 @@ Route::get('/user', function (Request $request) {
 })->middleware('auth:sanctum');
 
 Route::post('/v1/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
-Route::post('/v1/activate', [AuthController::class, 'activate'])->middleware('throttle:5,1');
+Route::get('/v1/activation/inspect', [AuthController::class, 'inspectActivation'])->middleware('throttle:30,1');
+Route::post('/v1/activate', [AuthController::class, 'activate'])->middleware('throttle:10,1');
 Route::get('/v1/login-help', [AuthController::class, 'loginHelp'])->middleware('throttle:30,1');
 
 Route::middleware(['auth:sanctum', 'active'])->group(function () {
@@ -64,6 +65,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
 
 Route::middleware(['auth:sanctum', 'active', 'role:admin'])->prefix('admin')->group(function () {
     Route::post('users/{user}/reset-password', [UserController::class, 'resetPassword']);
+    Route::post('users/{user}/resend-activation', [UserController::class, 'resendActivation']);
     Route::post('users/{user}/avatar', [UserController::class, 'uploadUserAvatar']);
     Route::patch('users/{user}/status', [UserController::class, 'toggleStatus']);
     Route::post('siswa/import-csv', [UserController::class, 'importSiswaCsv']);

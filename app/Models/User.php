@@ -69,8 +69,7 @@ class User extends Authenticatable
 
     public function isPendingActivation(): bool
     {
-        return $this->role === 'siswa'
-            && $this->activated_at === null
+        return $this->activated_at === null
             && $this->activation_code_hash !== null;
     }
 

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { router } from "@inertiajs/react";
-import { Eye, EyeOff, Loader2, LogOut, ShieldCheck } from "lucide-react";
+import { Link, router } from "@inertiajs/react";
+import { ArrowLeft, Eye, EyeOff, Loader2, LogOut, ShieldCheck } from "lucide-react";
 import { clearSession, consumeSessionNotice, getUser, homePath, isLoggedIn, onAuthChange, setSession } from "../../utils/auth";
 import { api } from "../../utils/api";
 import Logo from "../../assets/logo sipkl.png";
@@ -102,11 +102,13 @@ export default function AdminLogin() {
       <div className="w-full max-w-md space-y-4">
         <div className="bg-white p-6 sm:p-8 rounded-3xl shadow-md border border-slate-200/80">
           <div className="flex flex-col items-center text-center">
-            <img
-              src={Logo}
-              alt="Logo SIPKL"
-              className="h-12 sm:h-14 w-auto object-contain mb-4"
-            />
+            <Link href="/" title="Kembali ke Beranda SIPKL" className="mb-4 block transition-transform hover:scale-[1.02]">
+              <img
+                src={Logo}
+                alt="Logo SIPKL"
+                className="h-12 sm:h-14 w-auto object-contain"
+              />
+            </Link>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0D3B22] px-3 py-1 text-[11px] font-semibold text-amber-300 mb-3">
               <ShieldCheck className="w-3.5 h-3.5" />
               Portal Administrator Pokja PKL
@@ -243,6 +245,16 @@ export default function AdminLogin() {
               )}
             </button>
           </form>
+
+          <div className="mt-5 border-t border-slate-100 pt-4 text-center">
+            <Link
+              href="/"
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold text-slate-500 transition hover:bg-slate-50 hover:text-[#0D3B22]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>Kembali ke Beranda</span>
+            </Link>
+          </div>
         </div>
       </div>
     </div>

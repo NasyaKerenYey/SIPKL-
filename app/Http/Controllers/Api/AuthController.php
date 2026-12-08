@@ -2,15 +2,15 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Services\AuditLogger;
-
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Storage;
-use App\Models\User;
-
 use App\Http\Controllers\Controller;
 use App\Http\Resources\UserResource;
+use App\Models\User;
+use App\Services\AuditLogger;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 
 class AuthController extends Controller
 {
@@ -43,7 +43,8 @@ class AuthController extends Controller
             return response()->json([
                 'success' => false,
                 'requires_activation' => true,
-                'message' => 'Akun siswa belum diaktivasi. Silakan aktivasi menggunakan email terdaftar dan kode aktivasi dari Admin.',
+                'email' => $user->email,
+                'message' => 'Akun Anda belum diaktivasi. Buka tautan undangan aktivasi yang dikirim ke email Anda untuk melengkapi profil dan membuat password.',
             ], 403);
         }
 
@@ -68,7 +69,6 @@ class AuthController extends Controller
             ], 403);
         }
 
-        // Kebijakan 1 akun = 1 sesi aktif: cabut token pada perangkat/browser sebelumnya
         $user->tokens()->delete();
 
         $token = $user->createToken('sipkl-token')->plainTextToken;
@@ -83,14 +83,110 @@ class AuthController extends Controller
         ], 200);
     }
 
-    public function activate(Request $request)
+    public function inspectActivation(Request $request)
     {
         $validated = $request->validate([
-            'email' => [
-                'required',
-                'email',
+            'email' => ['required', 'email'],
+            'token' => ['required', 'string', 'min:4', 'max:64'],
+        ]);
+
+        $email = strtolower(trim($validated['email']));
+        $code = strtoupper(trim($validated['token']));
+
+        $user = User::where('email', $email)
+            ->with('siswa', 'guru', 'mentor.perusahaan', 'admin')
+            ->first();
+
+        if (!$user) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Undangan aktivasi untuk email tersebut tidak ditemukan.',
+            ], 404);
+        }
+
+        if (!$user->is_active) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Akun ini dinonaktifkan oleh Administrator sekolah.',
+            ], 403);
+        }
+
+        if (!$user->isPendingActivation()) {
+            return response()->json([
+                'success' => false,
+                'already_activated' => true,
+                'message' => 'Akun ini sudah aktif. Silakan langsung masuk menggunakan email dan password Anda.',
+            ], 422);
+        }
+
+        if ($user->activation_expires_at && now()->greaterThan($user->activation_expires_at)) {
+            return response()->json([
+                'success' => false,
+                'expired' => true,
+                'message' => 'Tautan aktivasi sudah kedaluwarsa (batas 14 hari). Minta Admin mengirim ulang undangan aktivasi.',
+            ], 422);
+        }
+
+        if (!Hash::check($code, $user->activation_code_hash)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Tautan atau kode aktivasi tidak valid. Periksa kembali tautan pada email Anda.',
+            ], 422);
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'name' => $user->name,
+                'email' => $user->email,
+                'role' => $user->role,
+                'expires_at' => $user->activation_expires_at?->toIso8601String(),
+                'profile' => match ($user->role) {
+                    'siswa' => [
+                        'nisn' => $user->siswa?->nisn ?? '',
+                        'kelas' => $user->siswa?->kelas ?? '',
+                        'jurusan' => $user->siswa?->jurusan ?? '',
+                        'no_telp' => $user->siswa?->no_telp ?? '',
+                        'alamat' => $user->siswa?->alamat ?? '',
+                    ],
+                    'guru' => [
+                        'nip' => $user->guru?->nip ?? '',
+                        'nuptk' => $user->guru?->nuptk ?? '',
+                        'bidang_keahlian' => $user->guru?->bidang_keahlian ?? '',
+                        'no_telp' => $user->guru?->no_telp ?? '',
+                        'alamat' => $user->guru?->alamat ?? '',
+                    ],
+                    'mentor' => [
+                        'jabatan' => $user->mentor?->jabatan ?? 'PIC / Pembimbing Industri',
+                        'no_telp' => $user->mentor?->no_telp ?? '',
+                        'perusahaan' => $user->mentor?->perusahaan ? [
+                            'id' => $user->mentor->perusahaan->id,
+                            'nama' => $user->mentor->perusahaan->nama,
+                            'bidang_usaha' => $user->mentor->perusahaan->bidang_usaha ?? '',
+                            'alamat' => $user->mentor->perusahaan->alamat ?? '',
+                            'no_telp' => $user->mentor->perusahaan->no_telp ?? '',
+                            'website' => $user->mentor->perusahaan->website ?? '',
+                        ] : null,
+                    ],
+                    default => [
+                        'jabatan' => $user->admin?->jabatan ?? 'Admin Pokja PKL',
+                        'no_telp' => $user->admin?->no_telp ?? '',
+                    ],
+                },
             ],
-            'activation_code' => ['required', 'string', 'min:6', 'max:32'],
+        ], 200);
+    }
+
+    public function activate(Request $request)
+    {
+        if ($request->has('no_telp') && is_string($request->input('no_telp'))) {
+            $cleaned = preg_replace('/[\s\-\x{2010}-\x{2015}\(\)\.]+/u', '', trim($request->input('no_telp')));
+            $request->merge(['no_telp' => $cleaned]);
+        }
+
+        $baseValidated = $request->validate([
+            'email' => ['required', 'email'],
+            'activation_code' => ['required', 'string', 'min:4', 'max:64'],
             'password' => [
                 'required',
                 'string',
@@ -100,19 +196,20 @@ class AuthController extends Controller
             ],
         ], [
             'password.regex' => 'Password baru wajib minimal 8 karakter dengan kombinasi huruf dan angka.',
+            'password.confirmed' => 'Konfirmasi password tidak cocok.',
         ]);
 
-        $email = strtolower(trim($validated['email']));
-        $code = strtoupper(trim($validated['activation_code']));
+        $email = strtolower(trim($baseValidated['email']));
+        $code = strtoupper(trim($baseValidated['activation_code']));
 
         $user = User::where('email', $email)
-            ->where('role', 'siswa')
+            ->with('siswa', 'guru', 'mentor.perusahaan', 'admin')
             ->first();
 
         if (!$user) {
             return response()->json([
                 'success' => false,
-                'message' => 'Akun siswa dengan email tersebut tidak ditemukan. Hubungi Admin PKL.',
+                'message' => 'Akun dengan email tersebut tidak ditemukan. Hubungi Admin PKL.',
             ], 422);
         }
 
@@ -130,59 +227,157 @@ class AuthController extends Controller
             ], 422);
         }
 
-        $siswaId = \App\Models\Siswa::where('user_id', $user->id)->value('id');
-        $hasActivePlacement = $siswaId
-            ? \App\Models\Placement::where('siswa_id', $siswaId)
-                ->whereIn('status', ['active', 'Aktif'])
-                ->exists()
-            : false;
-
-        if (!$hasActivePlacement) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Akun belum dapat diaktivasi karena Anda belum memiliki penempatan PKL aktif. Hubungi Admin PKL.',
-            ], 422);
-        }
-
         if ($user->activation_expires_at && now()->greaterThan($user->activation_expires_at)) {
             return response()->json([
                 'success' => false,
-                'message' => 'Kode aktivasi sudah kedaluwarsa (batas 14 hari). Minta Admin menerbitkan kode aktivasi baru.',
+                'message' => 'Tautan aktivasi sudah kedaluwarsa (batas 14 hari). Minta Admin mengirim ulang undangan aktivasi.',
             ], 422);
         }
 
         if (!Hash::check($code, $user->activation_code_hash)) {
             return response()->json([
                 'success' => false,
-                'message' => 'Kode aktivasi tidak sesuai. Periksa kembali kode dari Admin sekolah.',
+                'message' => 'Tautan atau kode aktivasi tidak sesuai. Periksa kembali email undangan Anda.',
                 'errors' => [
                     'activation_code' => ['Kode aktivasi tidak sesuai.'],
                 ],
             ], 422);
         }
 
-        $user->update([
-            'password' => Hash::make($validated['password']),
-            'activation_code_hash' => null,
-            'activation_expires_at' => null,
-            'activated_at' => now(),
-            'password_changed_at' => now(),
-            'must_change_password' => false,
+        $profileRules = [
+            'name' => ['sometimes', 'required', 'string', 'max:100'],
+        ];
+
+        if ($user->role === 'siswa') {
+            $siswaId = $user->siswa?->id;
+            $profileRules = array_merge($profileRules, [
+                'nisn' => [
+                    'required',
+                    'digits:10',
+                    Rule::unique('siswas', 'nisn')->ignore($siswaId),
+                    Rule::unique('siswas', 'nis')->ignore($siswaId),
+                ],
+                'kelas' => ['required', 'string', 'max:50'],
+                'jurusan' => ['required', 'string', 'max:100'],
+                'no_telp' => ['required', 'string', 'max:20', 'regex:/^(\+62|62|0)8[1-9][0-9]{6,11}$/'],
+                'alamat' => ['nullable', 'string', 'max:500'],
+            ]);
+        } elseif ($user->role === 'guru') {
+            $guruId = $user->guru?->id;
+            $profileRules = array_merge($profileRules, [
+                'nip' => ['nullable', 'digits:18', Rule::unique('gurus', 'nip')->ignore($guruId)],
+                'nuptk' => ['nullable', 'string', 'max:20', Rule::unique('gurus', 'nuptk')->ignore($guruId)],
+                'bidang_keahlian' => ['required', 'string', 'max:100'],
+                'no_telp' => ['required', 'string', 'max:20', 'regex:/^(\+62|62|0)8[1-9][0-9]{6,11}$/'],
+                'alamat' => ['nullable', 'string', 'max:500'],
+            ]);
+        } elseif ($user->role === 'mentor') {
+            $profileRules = array_merge($profileRules, [
+                'jabatan' => ['required', 'string', 'max:100'],
+                'no_telp' => ['required', 'string', 'max:20', 'regex:/^(\+62|62|0)8[1-9][0-9]{6,11}$/'],
+                'nama_perusahaan' => ['nullable', 'string', 'max:255'],
+                'bidang_usaha' => ['nullable', 'string', 'max:255'],
+                'alamat_perusahaan' => ['required', 'string', 'max:1000'],
+                'no_telp_perusahaan' => ['nullable', 'string', 'max:20'],
+                'website' => ['nullable', 'string', 'max:255'],
+            ]);
+        } else {
+            $profileRules = array_merge($profileRules, [
+                'jabatan' => ['nullable', 'string', 'max:100'],
+                'no_telp' => ['nullable', 'string', 'max:20'],
+            ]);
+        }
+
+        $profileValidated = $request->validate($profileRules, [
+            'nisn.required' => 'NISN wajib diisi.',
+            'nisn.digits' => 'NISN wajib 10 digit angka.',
+            'nisn.unique' => 'NISN ini sudah terdaftar pada siswa lain.',
+            'kelas.required' => 'Kelas wajib diisi.',
+            'jurusan.required' => 'Jurusan / kompetensi keahlian wajib diisi.',
+            'bidang_keahlian.required' => 'Bidang keahlian / mata pelajaran wajib diisi.',
+            'jabatan.required' => 'Jabatan di perusahaan wajib diisi.',
+            'alamat_perusahaan.required' => 'Alamat lengkap kantor perusahaan wajib diisi.',
+            'no_telp.required' => 'Nomor HP / WhatsApp aktif wajib diisi.',
+            'no_telp.regex' => 'Gunakan nomor HP Indonesia yang valid (awalan 08 atau +62).',
         ]);
 
-        AuditLogger::record(
-            $user,
-            'student.activated',
-            "Siswa {$user->name} ({$user->email}) berhasil mengaktivasi akun PKL.",
-            $user,
-            $user->email,
-            [],
-            $request
-        );
+        DB::transaction(function () use ($user, $baseValidated, $profileValidated, $request) {
+            $userUpdates = [
+                'password' => Hash::make($baseValidated['password']),
+                'email_verified_at' => $user->email_verified_at ?? now(),
+                'activation_code_hash' => null,
+                'activation_expires_at' => null,
+                'activated_at' => now(),
+                'password_changed_at' => now(),
+                'must_change_password' => false,
+            ];
 
-        // Kebijakan 1 akun = 1 sesi aktif: cabut token pada perangkat/browser sebelumnya
+            if (!empty($profileValidated['name'])) {
+                $userUpdates['name'] = preg_replace('/\s+/', ' ', trim($profileValidated['name']));
+            }
+
+            $user->update($userUpdates);
+
+            if ($user->role === 'siswa' && $user->siswa) {
+                $user->siswa->update([
+                    'nis' => $profileValidated['nisn'],
+                    'nisn' => $profileValidated['nisn'],
+                    'kelas' => trim($profileValidated['kelas']),
+                    'jurusan' => trim($profileValidated['jurusan']),
+                    'no_telp' => $profileValidated['no_telp'],
+                    'alamat' => $profileValidated['alamat'] ?? $user->siswa->alamat,
+                ]);
+            } elseif ($user->role === 'guru' && $user->guru) {
+                $user->guru->update([
+                    'nip' => $profileValidated['nip'] ?? $user->guru->nip,
+                    'nuptk' => $profileValidated['nuptk'] ?? $user->guru->nuptk,
+                    'bidang_keahlian' => trim($profileValidated['bidang_keahlian']),
+                    'no_telp' => $profileValidated['no_telp'],
+                    'alamat' => $profileValidated['alamat'] ?? $user->guru->alamat,
+                ]);
+            } elseif ($user->role === 'mentor' && $user->mentor) {
+                $user->mentor->update([
+                    'jabatan' => trim($profileValidated['jabatan']),
+                    'no_telp' => $profileValidated['no_telp'],
+                ]);
+
+                if ($user->mentor->perusahaan) {
+                    $companyUpdates = [
+                        'alamat' => trim($profileValidated['alamat_perusahaan']),
+                    ];
+                    if (!empty($profileValidated['nama_perusahaan'])) {
+                        $companyUpdates['nama'] = trim($profileValidated['nama_perusahaan']);
+                    }
+                    if (!empty($profileValidated['bidang_usaha'])) {
+                        $companyUpdates['bidang_usaha'] = trim($profileValidated['bidang_usaha']);
+                    }
+                    if (!empty($profileValidated['no_telp_perusahaan'])) {
+                        $companyUpdates['no_telp'] = trim($profileValidated['no_telp_perusahaan']);
+                    }
+                    if (!empty($profileValidated['website'])) {
+                        $companyUpdates['website'] = trim($profileValidated['website']);
+                    }
+                    $user->mentor->perusahaan->update($companyUpdates);
+                }
+            } elseif ($user->role === 'admin' && $user->admin) {
+                $user->admin->update([
+                    'jabatan' => $profileValidated['jabatan'] ?? $user->admin->jabatan,
+                    'no_telp' => $profileValidated['no_telp'] ?? $user->admin->no_telp,
+                ]);
+            }
+
+            AuditLogger::record(
+                $user,
+                'account.activated',
+                "Pengguna {$user->name} ({$user->role}) berhasil mengaktivasi akun dan melengkapi profil.",
+                $user,
+                $user->email,
+                ['role' => $user->role],
+                $request
+            );
+        });
+
         $user->tokens()->delete();
-
         $token = $user->createToken('sipkl-token')->plainTextToken;
 
         return response()->json([

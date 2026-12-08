@@ -228,14 +228,19 @@ export default function AdminLayout() {
         }`}
       >
         <div>
-          <div className="flex items-center justify-between px-2.5 pb-6">
+          <div className="flex items-start justify-between px-2.5 pb-6">
             <Link
               href="/admin"
               onClick={() => setBuka(false)}
-              className="inline-flex items-center gap-1.5 text-lg font-extrabold tracking-tight text-white"
+              className="block"
             >
-              <span>SIPKL</span>
-              <span className="h-2 w-2 rounded-full bg-[#F5E000]" />
+              <div className="inline-flex items-center gap-1.5 text-xl font-extrabold tracking-tight text-white">
+                <span>SIPKL</span>
+                <span className="h-2 w-2 rounded-full bg-[#F5E000]" />
+              </div>
+              <p className="mt-0.5 text-xs font-medium text-emerald-300/80">
+                Administrator Pokja PKL
+              </p>
             </Link>
             <button
               type="button"
@@ -246,11 +251,11 @@ export default function AdminLayout() {
             </button>
           </div>
 
-          <p className="px-3 text-[10px] font-bold uppercase tracking-widest text-white/40">
+          <p className="px-3 text-[11px] font-bold uppercase tracking-wider text-emerald-300/55">
             MENU
           </p>
 
-          <nav className="mt-2.5 flex flex-col gap-1">
+          <nav className="mt-2.5 flex flex-col gap-1.5">
             {MENU_ADMIN.map(({ icon: Icon, label, path, match }) => {
               const aktif = match(cleanUrl, url);
               return (
@@ -258,13 +263,13 @@ export default function AdminLayout() {
                   key={label}
                   href={path}
                   onClick={() => setBuka(false)}
-                  className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-all ${
+                  className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm transition-all ${
                     aktif
-                      ? "bg-white/12 font-semibold text-white shadow-2xs"
-                      : "text-white/70 hover:bg-white/8 hover:text-white"
+                      ? "bg-[#235D3A] font-semibold text-white shadow-2xs"
+                      : "font-medium text-emerald-100/80 hover:bg-white/10 hover:text-white"
                   }`}
                 >
-                  <Icon className={`h-4 w-4 shrink-0 ${aktif ? "text-white" : "text-white/60"}`} />
+                  <Icon className={`h-[18px] w-[18px] shrink-0 ${aktif ? "text-[#F5E000]" : "text-emerald-200/75"}`} />
                   <span>{label}</span>
                 </Link>
               );

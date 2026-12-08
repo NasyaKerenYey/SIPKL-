@@ -1,6 +1,5 @@
 import { X } from "lucide-react";
 import { Link, NavLink } from "../../utils/router";
-import Logo from "../../assets/logo smkn2 hd.png";
 
 const inisial = (nama) => {
   const parts = String(nama || "Mentor")
@@ -13,12 +12,12 @@ const inisial = (nama) => {
 };
 
 const linkBase =
-  "group flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-sm transition-colors outline-none";
+  "group flex items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-sm transition-all outline-none";
 
 const linkTone = (aktif) =>
   aktif
-    ? "border-emerald-200/80 bg-emerald-50/90 font-semibold text-emerald-800"
-    : "border-transparent font-medium text-slate-600 hover:bg-slate-50 hover:text-emerald-800 focus-visible:border-emerald-200 focus-visible:text-emerald-800";
+    ? "bg-[#235D3A] font-semibold text-white shadow-2xs"
+    : "font-medium text-emerald-100/80 hover:bg-white/10 hover:text-white focus-visible:bg-white/10 focus-visible:text-white";
 
 function MenuRow({ item, onClose, isLogout = false }) {
   const { icon: Icon, label, path, badge = 0, onClick, end } = item;
@@ -34,7 +33,7 @@ function MenuRow({ item, onClose, isLogout = false }) {
         }}
         className={`${linkBase} w-full cursor-pointer ${
           isLogout
-            ? "border-transparent font-medium text-slate-600 hover:bg-rose-50 hover:text-rose-700 focus-visible:text-rose-700"
+            ? "font-medium text-emerald-100/80 hover:bg-rose-500/20 hover:text-rose-200 focus-visible:text-rose-200"
             : linkTone(false)
         }`}
       >
@@ -61,15 +60,15 @@ function MenuRow({ item, onClose, isLogout = false }) {
               <Icon
                 className={`h-[18px] w-[18px] shrink-0 ${
                   isActive
-                    ? "text-emerald-800"
-                    : "text-slate-500 group-hover:text-emerald-700"
+                    ? "text-[#F5E000]"
+                    : "text-emerald-200/75 group-hover:text-white"
                 }`}
               />
             )}
             <span className="truncate">{label}</span>
           </span>
           {badge > 0 && (
-            <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-rose-600 px-1.5 text-[11px] font-bold text-white">
+            <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-[#F5E000] px-1.5 text-[11px] font-extrabold text-[#0D3B22]">
               {badge}
             </span>
           )}
@@ -93,49 +92,41 @@ export default function MentorSidebar({
 
   return (
     <aside
-      className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col justify-between overflow-y-auto border-r border-slate-200/80 bg-white px-4 py-5 transition-transform duration-300 ${
+      className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col justify-between overflow-y-auto bg-[#0D3B22] px-4 py-6 text-white transition-transform duration-300 ${
         isOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
       }`}
     >
       <div className="space-y-6">
-        <div className="flex items-center justify-between px-1.5">
+        <div className="flex items-start justify-between px-2">
           <Link
             to="/mentor/dashboard"
             onClick={onClose}
-            className="flex items-center gap-3"
+            className="block min-w-0"
           >
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-emerald-200/80 bg-emerald-50 p-1.5">
-              <img
-                src={Logo}
-                alt="Logo SMKN 2 Pekanbaru"
-                className="h-full w-full object-contain"
-              />
+            <div className="inline-flex items-center gap-1.5 text-xl font-extrabold tracking-tight text-white">
+              <span>SIPKL</span>
+              <span className="h-2 w-2 rounded-full bg-[#F5E000]" />
             </div>
-            <div className="min-w-0">
-              <p className="text-sm font-bold leading-tight text-slate-900">
-                SIPKL
-              </p>
-              <p className="mt-0.5 truncate text-[11px] font-medium text-slate-500">
-                Pembimbing Industri
-              </p>
-            </div>
+            <p className="mt-0.5 truncate text-xs font-medium text-emerald-300/80">
+              Pembimbing Industri
+            </p>
           </Link>
 
           <button
             type="button"
             onClick={onClose}
             aria-label="Tutup menu"
-            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 lg:hidden"
+            className="rounded-lg p-1.5 text-white/70 hover:bg-white/10 lg:hidden"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
         <div>
-          <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+          <p className="mb-2.5 px-3 text-[11px] font-bold uppercase tracking-wider text-emerald-300/55">
             MENU
           </p>
-          <nav className="flex flex-col gap-1">
+          <nav className="flex flex-col gap-1.5">
             {menu.map((item) => (
               <MenuRow key={item.label} item={item} onClose={onClose} />
             ))}
@@ -148,9 +139,9 @@ export default function MentorSidebar({
           <Link
             to="/mentor/profil"
             onClick={onClose}
-            className="flex items-center gap-2.5 rounded-2xl border border-slate-200/90 bg-white p-2.5 shadow-2xs transition hover:border-emerald-300 hover:bg-emerald-50/40"
+            className="flex items-center gap-2.5 rounded-2xl border border-white/12 bg-white/8 p-2.5 transition hover:border-white/25 hover:bg-white/12"
           >
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-emerald-800 text-xs font-bold text-white">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#235D3A] text-xs font-extrabold text-[#F5E000]">
               {mentor?.foto ? (
                 <img
                   src={mentor.foto}
@@ -162,10 +153,10 @@ export default function MentorSidebar({
               )}
             </div>
             <div className="min-w-0 flex-1 text-left">
-              <p className="truncate text-xs font-bold leading-tight text-slate-900">
+              <p className="truncate text-xs font-bold leading-tight text-white">
                 {mentor?.nama || "Mentor Industri"}
               </p>
-              <p className="mt-0.5 truncate text-[11px] font-medium text-slate-500">
+              <p className="mt-0.5 truncate text-[11px] font-medium text-emerald-200/75">
                 {namaPerusahaan}
               </p>
             </div>

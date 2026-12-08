@@ -488,6 +488,10 @@ export const adminApi = {
     });
   },
 
+  resendUserActivation(userId) {
+    return api(`/api/admin/users/${userId}/resend-activation`, { method: "POST" });
+  },
+
   createPeriod(payload) {
     return api("/api/admin/periods", { method: "POST", body: payload });
   },

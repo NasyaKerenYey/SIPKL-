@@ -32,6 +32,7 @@ const DISPLAY_DAYS = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
 
 const EMPTY_COMPANY_FORM = {
   nama: "",
+  pic_name: "",
   bidang_usaha: "",
   alamat: "",
   no_telp: "",
@@ -300,6 +301,55 @@ export default function AdminPerusahaan() {
     setCompanyError("");
 
     const nama = companyForm.nama.trim();
+    const email = companyForm.email.trim().toLowerCase();
+
+    if (!editingCompany) {
+      if (!nama || !email) {
+        setCompanyError("Nama perusahaan dan email DUDI wajib diisi.");
+        return;
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        setCompanyError("Format alamat email DUDI tidak valid.");
+        return;
+      }
+
+      setSubmitting(true);
+      try {
+        const res = await adminApi.createPerusahaan({
+          nama,
+          email,
+          pic_name: (companyForm.pic_name || "").trim() || null,
+          is_active: true,
+        });
+        if (!res || !res.ok) {
+          setCompanyError(
+            res?.data?.message || `Gagal mendaftarkan mitra (HTTP ${res?.status || "Offline"}).`,
+          );
+          return;
+        }
+        const payload = res.data?.data || {};
+        await syncAdminFromApi();
+        setCompanyModalOpen(false);
+        if (payload.activation_url || payload.activation_code) {
+          setIssuedCredential({
+            company: nama,
+            email,
+            activationUrl: payload.activation_url || "",
+            password: payload.activation_code || "",
+            mailSent: payload.mail_sent !== false,
+          });
+        }
+        showToast(
+          payload.mail_sent === false
+            ? `Mitra ${nama} ditambahkan. Salin tautan aktivasi di banner atas untuk dibagikan ke DUDI.`
+            : `Undangan aktivasi untuk ${nama} berhasil dikirim ke ${email}.`
+        );
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
     const alamat = companyForm.alamat.trim();
     if (!nama || !alamat) {
       setCompanyError("Nama perusahaan dan alamat kantor wajib diisi.");
@@ -476,9 +526,6 @@ export default function AdminPerusahaan() {
         setAccountModalCompany(null);
         showToast(`Akun DUDI untuk ${accountModalCompany.nama} diperbarui.`);
       } else {
-        const tempPassword =
-          accountForm.password.trim() ||
-          `DUDI@${Math.floor(1000 + Math.random() * 9000)}`;
         const res = await adminApi.createUser({
           role: "mentor",
           name,
@@ -486,20 +533,23 @@ export default function AdminPerusahaan() {
           no_telp: accountForm.no_telp.trim() || null,
           jabatan: accountForm.jabatan.trim() || "PIC / Pembimbing Industri",
           perusahaan_id: accountModalCompany.id,
-          password: tempPassword,
           is_active: true,
         });
         if (!res?.ok) {
-          setAccountError(res?.data?.message || "Gagal membuat akun login DUDI.");
+          setAccountError(res?.data?.message || "Gagal mengirim undangan akun DUDI.");
           return;
         }
+        const apiData = res.data?.data || {};
         await syncAdminFromApi();
+        setAccountModalCompany(null);
         setIssuedCredential({
           company: accountModalCompany.nama,
           email,
-          password: res.data?.temporary_password || tempPassword,
+          activationUrl: apiData.activation_url || "",
+          password: apiData.activation_code || "",
+          mailSent: apiData.mail_sent !== false,
         });
-        showToast(`Akun login DUDI ${accountModalCompany.nama} berhasil dibuat.`);
+        showToast(`Undangan aktivasi DUDI ${accountModalCompany.nama} dikirim ke ${email}.`);
       }
     } finally {
       setSubmitting(false);
@@ -510,26 +560,27 @@ export default function AdminPerusahaan() {
     const acc = comp.primaryAccount;
     if (!acc) return;
     setConfirmDialog({
-      title: `Reset Sandi Akun ${comp.nama}?`,
-      description: `Kata sandi sementara baru akan dibuat untuk akun ${acc.email}.`,
-      confirmLabel: "Ya, Reset Sandi",
+      title: `Kirim Ulang Undangan Aktivasi ${comp.nama}?`,
+      description: `Tautan aktivasi baru (berlaku 14 hari) akan dikirim ke email ${acc.email}.`,
+      confirmLabel: "Ya, Kirim Ulang",
       variant: "warning",
       action: async () => {
-        if (typeof adminApi.resetUserPassword !== "function") {
-          showToast("Fitur reset sandi belum tersedia di endpoint ini.");
-          return;
-        }
-        const res = await adminApi.resetUserPassword(acc.id);
+        const res = await adminApi.resendUserActivation(acc.id);
         if (!res?.ok) {
-          showToast(res?.data?.message || "Gagal mereset kata sandi akun DUDI.");
+          showToast(res?.data?.message || "Gagal mengirim ulang tautan aktivasi.");
           return;
         }
+        const apiData = res.data?.data || {};
         await syncAdminFromApi();
+        setAccountModalCompany(null);
         setIssuedCredential({
           company: comp.nama,
           email: acc.email,
-          password: res.data?.temporary_password || res.data?.password || "DUDI@2026",
+          activationUrl: apiData.activation_url || "",
+          password: apiData.activation_code || "",
+          mailSent: apiData.mail_sent !== false,
         });
+        showToast(`Tautan aktivasi baru telah dikirim ke ${acc.email}.`);
       },
     });
   }
@@ -546,6 +597,50 @@ export default function AdminPerusahaan() {
           >
             <X className="h-3.5 w-3.5" />
           </button>
+        </div>
+      )}
+
+      {issuedCredential && (
+        <div className="flex flex-col gap-3 rounded-2xl border border-[#1B5E3A]/30 bg-[#1B5E3A]/5 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1 text-xs">
+            <p className="font-bold text-[#1B5E3A]">
+              Undangan Aktivasi DUDI — {issuedCredential.company}
+            </p>
+            <p className="text-gray-700">
+              Email tujuan: <strong>{issuedCredential.email}</strong>
+              {issuedCredential.password ? (
+                <>
+                  {" "}· Kode: <code className="rounded bg-white px-2 py-0.5 font-mono font-bold text-[#111827]">{issuedCredential.password}</code>
+                </>
+              ) : null}
+            </p>
+            {issuedCredential.activationUrl && (
+              <p className="break-all text-[11px] text-gray-500">
+                Tautan: <span className="font-mono text-[#1B5E3A]">{issuedCredential.activationUrl}</span>
+              </p>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {issuedCredential.activationUrl && (
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard?.writeText(issuedCredential.activationUrl);
+                  showToast("Tautan aktivasi DUDI berhasil disalin.");
+                }}
+                className="cursor-pointer rounded-xl bg-[#1B5E3A] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#154A2E]"
+              >
+                Salin Tautan Aktivasi
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setIssuedCredential(null)}
+              className="cursor-pointer rounded-lg p-1.5 text-gray-400 hover:bg-gray-100"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
       )}
 
@@ -1109,7 +1204,7 @@ export default function AdminPerusahaan() {
                         className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-[11px] font-bold text-[#111827] transition hover:bg-gray-50 active:scale-95"
                       >
                         <KeyRound className="h-3 w-3 text-[#1B5E3A]" />
-                        <span>{comp.primaryAccount ? "Kelola Akun" : "Buat Akun DUDI"}</span>
+                        <span>{comp.primaryAccount ? "Kelola Akun" : "Kirim Undangan"}</span>
                       </button>
                       <button
                         type="button"
@@ -1139,7 +1234,9 @@ export default function AdminPerusahaan() {
                     : "Tambah Perusahaan Mitra (DUDI)"}
                 </h2>
                 <p className="mt-0.5 text-xs text-gray-500">
-                  Konfigurasi titik koordinat GPS geofencing, radius absensi, mode kerja, dan jam operasional.
+                  {editingCompany
+                    ? "Konfigurasi titik koordinat GPS geofencing, radius absensi, mode kerja, dan jam operasional."
+                    : "Masukkan nama perusahaan dan email DUDI. Tautan aktivasi akan dikirim otomatis agar pihak perusahaan dapat melengkapi profil dan membuat kata sandi."}
                 </p>
               </div>
               <button
@@ -1158,6 +1255,48 @@ export default function AdminPerusahaan() {
                 </div>
               )}
 
+              {!editingCompany ? (
+                <>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block font-semibold text-gray-700">Nama Perusahaan *</label>
+                      <input
+                        type="text"
+                        value={companyForm.nama}
+                        onChange={(e) => setCompanyForm({ ...companyForm, nama: e.target.value })}
+                        placeholder="PT Telkom Indonesia"
+                        className="w-full rounded-xl border border-gray-200 px-3 py-2 text-gray-800"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block font-semibold text-gray-700">Email Perusahaan / PIC DUDI *</label>
+                      <input
+                        type="email"
+                        value={companyForm.email}
+                        onChange={(e) => setCompanyForm({ ...companyForm, email: e.target.value })}
+                        placeholder="hrd@perusahaan.co.id"
+                        className="w-full rounded-xl border border-gray-200 px-3 py-2 text-gray-800"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block font-semibold text-gray-700">
+                      Nama Penanggung Jawab / PIC (Opsional)
+                    </label>
+                    <input
+                      type="text"
+                      value={companyForm.pic_name || ""}
+                      onChange={(e) => setCompanyForm({ ...companyForm, pic_name: e.target.value })}
+                      placeholder="Budi Santoso (dapat dilengkapi pihak perusahaan saat aktivasi)"
+                      className="w-full rounded-xl border border-gray-200 px-3 py-2 text-gray-800"
+                    />
+                  </div>
+                </>
+              ) : (
+                <>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block font-semibold text-gray-700">Nama Perusahaan *</label>
@@ -1310,6 +1449,9 @@ export default function AdminPerusahaan() {
                 }
               />
 
+              </>
+              )}
+
               <div className="flex items-center justify-end gap-2 border-t border-gray-100 pt-4">
                 <button
                   type="button"
@@ -1330,7 +1472,7 @@ export default function AdminPerusahaan() {
                       ? "Menyimpan..."
                       : editingCompany
                       ? "Simpan Pengaturan"
-                      : "Simpan Perusahaan"}
+                      : "Kirim Undangan Aktivasi"}
                   </span>
                 </button>
               </div>
@@ -1434,18 +1576,9 @@ export default function AdminPerusahaan() {
               </div>
 
               {!accountModalCompany.primaryAccount && (
-                <div>
-                  <label className="mb-1 block font-semibold text-gray-700">
-                    Sandi Awal (Opsional, otomatis jika kosong)
-                  </label>
-                  <input
-                    type="text"
-                    value={accountForm.password}
-                    onChange={(e) => setAccountForm({ ...accountForm, password: e.target.value })}
-                    placeholder="Contoh: DUDI@2026"
-                    className="w-full rounded-xl border border-gray-200 px-3 py-2 font-mono text-gray-800"
-                  />
-                </div>
+                <p className="rounded-xl border border-[#1B5E3A]/15 bg-[#F6F7F5] px-3 py-2.5 text-[11px] text-gray-600">
+                  Sistem akan mengirimkan tautan aktivasi ke email di atas agar pihak perusahaan dapat melengkapi profil dan membuat kata sandi secara mandiri.
+                </p>
               )}
 
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-3">
@@ -1455,7 +1588,7 @@ export default function AdminPerusahaan() {
                     onClick={() => handleResetCompanyAccountPassword(accountModalCompany)}
                     className="cursor-pointer rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 font-semibold text-amber-800 hover:bg-amber-100"
                   >
-                    Reset Sandi
+                    Kirim Ulang Undangan
                   </button>
                 ) : (
                   <span />

@@ -4,10 +4,18 @@ namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Api\BaseController;
 use App\Http\Resources\PerusahaanResource;
+use App\Http\Resources\UserResource;
+use App\Mail\AccountActivationMail;
+use App\Models\Mentor;
 use App\Models\Perusahaan;
+use App\Models\User;
 use App\Services\AuditLogger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 
 class PerusahaanController extends BaseController
 {
@@ -41,55 +49,91 @@ class PerusahaanController extends BaseController
 
     public function store(Request $request)
     {
+        if ($request->has('email') && is_string($request->input('email'))) {
+            $request->merge(['email' => strtolower(trim($request->input('email')))]);
+        }
+
         $data = $request->validate([
             'nama' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'pic_name' => ['nullable', 'string', 'max:100'],
             'bidang_usaha' => ['nullable', 'string', 'max:255'],
-            'alamat' => ['required', 'string', 'max:1000'],
+            'alamat' => ['nullable', 'string', 'max:1000'],
             'no_telp' => ['nullable', 'string', 'max:20'],
-            'email' => ['nullable', 'email', 'max:255'],
             'website' => ['nullable', 'string', 'max:255'],
             'latitude' => ['nullable', 'numeric', 'between:-90,90'],
             'longitude' => ['nullable', 'numeric', 'between:-180,180'],
             'radius_absensi' => ['nullable', 'integer', 'min:10', 'max:10000'],
             'is_active' => ['sometimes', 'boolean'],
+        ], [
+            'nama.required' => 'Nama perusahaan wajib diisi.',
+            'email.required' => 'Email perusahaan / PIC DUDI wajib diisi.',
+            'email.email' => 'Format alamat email tidak valid.',
+            'email.unique' => 'Email ini sudah terdaftar pada akun pengguna lain di sistem.',
         ]);
 
-        $data['is_active'] =$data['is_active'] ?? true;
+        $data['is_active'] = $data['is_active'] ?? true;
+        $activationCode = $this->generateActivationCode();
+        $expiresAt = now()->addDays(14);
+        $picName = trim((string) ($data['pic_name'] ?? '')) ?: 'PIC ' . $data['nama'];
 
-        $recentDuplicate = Perusahaan::where('nama',$data['nama'])
-            ->where('alamat', $data['alamat'])
-            ->where('created_at', '>=', now()->subSeconds(30))
-            ->first();
+        [$perusahaan, $mentorUser] = DB::transaction(function () use ($data, $picName, $activationCode, $expiresAt, $request) {
+            $perusahaan = Perusahaan::create([
+                'nama' => trim($data['nama']),
+                'bidang_usaha' => $data['bidang_usaha'] ?? null,
+                'alamat' => $data['alamat'] ?? null,
+                'no_telp' => $data['no_telp'] ?? null,
+                'email' => $data['email'],
+                'website' => $data['website'] ?? null,
+                'latitude' => $data['latitude'] ?? null,
+                'longitude' => $data['longitude'] ?? null,
+                'radius_absensi' => $data['radius_absensi'] ?? null,
+                'is_active' => $data['is_active'],
+            ]);
 
-        if ($recentDuplicate) {
-            return $this->successResponse(
-                new PerusahaanResource($recentDuplicate),
-                'Data perusahaan mitra sudah tersimpan.',
-                200
-            );
-        }
+            $user = User::create([
+                'name' => $picName,
+                'email' => $data['email'],
+                'password' => Hash::make(Str::random(32)),
+                'role' => 'mentor',
+                'is_active' => true,
+                'must_change_password' => true,
+                'activation_code_hash' => Hash::make($activationCode),
+                'activation_expires_at' => $expiresAt,
+                'activated_at' => null,
+            ]);
 
-        $perusahaan = DB::transaction(function () use ($data, $request) {
-            $perusahaan = Perusahaan::create($data);
+            Mentor::create([
+                'user_id' => $user->id,
+                'perusahaan_id' => $perusahaan->id,
+                'jabatan' => 'PIC / Pembimbing Industri',
+                'no_telp' => $data['no_telp'] ?? null,
+            ]);
 
             AuditLogger::record(
                 $request->user(),
                 'perusahaan.created',
-                "Menambahkan mitra perusahaan baru: {$perusahaan->nama}.",
+                "Mendaftarkan mitra perusahaan {$perusahaan->nama} dan mengirim undangan aktivasi ke {$user->email}.",
                 $perusahaan,
                 $perusahaan->nama,
-                ['bidang_usaha' => $perusahaan->bidang_usaha],
+                ['email' => $user->email],
                 $request
             );
 
-            return $perusahaan;
+            return [$perusahaan, $user];
         });
 
-        return $this->successResponse(
-            new PerusahaanResource($perusahaan),
-            'Data perusahaan mitra berhasil ditambahkan.',
-            201
-        );
+        $activationUrl = $this->buildActivationUrl($mentorUser->email, $activationCode);
+        $mailSent = $this->sendActivationEmail($mentorUser, $activationUrl, $activationCode, $expiresAt, $perusahaan->nama);
+
+        return $this->successResponse([
+            'perusahaan' => new PerusahaanResource($perusahaan),
+            'user' => new UserResource($mentorUser->load('mentor.perusahaan')),
+            'activation_url' => $activationUrl,
+            'activation_code' => $activationCode,
+            'activation_expires_at' => $expiresAt->toIso8601String(),
+            'mail_sent' => $mailSent,
+        ], 'Mitra perusahaan berhasil didaftarkan dan undangan aktivasi telah dikirim ke email DUDI.', 201);
     }
 
     public function show(Perusahaan $perusahaan)
@@ -102,7 +146,7 @@ class PerusahaanController extends BaseController
         $data = $request->validate([
             'nama' => ['sometimes', 'required', 'string', 'max:255'],
             'bidang_usaha' => ['nullable', 'string', 'max:255'],
-            'alamat' => ['sometimes', 'required', 'string', 'max:1000'],
+            'alamat' => ['nullable', 'string', 'max:1000'],
             'no_telp' => ['nullable', 'string', 'max:20'],
             'email' => ['nullable', 'email', 'max:255'],
             'website' => ['nullable', 'string', 'max:255'],
@@ -141,5 +185,37 @@ class PerusahaanController extends BaseController
             new PerusahaanResource($perusahaan->fresh()),
             'Data perusahaan mitra berhasil diperbarui.'
         );
+    }
+
+    private function generateActivationCode(): string
+    {
+        $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        $suffix = '';
+        for ($i = 0; $i < 8; $i++) {
+            $suffix .= $alphabet[random_int(0, strlen($alphabet) - 1)];
+        }
+        return 'SIPKL-' . $suffix;
+    }
+
+    private function buildActivationUrl(string $email, string $code): string
+    {
+        return url('/aktivasi') . '?email=' . urlencode($email) . '&token=' . urlencode($code);
+    }
+
+    private function sendActivationEmail(User $user, string $url, string $code, $expiresAt, ?string $companyName = null): bool
+    {
+        try {
+            Mail::to($user->email)->send(new AccountActivationMail(
+                $user,
+                $url,
+                $code,
+                $expiresAt->timezone('Asia/Jakarta')->format('d M Y H:i') . ' WIB',
+                $companyName
+            ));
+            return true;
+        } catch (\Throwable $e) {
+            Log::warning('Gagal mengirim email aktivasi perusahaan: ' . $e->getMessage(), ['email' => $user->email]);
+            return false;
+        }
     }
 }

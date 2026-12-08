@@ -3,38 +3,26 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Api\BaseController;
-
-use App\Services\AuditLogger;
-
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use App\Http\Requests\StoreUserRequest;
 use App\Http\Requests\UpdateUserRequest;
+use App\Http\Resources\UserResource;
+use App\Mail\AccountActivationMail;
 use App\Models\Admin;
-use App\Models\User;
-use App\Models\Siswa;
 use App\Models\Guru;
 use App\Models\Mentor;
+use App\Models\Perusahaan;
 use App\Models\Sekolah;
-
-use App\Http\Controllers\ApiBaseController;
-use App\Http\RequestsStoreUserRequest;
-use App\Http\RequestsUpdateUserRequest;
-use App\Http\Resources\UserResource;
-use App\ModelsGuru;
-use App\ModelsMentor;
-use App\ModelsSekolah;
-use App\ModelsSiswa;
-use App\ModelsUser;
-use App\ServicesAuditLogger;
-use Illuminate\HttpRequest;
-use Illuminate\Support\FacadesDB;
-use Illuminate\Support\FacadesHash;
-use Illuminate\Support\FacadesValidator;
-use Illuminate\SupportStr;
+use App\Models\Siswa;
+use App\Models\User;
+use App\Services\AuditLogger;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 
 class UserController extends BaseController
 {
@@ -70,31 +58,31 @@ class UserController extends BaseController
     public function store(StoreUserRequest $request)
     {
         $data = $request->validated();
-        $isSiswa = $data['role'] === 'siswa';
-        $oneTimeSecret = $isSiswa ? $this->generateActivationCode() : $this->generateTemporaryPassword();
-        $expiresAt = $isSiswa ? now()->addDays(14) : null;
+        $activationCode = $this->generateActivationCode();
+        $expiresAt = now()->addDays(14);
         $sekolahId = $this->userSchoolId($request) ?? Sekolah::query()->value('id');
 
-        if (!$sekolahId && $data['role'] === 'admin') {
+        if (!$sekolahId && in_array($data['role'], ['admin', 'siswa', 'guru'], true)) {
             $sekolahId = Sekolah::firstOrCreate(
                 ['nama' => 'SMK Negeri 2 Pekanbaru'],
                 ['alamat' => '-']
             )->id;
         }
 
-        if (in_array($data['role'], ['siswa', 'guru'], true) && !$sekolahId) {
-            return $this->errorResponse('Data sekolah belum dikonfigurasi pada sistem.', 422);
+        $companyName = null;
+        if ($data['role'] === 'mentor' && !empty($data['perusahaan_id'])) {
+            $companyName = Perusahaan::where('id', $data['perusahaan_id'])->value('nama');
         }
 
-        $user = DB::transaction(function () use ($data, $isSiswa, $oneTimeSecret, $expiresAt, $sekolahId, $request) {
+        $user = DB::transaction(function () use ($data, $activationCode, $expiresAt, $sekolahId, $request) {
             $user = User::create([
                 'name' => $data['name'],
                 'email' => strtolower(trim($data['email'])),
-                'password' => $isSiswa ? Hash::make(Str::random(32)) : Hash::make($oneTimeSecret),
+                'password' => Hash::make(Str::random(32)),
                 'role' => $data['role'],
                 'is_active' => $data['is_active'] ?? true,
                 'must_change_password' => true,
-                'activation_code_hash' => $isSiswa ? Hash::make($oneTimeSecret) : null,
+                'activation_code_hash' => Hash::make($activationCode),
                 'activation_expires_at' => $expiresAt,
                 'activated_at' => null,
             ]);
@@ -102,11 +90,11 @@ class UserController extends BaseController
             if ($data['role'] === 'siswa') {
                 Siswa::create([
                     'user_id' => $user->id,
-                    'nis' => $data['nisn'],
-                    'nisn' => $data['nisn'],
+                    'nis' => $data['nisn'] ?? null,
+                    'nisn' => $data['nisn'] ?? null,
                     'sekolah_id' => $sekolahId,
-                    'jurusan' => $data['jurusan'] ?? 'Umum',
-                    'kelas' => $data['kelas'],
+                    'jurusan' => $data['jurusan'] ?? null,
+                    'kelas' => $data['kelas'] ?? null,
                     'no_telp' => $data['no_telp'] ?? null,
                     'alamat' => $data['alamat'] ?? null,
                 ]);
@@ -131,8 +119,8 @@ class UserController extends BaseController
                 Mentor::create([
                     'user_id' => $user->id,
                     'perusahaan_id' => $data['perusahaan_id'],
-                    'nomor_surat_balasan' => $data['nomor_surat_balasan'],
-                    'jabatan' => $data['jabatan'] ?? null,
+                    'nomor_surat_balasan' => $data['nomor_surat_balasan'] ?? null,
+                    'jabatan' => $data['jabatan'] ?? 'PIC / Pembimbing Industri',
                     'no_telp' => $data['no_telp'] ?? null,
                 ]);
             }
@@ -140,7 +128,7 @@ class UserController extends BaseController
             AuditLogger::record(
                 $request->user(),
                 'user.created',
-                "Menerbitkan akun baru untuk {$user->name} ({$user->role}).",
+                "Mengundang akun baru untuk {$user->name} ({$user->role}) ke {$user->email}.",
                 $user,
                 "{$user->name} <{$user->email}>",
                 ['role' => $user->role],
@@ -150,21 +138,61 @@ class UserController extends BaseController
             return $user;
         });
 
-        $payload = [
-            'user' => new UserResource($user->load('siswa', 'guru', 'mentor', 'admin')),
-            'temporary_password' => $oneTimeSecret,
-        ];
+        $activationUrl = $this->buildActivationUrl($user->email, $activationCode);
+        $mailSent = $this->sendActivationEmail($user, $activationUrl, $activationCode, $expiresAt, $companyName);
 
-        if ($isSiswa) {
-            $payload['activation_code'] = $oneTimeSecret;
-            $payload['activation_expires_at'] = $expiresAt->toIso8601String();
+        return $this->successResponse([
+            'user' => new UserResource($user->load('siswa', 'guru', 'mentor.perusahaan', 'admin')),
+            'activation_url' => $activationUrl,
+            'activation_code' => $activationCode,
+            'activation_expires_at' => $expiresAt->toIso8601String(),
+            'mail_sent' => $mailSent,
+        ], 'Undangan aktivasi akun berhasil dibuat dan dikirim ke email pengguna.', 201);
+    }
+
+    public function resendActivation(Request $request, User $user)
+    {
+        if ($user->role === 'admin' && $user->id === $request->user()?->id) {
+            return $this->errorResponse('Anda tidak perlu mengirim undangan aktivasi ke akun Anda sendiri.', 403);
         }
 
-        $msg = $isSiswa
-            ? 'Akun siswa berhasil diterbitkan. Salin Kode Aktivasi (berlaku 14 hari) karena hanya ditampilkan satu kali.'
-            : 'Akun berhasil diterbitkan. Simpan kata sandi sementara karena hanya ditampilkan sekali.';
+        $activationCode = $this->generateActivationCode();
+        $expiresAt = now()->addDays(14);
 
-        return $this->successResponse($payload, $msg, 201);
+        DB::transaction(function () use ($user, $activationCode, $expiresAt, $request) {
+            $user->update([
+                'password' => Hash::make(Str::random(32)),
+                'must_change_password' => true,
+                'activation_code_hash' => Hash::make($activationCode),
+                'activation_expires_at' => $expiresAt,
+                'activated_at' => null,
+            ]);
+
+            $user->tokens()->delete();
+
+            AuditLogger::record(
+                $request->user(),
+                'user.activation_resent',
+                "Mengirim ulang tautan aktivasi 14 hari untuk {$user->name} ({$user->email}).",
+                $user,
+                "{$user->name} <{$user->email}>",
+                ['role' => $user->role],
+                $request
+            );
+        });
+
+        $user->load('siswa', 'guru', 'mentor.perusahaan', 'admin');
+        $companyName = $user->mentor?->perusahaan?->nama;
+        $activationUrl = $this->buildActivationUrl($user->email, $activationCode);
+        $mailSent = $this->sendActivationEmail($user, $activationUrl, $activationCode, $expiresAt, $companyName);
+
+        return $this->successResponse([
+            'user' => new UserResource($user),
+            'activation_url' => $activationUrl,
+            'activation_code' => $activationCode,
+            'activation_expires_at' => $expiresAt->toIso8601String(),
+            'mail_sent' => $mailSent,
+        ], 'Tautan aktivasi baru berhasil diterbitkan dan dikirim ke email pengguna.');
     }
 
     public function importSiswaCsv(Request $request)
@@ -175,7 +203,10 @@ class UserController extends BaseController
 
         $sekolahId = $this->userSchoolId($request) ?? Sekolah::query()->value('id');
         if (!$sekolahId) {
-            return $this->errorResponse('Data sekolah belum dikonfigurasi pada sistem.', 422);
+            $sekolahId = Sekolah::firstOrCreate(
+                ['nama' => 'SMK Negeri 2 Pekanbaru'],
+                ['alamat' => '-']
+            )->id;
         }
 
         $path = $request->file('file')->getRealPath();
@@ -185,7 +216,6 @@ class UserController extends BaseController
             return $this->errorResponse('File CSV kosong atau tidak memiliki baris data siswa.', 422);
         }
 
-        // Deteksi otomatis pemisah koma (,) atau titik koma (;)
         $firstLine = preg_replace('/^ï»¿/', '', $rawLines[0]);
         $delimiter = substr_count($firstLine, ';') > substr_count($firstLine, ',') ? ';' : ',';
 
@@ -212,10 +242,10 @@ class UserController extends BaseController
 
             $candidate = [
                 'name' => $rowAssoc['nama'] ?? $rowAssoc['name'] ?? '',
-                'nisn' => $rowAssoc['nisn'] ?? '',
+                'nisn' => ($rowAssoc['nisn'] ?? '') !== '' ? $rowAssoc['nisn'] : null,
                 'email' => strtolower($rowAssoc['email'] ?? ''),
-                'kelas' => $rowAssoc['kelas'] ?? '',
-                'jurusan' => ($rowAssoc['jurusan'] ?? '') !== '' ? $rowAssoc['jurusan'] : 'Umum',
+                'kelas' => ($rowAssoc['kelas'] ?? '') !== '' ? $rowAssoc['kelas'] : null,
+                'jurusan' => ($rowAssoc['jurusan'] ?? '') !== '' ? $rowAssoc['jurusan'] : null,
                 'no_telp' => ($rowAssoc['no_telp'] ?? $rowAssoc['whatsapp'] ?? '') !== ''
                     ? ($rowAssoc['no_telp'] ?? $rowAssoc['whatsapp'])
                     : null,
@@ -223,17 +253,11 @@ class UserController extends BaseController
 
             $validator = Validator::make($candidate, [
                 'name' => ['required', 'string', 'max:100'],
-                'nisn' => ['required', 'digits:10', 'unique:siswas,nisn', 'unique:siswas,nis'],
-                'email' => [
-                    'required',
-                    'email',
-                    'max:255',
-                    'unique:users,email',
-                ],
-                'kelas' => ['required', 'string', 'max:50'],
+                'nisn' => ['nullable', 'digits:10', 'unique:siswas,nisn', 'unique:siswas,nis'],
+                'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+                'kelas' => ['nullable', 'string', 'max:50'],
                 'jurusan' => ['nullable', 'string', 'max:100'],
                 'no_telp' => ['nullable', 'string', 'max:20'],
-            ], [
             ]);
 
             if ($validator->fails()) {
@@ -249,7 +273,7 @@ class UserController extends BaseController
 
             $activationCode = $this->generateActivationCode();
 
-            DB::transaction(function () use ($candidate, $sekolahId, $activationCode, $expiresAt) {
+            $createdUser = DB::transaction(function () use ($candidate, $sekolahId, $activationCode, $expiresAt) {
                 $user = User::create([
                     'name' => $candidate['name'],
                     'email' => $candidate['email'],
@@ -271,7 +295,12 @@ class UserController extends BaseController
                     'kelas' => $candidate['kelas'],
                     'no_telp' => $candidate['no_telp'],
                 ]);
+
+                return $user;
             });
+
+            $activationUrl = $this->buildActivationUrl($createdUser->email, $activationCode);
+            $mailSent = $this->sendActivationEmail($createdUser, $activationUrl, $activationCode, $expiresAt);
 
             $created[] = [
                 'row' => $rowNumber,
@@ -280,8 +309,10 @@ class UserController extends BaseController
                 'email' => $candidate['email'],
                 'kelas' => $candidate['kelas'],
                 'jurusan' => $candidate['jurusan'],
+                'activation_url' => $activationUrl,
                 'activation_code' => $activationCode,
                 'activation_expires_at' => $expiresAt->toIso8601String(),
+                'mail_sent' => $mailSent,
             ];
         }
 
@@ -289,7 +320,7 @@ class UserController extends BaseController
             AuditLogger::record(
                 $request->user(),
                 'siswa.csv_imported',
-                'Mengimpor ' . count($created) . ' akun siswa baru via CSV dengan kode aktivasi 14 hari.',
+                'Mengimpor ' . count($created) . ' akun siswa baru via CSV dan mengirim email undangan aktivasi.',
                 null,
                 'Impor CSV Siswa',
                 ['created_count' => count($created), 'failed_count' => count($errors)],
@@ -302,7 +333,7 @@ class UserController extends BaseController
             'failed_count' => count($errors),
             'created' => $created,
             'errors' => $errors,
-        ], count($created) . ' akun siswa berhasil diimpor.');
+        ], count($created) . ' undangan akun siswa berhasil dikirim.');
     }
 
     public function show(User $user)
@@ -383,53 +414,7 @@ class UserController extends BaseController
 
     public function resetPassword(Request $request, User $user)
     {
-        if ($user->role === 'admin' && $user->id === $request->user()?->id) {
-            return $this->errorResponse('Gunakan halaman Profil Saya untuk mengubah kata sandi akun Anda sendiri.', 403);
-        }
-
-        $isSiswa = $user->role === 'siswa';
-        $oneTimeSecret = $isSiswa ? $this->generateActivationCode() : $this->generateTemporaryPassword();
-        $expiresAt = $isSiswa ? now()->addDays(14) : null;
-
-        DB::transaction(function () use ($user, $isSiswa, $oneTimeSecret, $expiresAt, $request) {
-            $user->update([
-                'password' => $isSiswa ? Hash::make(Str::random(32)) : Hash::make($oneTimeSecret),
-                'must_change_password' => true,
-                'activation_code_hash' => $isSiswa ? Hash::make($oneTimeSecret) : null,
-                'activation_expires_at' => $expiresAt,
-                'activated_at' => $isSiswa ? null : $user->activated_at,
-            ]);
-
-            $user->tokens()->delete();
-
-            AuditLogger::record(
-                $request->user(),
-                'user.password_reset',
-                $isSiswa
-                    ? "Menerbitkan ulang kode aktivasi 14 hari untuk {$user->name} ({$user->email})."
-                    : "Mereset kata sandi sementara untuk {$user->name} ({$user->role}).",
-                $user,
-                "{$user->name} <{$user->email}>",
-                [],
-                $request
-            );
-        });
-
-        $payload = [
-            'user' => new UserResource($user->fresh()->load('siswa', 'guru', 'mentor.perusahaan', 'admin')),
-            'temporary_password' => $oneTimeSecret,
-        ];
-
-        if ($isSiswa) {
-            $payload['activation_code'] = $oneTimeSecret;
-            $payload['activation_expires_at'] = $expiresAt->toIso8601String();
-        }
-
-        $msg = $isSiswa
-            ? 'Kode aktivasi baru (berlaku 14 hari) berhasil diterbitkan. Salin kode karena hanya ditampilkan satu kali.'
-            : 'Kata sandi berhasil direset. Salin kata sandi sementara karena hanya ditampilkan satu kali.';
-
-        return $this->successResponse($payload, $msg);
+        return $this->resendActivation($request, $user);
     }
 
     public function toggleStatus(Request $request, User $user)
@@ -505,14 +490,31 @@ class UserController extends BaseController
     {
         $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
         $suffix = '';
-        for ($i = 0; $i < 6; $i++) {
+        for ($i = 0; $i < 8; $i++) {
             $suffix .= $alphabet[random_int(0, strlen($alphabet) - 1)];
         }
-        return 'SMK2-' . $suffix;
+        return 'SIPKL-' . $suffix;
     }
 
-    private function generateTemporaryPassword(): string
+    private function buildActivationUrl(string $email, string $code): string
     {
-        $letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; $digits = '23456789'; $p = ''; $d = ''; for ($i = 0; $i < 4; $i++) { $p .= $letters[random_int(0, 23)]; $d .= $digits[random_int(0, 7)]; } return 'PKL-' . $p . $d;
+        return url('/aktivasi') . '?email=' . urlencode($email) . '&token=' . urlencode($code);
+    }
+
+    private function sendActivationEmail(User $user, string $url, string $code, $expiresAt, ?string $companyName = null): bool
+    {
+        try {
+            Mail::to($user->email)->send(new AccountActivationMail(
+                $user,
+                $url,
+                $code,
+                $expiresAt->timezone('Asia/Jakarta')->format('d M Y H:i') . ' WIB',
+                $companyName
+            ));
+            return true;
+        } catch (\Throwable $e) {
+            Log::warning('Gagal mengirim email aktivasi pengguna: ' . $e->getMessage(), ['email' => $user->email]);
+            return false;
+        }
     }
 }

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { router } from "@inertiajs/react";
+import { Link, router } from "@inertiajs/react";
 import {
   AlertCircle,
   ArrowLeft,
@@ -191,12 +191,18 @@ function LoginPage() {
   return (
     <div className="min-h-screen w-full flex items-center justify-center bg-gray-50 p-4 sm:p-6 font-poppins overflow-x-hidden">
       <div className="w-full max-w-md">
-        <div className="bg-white p-5 sm:p-8 rounded-3xl shadow-md border border-slate-100">
-          <img
-            src={Logo}
-            alt="Logo SIPKL"
-            className="h-12 sm:h-14 w-auto object-contain mx-auto mb-5"
-          />
+        <div className="bg-white px-6 py-7 sm:p-8 rounded-3xl shadow-md border border-slate-100">
+          <Link
+            href="/"
+            title="Kembali ke Beranda SIPKL"
+            className="mx-auto mb-5 block w-fit transition-transform hover:scale-[1.02]"
+          >
+            <img
+              src={Logo}
+              alt="Logo SIPKL"
+              className="h-12 sm:h-14 w-auto object-contain mx-auto"
+            />
+          </Link>
 
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900 text-center">
             Masuk ke SIPKL
@@ -289,15 +295,25 @@ function LoginPage() {
           </form>
 
           <p className="mt-5 text-center text-xs leading-relaxed text-slate-400">
-            Lupa kata sandi atau kendala masuk?
+            Lupa kata sandi atau kendala masuk?{" "}
             <button
               type="button"
               onClick={() => setChatOpen(true)}
-              className="mx-auto mt-0.5 block font-semibold text-emerald-700 hover:underline cursor-pointer"
+              className="font-semibold text-emerald-700 hover:text-emerald-800 hover:underline cursor-pointer"
             >
-              Hubungi Admin Pokja PKL sekolah
+              Hubungi Admin Pokja PKL
             </button>
           </p>
+
+          <div className="mt-5 border-t border-slate-100 pt-4 text-center">
+            <Link
+              href="/"
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold text-slate-500 transition hover:bg-slate-50 hover:text-emerald-800"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>Kembali ke Beranda</span>
+            </Link>
+          </div>
         </div>
       </div>
 

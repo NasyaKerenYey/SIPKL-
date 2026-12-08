@@ -504,43 +504,51 @@ export default function AdminAkun() {
       return;
     }
 
-    if (form.role === "siswa") {
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        setFormError("Format email siswa tidak valid.");
-        return;
-      }
-      if (!/^\d{10}$/.test(form.nisn.trim())) {
-        setFormError("NISN wajib terdiri dari tepat 10 digit angka.");
-        return;
-      }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setFormError("Format alamat email tidak valid.");
+      return;
     }
 
-    const basePayload = {
-      name,
-      email,
-      ...(editingUser ? {} : { role: form.role }),
-      no_telp: form.no_telp.trim() || null,
-      alamat: form.alamat.trim() || null,
-      is_active: Boolean(form.is_active),
-      ...(form.role === "siswa" && {
-        nisn: form.nisn.trim(),
-        kelas: form.kelas.trim(),
-        jurusan: form.jurusan.trim() || "Umum",
-      }),
-      ...(form.role === "guru" && {
-        nip: form.nip.trim() || null,
-        nuptk: form.nuptk.trim() || null,
-        bidang_keahlian: form.bidang_keahlian.trim(),
-      }),
-      ...(form.role === "admin" && {
-        jabatan: form.jabatan.trim() || "Admin Pokja PKL",
-      }),
-      ...(form.role === "mentor" && {
-        perusahaan_id: Number(form.perusahaan_id),
-        jabatan: form.jabatan.trim() || "Mentor Industri",
-        nomor_surat_balasan: form.nomor_surat_balasan.trim(),
-      }),
-    };
+    if (editingUser && form.role === "siswa" && form.nisn.trim() && !/^\d{10}$/.test(form.nisn.trim())) {
+      setFormError("NISN wajib terdiri dari tepat 10 digit angka.");
+      return;
+    }
+
+    const basePayload = editingUser
+      ? {
+          name,
+          email,
+          no_telp: form.no_telp.trim() || null,
+          alamat: form.alamat.trim() || null,
+          is_active: Boolean(form.is_active),
+          ...(form.role === "siswa" && {
+            nisn: form.nisn.trim(),
+            kelas: form.kelas.trim(),
+            jurusan: form.jurusan.trim() || "Umum",
+          }),
+          ...(form.role === "guru" && {
+            nip: form.nip.trim() || null,
+            nuptk: form.nuptk.trim() || null,
+            bidang_keahlian: form.bidang_keahlian.trim(),
+          }),
+          ...(form.role === "admin" && {
+            jabatan: form.jabatan.trim() || "Admin Pokja PKL",
+          }),
+          ...(form.role === "mentor" && {
+            perusahaan_id: Number(form.perusahaan_id),
+            jabatan: form.jabatan.trim() || "Mentor Industri",
+            nomor_surat_balasan: form.nomor_surat_balasan.trim(),
+          }),
+        }
+      : {
+          name,
+          email,
+          role: form.role,
+          is_active: true,
+          ...(form.role === "siswa" && form.nisn.trim() ? { nisn: form.nisn.trim() } : {}),
+          ...(form.role === "siswa" && form.kelas.trim() ? { kelas: form.kelas.trim() } : {}),
+          ...(form.role === "guru" && form.nip.trim() ? { nip: form.nip.trim() } : {}),
+        };
 
     setSubmitting(true);
     try {
@@ -555,21 +563,23 @@ export default function AdminAkun() {
       } else {
         const res = await adminApi.createUser(basePayload);
         if (!res || !res.ok) {
-          setFormError(res?.data?.message || "Gagal menerbitkan akun baru.");
+          setFormError(res?.data?.message || "Gagal mengirim undangan akun.");
           return;
         }
         const apiData = res.data?.data || {};
         const secret = apiData.activation_code || apiData.temporary_password;
         await syncAdminFromApi();
-        if (secret) {
+        if (secret || apiData.activation_url) {
           setIssuedCredential({
-            title: apiData.activation_code
-              ? "Akun Siswa & Kode Aktivasi 14 Hari Diterbitkan"
-              : "Akun Berhasil Diterbitkan",
+            title:
+              apiData.mail_sent === false
+                ? "Undangan Dibuat (Salin Tautan Aktivasi)"
+                : "Undangan Aktivasi 14 Hari Terkirim ke Email",
             name,
             email,
             roleLabel: ROLE_META[form.role]?.label || form.role,
-            isActivationCode: Boolean(apiData.activation_code),
+            isActivationCode: true,
+            activationUrl: apiData.activation_url || "",
             expiresAt: apiData.activation_expires_at || null,
             tempPassword: secret,
           });
@@ -643,31 +653,29 @@ export default function AdminAkun() {
 
   function handleResetPassword(user) {
     if (isSelfUser(user)) return;
-    const isSiswa = user.role === "siswa";
     setConfirmDialog({
-      title: isSiswa ? "Terbitkan Ulang Kode Aktivasi?" : "Reset Sandi Akun?",
-      description: `Kredensial lama milik ${user.name} akan diganti dengan ${isSiswa ? "kode aktivasi baru (berlaku 14 hari)" : "sandi sementara baru"}. Pastikan Anda membagikan kode baru tersebut kepada pengguna.`,
-      confirmLabel: isSiswa ? "Ya, Reset Kode" : "Ya, Reset Sandi",
+      title: "Kirim Ulang Undangan Aktivasi?",
+      description: `Tautan aktivasi baru (berlaku 14 hari) akan dikirim ke email ${user.email}. Pengguna dapat menggunakannya untuk mengatur ulang kata sandi dan profil.`,
+      confirmLabel: "Ya, Kirim Ulang",
       variant: "warning",
       action: async () => {
-        const res = await adminApi.resetUserPassword(user.id);
+        const res = await adminApi.resendUserActivation(user.id);
         if (!res || !res.ok) {
-          window.alert(res?.data?.message || "Gagal mereset kode/sandi.");
+          window.alert(res?.data?.message || "Gagal mengirim ulang undangan aktivasi.");
           return;
         }
         const apiData = res.data?.data || {};
         const secret = apiData.activation_code || apiData.temporary_password;
         await syncAdminFromApi();
         setDetailUser(null);
-        if (secret) {
+        if (secret || apiData.activation_url) {
           setIssuedCredential({
-            title: apiData.activation_code
-              ? "Kode Aktivasi 14 Hari Diterbitkan Ulang"
-              : "Sandi Sementara Berhasil Dibuat",
+            title: "Undangan Aktivasi 14 Hari Diterbitkan Ulang",
             name: user.name,
             email: user.email,
             roleLabel: ROLE_META[user.role]?.label || user.role,
-            isActivationCode: Boolean(apiData.activation_code),
+            isActivationCode: true,
+            activationUrl: apiData.activation_url || "",
             expiresAt: apiData.activation_expires_at || null,
             tempPassword: secret,
           });
@@ -858,18 +866,36 @@ export default function AdminAkun() {
                 {issuedCredential.tempPassword}
               </code>
             </p>
+            {issuedCredential.activationUrl && (
+              <p className="break-all text-[11px] text-gray-500">
+                Tautan: <span className="font-mono text-[#1B5E3A]">{issuedCredential.activationUrl}</span>
+              </p>
+            )}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {issuedCredential.activationUrl && (
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard?.writeText(issuedCredential.activationUrl);
+                  setCopied(true);
+                }}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-[#1B5E3A] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#154A2E]"
+              >
+                {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                {copied ? "Tautan Tersalin" : "Salin Tautan"}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
                 navigator.clipboard?.writeText(issuedCredential.tempPassword);
                 setCopied(true);
               }}
-              className="inline-flex items-center gap-1 rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50"
             >
-              {copied ? <Check className="h-3.5 w-3.5 text-[#1B5E3A]" /> : <Copy className="h-3.5 w-3.5" />}
-              {copied ? "Tersalin" : "Salin Kode"}
+              <Copy className="h-3.5 w-3.5" />
+              Salin Kode
             </button>
             <button
               type="button"
@@ -1712,10 +1738,12 @@ export default function AdminAkun() {
             <div className="flex items-start justify-between border-b border-gray-100 pb-4">
               <div>
                 <h2 className="text-base font-bold text-[#111827]">
-                  {editingUser ? "Edit Data Akun" : "Tambah Akun Baru"}
+                  {editingUser ? "Edit Data Akun" : "Undang Pengguna Baru"}
                 </h2>
                 <p className="mt-0.5 text-xs text-gray-500">
-                  Kode aktivasi / password sementara dibuat otomatis setelah disimpan.
+                  {editingUser
+                    ? "Perbarui informasi profil dan kontak pengguna."
+                    : "Masukkan nama lengkap dan email. Tautan aktivasi akan dikirim otomatis agar pengguna melengkapi biodata dan membuat kata sandi."}
                 </p>
               </div>
               <button
@@ -1734,133 +1762,170 @@ export default function AdminAkun() {
                 </div>
               )}
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block font-semibold text-gray-700">Role Akun</label>
-                  <SelectField
-                    value={form.role}
-                    disabled={Boolean(editingUser)}
-                    onChange={(v) => setForm({ ...form, role: v })}
-                    options={[
-                      { value: "siswa", label: "Siswa PKL" },
-                      { value: "guru", label: "Guru Pembimbing" },
-                      { value: "admin", label: "Admin Pokja PKL" },
-                    ]}
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block font-semibold text-gray-700">No. HP / WhatsApp</label>
-                  <input
-                    type="text"
-                    value={form.no_telp}
-                    onChange={(e) => setForm({ ...form, no_telp: e.target.value })}
-                    placeholder="0812xxxxxxxx"
-                    className="w-full rounded-xl border border-gray-200 px-3 py-2 text-xs"
-                  />
-                </div>
-              </div>
+              {!editingUser ? (
+                <>
+                  <div>
+                    <label className="mb-1 block font-semibold text-gray-700">Peran Akun *</label>
+                    <SelectField
+                      value={form.role}
+                      onChange={(v) => setForm({ ...form, role: v })}
+                      options={[
+                        { value: "siswa", label: "Siswa PKL" },
+                        { value: "guru", label: "Guru Pembimbing" },
+                        { value: "admin", label: "Admin Pokja PKL" },
+                      ]}
+                    />
+                  </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block font-semibold text-gray-700">Nama Lengkap *</label>
-                  <input
-                    type="text"
-                    required
-                    value={form.name}
-                    onChange={(e) => setForm({ ...form, name: e.target.value })}
-                    placeholder={form.role === "admin" ? "Nama lengkap admin" : form.role === "guru" ? "Nama lengkap guru" : "Nama lengkap siswa"}
-                    className="w-full rounded-xl border border-gray-200 px-3 py-2 text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block font-semibold text-gray-700">
-                    {form.role === "siswa" ? "Email Aktif Siswa *" : "Email Login *"}
-                  </label>
-                  <input
-                    type="email"
-                    required
-                    value={form.email}
-                    onChange={(e) => setForm({ ...form, email: e.target.value })}
-                    placeholder={"nama@email.com"}
-                    className="w-full rounded-xl border border-gray-200 px-3 py-2 text-xs"
-                  />
-                </div>
-              </div>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block font-semibold text-gray-700">Nama Lengkap *</label>
+                      <input
+                        type="text"
+                        required
+                        value={form.name}
+                        onChange={(e) => setForm({ ...form, name: e.target.value })}
+                        placeholder="Nama lengkap sesuai identitas"
+                        className="w-full rounded-xl border border-gray-200 px-3 py-2 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block font-semibold text-gray-700">Email Aktif *</label>
+                      <input
+                        type="email"
+                        required
+                        value={form.email}
+                        onChange={(e) => setForm({ ...form, email: e.target.value })}
+                        placeholder="nama@email.com"
+                        className="w-full rounded-xl border border-gray-200 px-3 py-2 text-xs"
+                      />
+                    </div>
+                  </div>
 
-              {form.role === "siswa" && (
-                <div className="grid grid-cols-1 gap-3 rounded-xl bg-gray-50 p-3.5 sm:grid-cols-3">
-                  <div>
-                    <label className="mb-1 block font-semibold text-gray-700">NISN (10 Digit) *</label>
-                    <input
-                      type="text"
-                      maxLength={10}
-                      value={form.nisn}
-                      onChange={(e) => setForm({ ...form, nisn: e.target.value.replace(/\D/g, "") })}
-                      placeholder="0071234567"
-                      className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 font-mono text-xs"
-                    />
+                  <div className="rounded-xl border border-[#1B5E3A]/15 bg-[#F6F7F5] px-3.5 py-3 text-[11px] text-gray-600">
+                    Pengguna akan menerima email undangan berisi tautan aktivasi (berlaku 14 hari) untuk mengisi biodata lengkap dan membuat kata sandi secara mandiri.
                   </div>
-                  <div>
-                    <label className="mb-1 block font-semibold text-gray-700">Kelas *</label>
-                    <input
-                      type="text"
-                      value={form.kelas}
-                      onChange={(e) => setForm({ ...form, kelas: e.target.value })}
-                      placeholder="XI PPLG 1"
-                      className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs"
-                    />
+                </>
+              ) : (
+                <>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block font-semibold text-gray-700">Role Akun</label>
+                      <SelectField
+                        value={form.role}
+                        disabled
+                        onChange={(v) => setForm({ ...form, role: v })}
+                        options={[
+                          { value: "siswa", label: "Siswa PKL" },
+                          { value: "guru", label: "Guru Pembimbing" },
+                          { value: "admin", label: "Admin Pokja PKL" },
+                        ]}
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block font-semibold text-gray-700">No. HP / WhatsApp</label>
+                      <input
+                        type="text"
+                        value={form.no_telp}
+                        onChange={(e) => setForm({ ...form, no_telp: e.target.value })}
+                        placeholder="0812xxxxxxxx"
+                        className="w-full rounded-xl border border-gray-200 px-3 py-2 text-xs"
+                      />
+                    </div>
                   </div>
-                  <div>
-                    <label className="mb-1 block font-semibold text-gray-700">Jurusan</label>
-                    <input
-                      type="text"
-                      value={form.jurusan}
-                      onChange={(e) => setForm({ ...form, jurusan: e.target.value })}
-                      placeholder="PPLG"
-                      className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs"
-                    />
-                  </div>
-                </div>
-              )}
 
-              {form.role === "admin" && (
-                <div className="rounded-xl bg-gray-50 p-3.5">
-                  <label className="mb-1 block font-semibold text-gray-700">Jabatan Pokja PKL</label>
-                  <input
-                    type="text"
-                    value={form.jabatan}
-                    onChange={(e) => setForm({ ...form, jabatan: e.target.value })}
-                    placeholder="Contoh: Koordinator Pokja PKL"
-                    className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs"
-                  />
-                  <p className="mt-1.5 text-[11px] text-gray-500">
-                    Kata sandi sementara akan diterbitkan otomatis dan dapat digunakan untuk masuk melalui portal Admin.
-                  </p>
-                </div>
-              )}
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block font-semibold text-gray-700">Nama Lengkap *</label>
+                      <input
+                        type="text"
+                        required
+                        value={form.name}
+                        onChange={(e) => setForm({ ...form, name: e.target.value })}
+                        className="w-full rounded-xl border border-gray-200 px-3 py-2 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block font-semibold text-gray-700">Email Login *</label>
+                      <input
+                        type="email"
+                        required
+                        value={form.email}
+                        onChange={(e) => setForm({ ...form, email: e.target.value })}
+                        className="w-full rounded-xl border border-gray-200 px-3 py-2 text-xs"
+                      />
+                    </div>
+                  </div>
 
-              {form.role === "guru" && (
-                <div className="grid grid-cols-1 gap-3 rounded-xl bg-gray-50 p-3.5 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-1 block font-semibold text-gray-700">NIP (18 Digit)</label>
-                    <input
-                      type="text"
-                      maxLength={18}
-                      value={form.nip}
-                      onChange={(e) => setForm({ ...form, nip: e.target.value.replace(/\D/g, "") })}
-                      className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block font-semibold text-gray-700">Bidang Keahlian *</label>
-                    <input
-                      type="text"
-                      value={form.bidang_keahlian}
-                      onChange={(e) => setForm({ ...form, bidang_keahlian: e.target.value })}
-                      className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs"
-                    />
-                  </div>
-                </div>
+                  {form.role === "siswa" && (
+                    <div className="grid grid-cols-1 gap-3 rounded-xl bg-gray-50 p-3.5 sm:grid-cols-3">
+                      <div>
+                        <label className="mb-1 block font-semibold text-gray-700">NISN (10 Digit)</label>
+                        <input
+                          type="text"
+                          maxLength={10}
+                          value={form.nisn}
+                          onChange={(e) => setForm({ ...form, nisn: e.target.value.replace(/\D/g, "") })}
+                          className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 font-mono text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block font-semibold text-gray-700">Kelas</label>
+                        <input
+                          type="text"
+                          value={form.kelas}
+                          onChange={(e) => setForm({ ...form, kelas: e.target.value })}
+                          className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block font-semibold text-gray-700">Jurusan</label>
+                        <input
+                          type="text"
+                          value={form.jurusan}
+                          onChange={(e) => setForm({ ...form, jurusan: e.target.value })}
+                          className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {form.role === "admin" && (
+                    <div className="rounded-xl bg-gray-50 p-3.5">
+                      <label className="mb-1 block font-semibold text-gray-700">Jabatan Pokja PKL</label>
+                      <input
+                        type="text"
+                        value={form.jabatan}
+                        onChange={(e) => setForm({ ...form, jabatan: e.target.value })}
+                        className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs"
+                      />
+                    </div>
+                  )}
+
+                  {form.role === "guru" && (
+                    <div className="grid grid-cols-1 gap-3 rounded-xl bg-gray-50 p-3.5 sm:grid-cols-2">
+                      <div>
+                        <label className="mb-1 block font-semibold text-gray-700">NIP (18 Digit)</label>
+                        <input
+                          type="text"
+                          maxLength={18}
+                          value={form.nip}
+                          onChange={(e) => setForm({ ...form, nip: e.target.value.replace(/\D/g, "") })}
+                          className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block font-semibold text-gray-700">Bidang Keahlian</label>
+                        <input
+                          type="text"
+                          value={form.bidang_keahlian}
+                          onChange={(e) => setForm({ ...form, bidang_keahlian: e.target.value })}
+                          className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </>
               )}
 
               
@@ -2137,7 +2202,7 @@ export default function AdminAkun() {
                       className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 font-semibold text-amber-800 shadow-2xs transition-all duration-150 hover:-translate-y-0.5 hover:bg-amber-100 hover:shadow-xs active:translate-y-0 active:scale-95"
                     >
                       <KeyRound className="h-3.5 w-3.5" />
-                      Reset Kode / Sandi
+                      Kirim Ulang Undangan
                     </button>
                     <button
                       type="button"

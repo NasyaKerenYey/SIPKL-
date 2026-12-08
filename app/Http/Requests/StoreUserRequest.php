@@ -33,21 +33,19 @@ class StoreUserRequest extends BaseFormRequest
         $role = $this->input('role');
 
         return [
-            'name' => ['required', 'string', 'max:100', 'regex:/^[A-Za-zÀ-ÖØ-öø-ÿ\s]+$/u'],
+            'name' => ['required', 'string', 'max:100', 'regex:/^[A-Za-zÀ-ÖØ-öø-ÿ\s\.\',\-]+$/u'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'role' => ['required', Rule::in(['siswa', 'guru', 'mentor', 'admin'])],
             'is_active' => ['sometimes', 'boolean'],
             'no_telp' => ['nullable', 'string', 'max:20', 'regex:/^(\+62|62|0)8[1-9][0-9]{6,11}$/'],
             'alamat' => ['nullable', 'string', 'max:500'],
             'nisn' => [
-                Rule::requiredIf($role === 'siswa'),
                 'nullable',
                 'digits:10',
                 'unique:siswas,nisn',
                 'unique:siswas,nis',
             ],
             'kelas' => [
-                Rule::requiredIf($role === 'siswa'),
                 'nullable',
                 'string',
                 'max:50',
@@ -63,7 +61,6 @@ class StoreUserRequest extends BaseFormRequest
                 'exists:perusahaans,id',
             ],
             'nomor_surat_balasan' => [
-                Rule::requiredIf($role === 'mentor'),
                 'nullable',
                 'string',
                 'max:100',
@@ -76,22 +73,19 @@ class StoreUserRequest extends BaseFormRequest
     {
         return [
             'name.required' => 'Nama lengkap wajib diisi.',
-            'name.regex' => 'Nama lengkap hanya boleh berisi huruf dan spasi (tanpa angka atau simbol).',
+            'name.regex' => 'Nama lengkap mengandung karakter yang tidak diizinkan.',
             'name.max' => 'Nama lengkap maksimal 100 karakter.',
             'email.required' => 'Alamat email wajib diisi.',
             'email.email' => 'Format alamat email tidak valid.',
             'email.unique' => 'Alamat email ini sudah terdaftar di sistem.',
             'no_telp.regex' => 'Hanya nomor HP Indonesia yang diperbolehkan (awalan 08 atau +62, 10–14 digit).',
             'no_telp.max' => 'Nomor HP maksimal 20 karakter.',
-            'nisn.required' => 'NISN wajib diisi untuk akun siswa.',
             'nisn.digits' => 'NISN wajib terdiri dari tepat 10 digit angka.',
             'nisn.unique' => 'NISN ini sudah terdaftar pada siswa lain.',
-            'kelas.required' => 'Kelas wajib diisi untuk akun siswa.',
             'nip.digits' => 'NIP wajib terdiri dari tepat 18 digit angka.',
             'nip.unique' => 'NIP ini sudah terdaftar pada guru lain.',
             'nuptk.unique' => 'NUPTK ini sudah terdaftar pada guru lain.',
             'perusahaan_id.required' => 'Perusahaan wajib dipilih untuk mentor.',
-            'nomor_surat_balasan.required' => 'Nomor surat balasan wajib diisi.',
         ];
     }
 }

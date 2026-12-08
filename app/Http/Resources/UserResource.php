@@ -17,9 +17,7 @@ class UserResource extends JsonResource
             default => null,
         };
 
-        $isActivated = $this->role === 'siswa'
-            ? ($this->activated_at !== null || $this->activation_code_hash === null)
-            : true;
+        $isActivated = $this->activated_at !== null || $this->activation_code_hash === null;
 
         return [
             'id' => $this->id,

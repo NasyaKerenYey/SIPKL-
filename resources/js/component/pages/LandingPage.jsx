@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { homePath, isLoggedIn as hasTokenSession, onAuthChange } from '../../utils/auth';
 import { Head, Link, usePage } from '@inertiajs/react';
 import Footer from '../layout/Footer';
 
@@ -102,7 +103,9 @@ const STATS = [
 
 export default function LandingPage() {
   const { props } = usePage();
-  const isLoggedIn = Boolean(props?.auth?.user);
+  const [isLoggedIn, setIsLoggedIn] = useState(() => Boolean(props?.auth?.user) || hasTokenSession());
+  useEffect(() => onAuthChange(() => setIsLoggedIn(Boolean(props?.auth?.user) || hasTokenSession())), [props?.auth?.user]);
+  const dashboardHref = homePath();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [entries, setEntries] = useState(INITIAL_ENTRIES);
 
@@ -137,35 +140,21 @@ export default function LandingPage() {
             <a href="#testimoni" className="hover:text-[#1B5E3A] transition-colors">Testimoni</a>
           </nav>
 
-          <div className="hidden lg:flex items-center gap-5">
-            {isLoggedIn ? (
-              <Link
-                href="/dashboard"
-                className="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-[#1B5E3A] hover:bg-[#154A2E] text-white text-sm font-semibold transition-colors"
-              >
-                Ke Dashboard
-              </Link>
-            ) : (
-              <>
-                <Link href="/login" className="text-sm font-semibold text-gray-700 hover:text-[#1B5E3A] transition-colors">
-                  Masuk
-                </Link>
-                <Link
-                  href="/login"
-                  className="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-[#1B5E3A] hover:bg-[#154A2E] text-white text-sm font-semibold transition-colors shadow-xs"
-                >
-                  Mulai Jurnal
-                </Link>
-              </>
-            )}
+          <div className="hidden lg:flex items-center">
+            <Link
+              href={isLoggedIn ? dashboardHref : '/login'}
+              className="inline-flex items-center justify-center px-5 py-2 rounded-lg bg-[#1B5E3A] hover:bg-[#154A2E] text-white text-sm font-semibold transition-colors shadow-xs"
+            >
+              {isLoggedIn ? 'Ke Dashboard' : 'Masuk'}
+            </Link>
           </div>
 
           <div className="flex lg:hidden items-center gap-3">
             <Link
-              href={isLoggedIn ? '/dashboard' : '/login'}
+              href={isLoggedIn ? dashboardHref : '/login'}
               className="hidden md:inline-flex items-center justify-center px-4 py-2 rounded-lg bg-[#1B5E3A] hover:bg-[#154A2E] text-white text-sm font-semibold transition-colors"
             >
-              {isLoggedIn ? 'Dashboard' : 'Mulai Jurnal'}
+              {isLoggedIn ? 'Dashboard' : 'Masuk'}
             </Link>
             <button
               type="button"
@@ -194,18 +183,12 @@ export default function LandingPage() {
               <a href="#untuk-sekolah" onClick={() => setMobileMenuOpen(false)} className="py-1.5 hover:text-[#1B5E3A]">Untuk Sekolah</a>
               <a href="#testimoni" onClick={() => setMobileMenuOpen(false)} className="py-1.5 hover:text-[#1B5E3A]">Testimoni</a>
             </div>
-            <div className="pt-3 border-t border-gray-100 flex flex-col sm:flex-row gap-2.5">
+            <div className="pt-3 border-t border-gray-100">
               <Link
-                href="/login"
-                className="w-full sm:w-auto text-center px-4 py-2.5 rounded-lg border border-gray-200 text-sm font-semibold text-gray-800 hover:bg-gray-50"
+                href={isLoggedIn ? dashboardHref : '/login'}
+                className="block w-full text-center px-4 py-2.5 rounded-lg bg-[#1B5E3A] text-white text-sm font-semibold hover:bg-[#154A2E]"
               >
-                Masuk
-              </Link>
-              <Link
-                href={isLoggedIn ? '/dashboard' : '/login'}
-                className="w-full sm:w-auto text-center px-4 py-2.5 rounded-lg bg-[#1B5E3A] text-white text-sm font-semibold hover:bg-[#154A2E]"
-              >
-                {isLoggedIn ? 'Ke Dashboard' : 'Mulai Jurnal'}
+                {isLoggedIn ? 'Ke Dashboard' : 'Masuk'}
               </Link>
             </div>
           </div>
@@ -234,7 +217,7 @@ export default function LandingPage() {
 
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
                 <Link
-                  href={isLoggedIn ? '/dashboard' : '/login'}
+                  href={isLoggedIn ? dashboardHref : '/login'}
                   className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-[#1B5E3A] hover:bg-[#154A2E] text-white text-sm font-semibold transition-all shadow-sm"
                 >
                   <span>Mulai Jurnal</span>
@@ -597,7 +580,7 @@ export default function LandingPage() {
 
             <div className="flex flex-col items-stretch sm:items-start lg:items-center gap-2.5 shrink-0">
               <Link
-                href={isLoggedIn ? '/dashboard' : '/login'}
+                href={isLoggedIn ? dashboardHref : '/login'}
                 className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-[#F5E000] hover:bg-[#e6d200] text-[#111827] text-sm font-extrabold transition-colors shadow-sm"
               >
                 <span>Buat Kelas Sekarang</span>
