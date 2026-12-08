@@ -29,7 +29,7 @@ class AttendanceController extends Controller
         $siswa = $user->siswa;
 
         if (!$siswa) {
-            return response()->json(['message' => 'Student profile not found'], 404);
+            return response()->json(['message' => 'Profil siswa tidak ditemukan.'], 404);
         }
 
         $activePlacement = Placement::where('siswa_id', $siswa->id)
@@ -37,7 +37,7 @@ class AttendanceController extends Controller
             ->first();
 
         if (!$activePlacement) {
-            return response()->json(['message' => 'No active placement found'], 404);
+            return response()->json(['message' => 'Anda belum memiliki penempatan PKL yang aktif.'], 404);
         }
 
         $attendances = AttendanceDay::where('placement_id', $activePlacement->id)
@@ -53,7 +53,7 @@ class AttendanceController extends Controller
         $siswa = $user->siswa;
 
         if (!$siswa) {
-            return response()->json(['message' => 'Student profile not found'], 404);
+            return response()->json(['message' => 'Profil siswa tidak ditemukan.'], 404);
         }
 
         $activePlacement = Placement::with(['perusahaan'])->where('siswa_id', $siswa->id)
@@ -61,7 +61,21 @@ class AttendanceController extends Controller
             ->first();
 
         if (!$activePlacement) {
-            return response()->json(['message' => 'No active placement found'], 404);
+            return response()->json(['message' => 'Anda belum memiliki penempatan PKL yang aktif.'], 404);
+        }
+
+        $period = $activePlacement->pklPeriod
+            ?? \App\Models\PklPeriod::where('status', 'active')->orderByDesc('start_date')->first();
+        $todayCheck = Carbon::today('Asia/Jakarta');
+        if (!$period || $period->status !== 'active') {
+            return response()->json(['message' => 'Periode PKL belum aktif. Fitur absensi belum dapat digunakan.'], 422);
+        }
+        if ($period->start_date && $todayCheck->lt($period->start_date)) {
+            $startLabel = $period->start_date->locale('id')->translatedFormat('d F Y');
+            return response()->json(['message' => "Periode PKL {$period->name} belum dimulai (mulai {$startLabel}). Absensi baru dapat digunakan saat periode dimulai."], 422);
+        }
+        if ($period->end_date && $todayCheck->gt($period->end_date)) {
+            return response()->json(['message' => "Periode PKL {$period->name} telah berakhir. Absensi sudah ditutup."], 422);
         }
 
         $company = $activePlacement->perusahaan;
@@ -93,7 +107,7 @@ class AttendanceController extends Controller
             ->exists();
 
         if ($hasApprovedLeave) {
-            return response()->json(['message' => 'Cannot check in on an approved leave date'], 409);
+            return response()->json(['message' => 'Tidak dapat melakukan presensi masuk pada tanggal izin yang telah disetujui.'], 409);
         }
 
         $distance = GeoHelper::haversineDistance(
@@ -158,7 +172,7 @@ class AttendanceController extends Controller
         $siswa = $user->siswa;
 
         if (!$siswa) {
-            return response()->json(['message' => 'Student profile not found'], 404);
+            return response()->json(['message' => 'Profil siswa tidak ditemukan.'], 404);
         }
 
         $activePlacement = Placement::with(['perusahaan'])->where('siswa_id', $siswa->id)
@@ -166,7 +180,7 @@ class AttendanceController extends Controller
             ->first();
 
         if (!$activePlacement) {
-            return response()->json(['message' => 'No active placement found'], 404);
+            return response()->json(['message' => 'Anda belum memiliki penempatan PKL yang aktif.'], 404);
         }
 
         $company = $activePlacement->perusahaan;
@@ -200,11 +214,11 @@ class AttendanceController extends Controller
             }
 
             if ($attendanceDay->local_date->format('Y-m-d') !== $today) {
-                return response()->json(['message' => 'Cannot check out for past dates'], 422);
+                return response()->json(['message' => 'Tidak dapat melakukan presensi pulang untuk tanggal yang sudah lewat.'], 422);
             }
 
             if ($attendanceDay->daily_status && $attendanceDay->daily_status !== 'present') {
-                return response()->json(['message' => 'Cannot check out on a leave or non-present date'], 409);
+                return response()->json(['message' => 'Tidak dapat melakukan presensi pulang pada hari izin atau hari tanpa presensi masuk.'], 409);
             }
         } else {
             $hasApprovedLeave = LeaveRequest::where('placement_id', $activePlacement->id)
@@ -213,7 +227,7 @@ class AttendanceController extends Controller
                 ->exists();
 
             if ($hasApprovedLeave) {
-                return response()->json(['message' => 'Cannot check out on an approved leave date'], 409);
+                return response()->json(['message' => 'Tidak dapat melakukan presensi pulang pada tanggal izin yang telah disetujui.'], 409);
             }
         }
 
@@ -229,7 +243,7 @@ class AttendanceController extends Controller
 
             if (!$hasJournal) {
                 return response()->json([
-                    'message' => 'Daily journal for this date is required before early check-out',
+                    'message' => 'Isi jurnal harian untuk tanggal ini terlebih dahulu sebelum melakukan presensi pulang awal.',
                 ], 409);
             }
         }

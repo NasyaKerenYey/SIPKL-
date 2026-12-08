@@ -18,6 +18,7 @@ import { getGuruSession, logoutGuru } from "../../utils/guruAuth";
 import { onAuthChange } from "../../utils/auth";
 import { getSiswaGuru, ringkasanGuru, syncGuruFromApi } from "../../utils/guruData";
 import GuruSidebar from "./GuruSidebar";
+import PeriodFloatingAlert from "../ui/PeriodFloatingAlert";
 
 const ShellContext = createContext(null);
 
@@ -389,7 +390,7 @@ function GuruShell({ title, subtitle, toastEl, hideProfile, children }) {
 
   const menu = useMemo(
     () => [
-      { icon: House, label: "Dashboard", path: "/guru/dashboard" },
+      { icon: House, label: "Beranda", path: "/guru/dashboard" },
       { icon: Users, label: "Siswa Bimbingan", path: "/guru/siswa" },
       { icon: BarChart3, label: "Nilai", path: "/guru/nilai" },
       {
@@ -439,6 +440,7 @@ function GuruShell({ title, subtitle, toastEl, hideProfile, children }) {
 
           <main className="px-4 pt-6 pb-16 sm:px-8">
             <div className="mx-auto max-w-6xl space-y-5 sm:space-y-6">
+            <PeriodFloatingAlert profileHref="/guru/profil" />
             {akun?.passwordSementara && (
               <div
                 role="status"
@@ -455,7 +457,7 @@ function GuruShell({ title, subtitle, toastEl, hideProfile, children }) {
                   to="/guru/ganti-password"
                   className="w-fit shrink-0 rounded-xl bg-amber-600 px-3.5 py-2 text-[11px] font-bold text-white transition-colors hover:bg-amber-700"
                 >
-                  Ganti Password
+                  Ganti Kata Sandi
                 </Link>
               </div>
             )}

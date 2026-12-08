@@ -74,7 +74,7 @@ function LoginPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  // Langkah ganti password untuk mentor yang login dengan password sementara
+  // Langkah ganti password untuk mentor yang login dengan kata sandi sementara
   const [step, setStep] = useState("login"); // "login" | "ganti"
   const [pending, setPending] = useState(null); // { id, passwordLama }
   const [pw, setPw] = useState({ baru: "", ulang: "" });
@@ -118,7 +118,7 @@ function LoginPage() {
     const errs = {};
     if (!email) errs.email = "Email wajib diisi.";
     else if (!isValidEmail(email)) errs.email = "Format email tidak valid.";
-    if (!form.password) errs.password = "Password wajib diisi.";
+    if (!form.password) errs.password = "Kata sandi wajib diisi.";
     setFieldErrors(errs);
     if (Object.keys(errs).length) return;
 
@@ -166,11 +166,11 @@ function LoginPage() {
   const handleGanti = (e) => {
     e.preventDefault();
     if (pw.baru.length < 6)
-      return setError("Password baru minimal 6 karakter.");
+      return setError("Kata sandi baru minimal 6 karakter.");
     if (pw.baru === pending.passwordLama)
-      return setError("Password baru harus berbeda dari password sementara.");
+      return setError("Kata sandi baru harus berbeda dari kata sandi sementara.");
     if (pw.baru !== pw.ulang)
-      return setError("Konfirmasi password tidak sama.");
+      return setError("Konfirmasi kata sandi tidak sama.");
 
     const res = changeMentorPassword(pending.id, pw.baru);
     if (!res.ok) return setError("Gagal mengganti password. Coba lagi.");
@@ -381,10 +381,10 @@ function LoginPage() {
           ) : (
             <>
               <h1 className="text-xl font-bold text-slate-900 text-center">
-                Ganti password
+                Ganti kata sandi
               </h1>
               <p className="text-xs text-slate-500 mt-2 mb-6 text-center">
-                Ini login pertamamu dengan password sementara. Buat password
+                Ini login pertamamu dengan kata sandi sementara. Buat password
                 baru untuk melanjutkan.
               </p>
               <form onSubmit={handleGanti} noValidate className="space-y-4">
@@ -393,7 +393,7 @@ function LoginPage() {
                     htmlFor="baru"
                     className="block text-xs font-semibold text-slate-600"
                   >
-                    Password baru (minimal 6 karakter)
+                    Kata sandi baru (minimal 6 karakter)
                   </label>
                   <input
                     id="baru"
@@ -412,7 +412,7 @@ function LoginPage() {
                     htmlFor="ulang"
                     className="block text-xs font-semibold text-slate-600"
                   >
-                    Ulangi password baru
+                    Ulangi kata sandi baru
                   </label>
                   <input
                     id="ulang"

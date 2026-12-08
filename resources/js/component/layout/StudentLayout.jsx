@@ -17,12 +17,13 @@ import { Outlet } from "../../utils/router";
 import { clearSession } from "../../utils/auth";
 import { api } from "../../utils/api";
 import useProfile from "../../hooks/useProfile";
+import PeriodFloatingAlert from "../ui/PeriodFloatingAlert";
 import useJurnalStats from "../../hooks/useJurnalStats";
 
 const MENU_SISWA = [
   {
     icon: LayoutGrid,
-    label: "Dashboard",
+    label: "Beranda",
     path: "/dashboard",
     match: (u) => u === "/dashboard" || u === "/",
   },
@@ -56,7 +57,7 @@ const MENU_SISWA = [
 const MOBILE_TABS = [
   {
     icon: LayoutGrid,
-    label: "Dashboard",
+    label: "Beranda",
     path: "/dashboard",
     match: (u) => u === "/dashboard" || u === "/",
   },
@@ -419,6 +420,7 @@ export default function StudentLayout({ children }) {
         {/* Area Konten Utama */}
         <main className="px-4 pb-24 pt-5 sm:px-6 sm:pt-6 lg:px-8 lg:pb-10 print:p-0">
           <div className="mx-auto w-full max-w-[1440px]">
+            <PeriodFloatingAlert profileHref="/profile" />
             {children ?? <Outlet />}
           </div>
         </main>

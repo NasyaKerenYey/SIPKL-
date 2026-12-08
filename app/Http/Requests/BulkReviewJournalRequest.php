@@ -17,8 +17,8 @@ class BulkReviewJournalRequest extends BaseFormRequest
     public function messages(): array
     {
         return [
-            'journal_ids.max' => 'Cannot review more than 50 journals at once.',
-            'journal_ids.*.exists' => 'One or more journal IDs are invalid.',
+            'journal_ids.max' => 'Maksimal 50 jurnal yang dapat ditinjau sekaligus.',
+            'journal_ids.*.exists' => 'Satu atau beberapa data jurnal tidak valid.',
         ];
     }
 }

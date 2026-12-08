@@ -6,7 +6,7 @@ use Inertia\Inertia;
 // Pintu masuk
 Route::inertia('/', 'LandingPage');
 Route::inertia('/login', 'Login');
-Route::inertia('/aktivasi', 'ActivateAccount');
+Route::redirect('/aktivasi', '/login');
 Route::redirect('/mentor/login', '/login');
 
 // Siswa

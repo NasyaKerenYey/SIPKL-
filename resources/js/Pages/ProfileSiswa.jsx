@@ -323,14 +323,14 @@ function ProfileSiswa() {
     if (savingPw) return;
 
     const er = {};
-    if (!pw.old) er.old = "Password lama wajib diisi.";
+    if (!pw.old) er.old = "Kata sandi lama wajib diisi.";
     if (pw.next.length < 8) er.next = "Minimal 8 karakter.";
     else if (!/[A-Za-z]/.test(pw.next) || !/\d/.test(pw.next)) {
       er.next = "Harus mengandung huruf dan angka.";
     } else if (pw.next === pw.old) {
-      er.next = "Password baru tidak boleh sama dengan password lama.";
+      er.next = "Kata sandi baru tidak boleh sama dengan kata sandi lama.";
     }
-    if (pw.confirm !== pw.next) er.confirm = "Konfirmasi password tidak cocok.";
+    if (pw.confirm !== pw.next) er.confirm = "Konfirmasi kata sandi tidak cocok.";
     setPwErrors(er);
     if (Object.keys(er).some((k) => er[k])) return;
 
@@ -362,7 +362,7 @@ function ProfileSiswa() {
       await refreshProfile();
       setPw({ old: "", next: "", confirm: "" });
       setShowPw({ old: false, next: false, confirm: false });
-      showToast("Password berhasil diperbarui.");
+      showToast("Kata sandi berhasil diperbarui.");
     } finally {
       setSavingPw(false);
     }
@@ -446,12 +446,12 @@ function ProfileSiswa() {
         </div>
       </div>
 
-      {/* Peringatan Password Sementara */}
+      {/* Peringatan Kata Sandi Sementara */}
       {profile?.must_change_password && (
         <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
           <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
           <div>
-            <p className="font-bold">Ganti Password Sementara Anda</p>
+            <p className="font-bold">Ganti Kata Sandi Sementara Anda</p>
             <p className="mt-0.5 text-amber-800">
               Akun Anda masih menggunakan kata sandi awal dari Admin. Segera perbarui pada tab{" "}
               <span className="font-semibold">Keamanan</span> di bawah ini.
@@ -875,7 +875,7 @@ function ProfileSiswa() {
               {activeTab === "keamanan" && (
                 <div className="grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_260px]">
                   <form onSubmit={submitPassword} className="max-w-sm space-y-4" noValidate>
-                    <Field label="Password lama" error={pwErrors.old}>
+                    <Field label="Kata sandi lama" error={pwErrors.old}>
                       <PasswordInput
                         value={pw.old}
                         onChange={updatePw("old")}
@@ -887,7 +887,7 @@ function ProfileSiswa() {
                     </Field>
 
                     <Field
-                      label="Password baru"
+                      label="Kata sandi baru"
                       error={pwErrors.next}
                       hint="Minimal 8 karakter dan kombinasi huruf serta angka."
                     >
@@ -922,7 +922,7 @@ function ProfileSiswa() {
                       </div>
                     )}
 
-                    <Field label="Ulangi password baru" error={pwErrors.confirm}>
+                    <Field label="Ulangi kata sandi baru" error={pwErrors.confirm}>
                       <PasswordInput
                         value={pw.confirm}
                         onChange={updatePw("confirm")}
@@ -939,14 +939,14 @@ function ProfileSiswa() {
                       className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
                     >
                       {savingPw && <Loader2 className="h-4 w-4 animate-spin" />}
-                      {savingPw ? "Menyimpan..." : "Simpan password baru"}
+                      {savingPw ? "Menyimpan..." : "Simpan kata sandi baru"}
                     </button>
                   </form>
 
                   <div className="space-y-3">
                     <div className="rounded-2xl bg-slate-50 p-4">
                       <p className="flex items-center gap-2 text-xs font-bold text-slate-700">
-                        <ShieldCheck className="h-4 w-4 text-emerald-700" /> Tips password aman
+                        <ShieldCheck className="h-4 w-4 text-emerald-700" /> Tips kata sandi aman
                       </p>
                       <ul className="mt-2 list-disc space-y-1 pl-4 text-xs font-medium text-slate-500">
                         <li>Minimal 8 karakter</li>
@@ -970,7 +970,7 @@ function ProfileSiswa() {
                       </p>
                       <p className="mt-0.5 text-[11px] font-medium">
                         {profile?.must_change_password
-                          ? "Segera ganti password sementara Anda sekarang."
+                          ? "Segera ganti kata sandi sementara Anda sekarang."
                           : "Akun Anda sudah terlindungi dengan kata sandi pribadi."}
                       </p>
                     </div>

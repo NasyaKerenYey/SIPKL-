@@ -29,7 +29,7 @@ import {
 const MENU_ADMIN = [
   {
     icon: LayoutGrid,
-    label: "Dashboard",
+    label: "Beranda",
     path: "/admin",
     match: (u) => u === "/admin" || u === "/admin/dashboard",
   },
@@ -392,7 +392,7 @@ export default function AdminLayout() {
                       {(warnings.length > 0
                         ? warnings
                         : [
-                            { id: "1", judul: "2 akun pakai password sementara", deskripsi: "Verifikasi login siswa", tautan: "/admin/akun?role=siswa" },
+                            { id: "1", judul: "2 akun pakai kata sandi sementara", deskripsi: "Verifikasi login siswa", tautan: "/admin/akun?role=siswa" },
                             { id: "2", judul: "3 jurnal menunggu > 3 hari", deskripsi: "Perlu tanda tangan pembimbing", tautan: "/admin/monitoring" },
                           ]
                       ).map((w) => (

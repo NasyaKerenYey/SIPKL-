@@ -23,7 +23,7 @@ class LeaveController extends Controller
         $mentor = $request->user()->mentor;
 
         if (!$mentor) {
-            return response()->json(['message' => 'Mentor profile not found'], 404);
+            return response()->json(['message' => 'Profil mentor industri tidak ditemukan.'], 404);
         }
 
         $query = LeaveRequest::whereHas('placement', function ($q) use ($mentor) {
@@ -57,7 +57,7 @@ class LeaveController extends Controller
         $mentor = $request->user()->mentor;
 
         if (!$mentor) {
-            return response()->json(['message' => 'Mentor profile not found'], 404);
+            return response()->json(['message' => 'Profil mentor industri tidak ditemukan.'], 404);
         }
 
         $leaveRequest->load(['placement.siswa.user', 'placement.perusahaan', 'evidence', 'decisionBy']);
@@ -79,7 +79,7 @@ class LeaveController extends Controller
         $mentor = $request->user()->mentor;
 
         if (!$mentor) {
-            return response()->json(['message' => 'Mentor profile not found'], 404);
+            return response()->json(['message' => 'Profil mentor industri tidak ditemukan.'], 404);
         }
 
         $leaveRequest->load('placement');
@@ -109,7 +109,7 @@ class LeaveController extends Controller
         $mentor = $request->user()->mentor;
 
         if (!$mentor) {
-            return response()->json(['message' => 'Mentor profile not found'], 404);
+            return response()->json(['message' => 'Profil mentor industri tidak ditemukan.'], 404);
         }
 
         $query = EarlyLeaveRequest::whereHas('placement', function ($q) use ($mentor) {
@@ -139,7 +139,7 @@ class LeaveController extends Controller
         $mentor = $request->user()->mentor;
 
         if (!$mentor) {
-            return response()->json(['message' => 'Mentor profile not found'], 404);
+            return response()->json(['message' => 'Profil mentor industri tidak ditemukan.'], 404);
         }
 
         $earlyLeaveRequest->load('placement');

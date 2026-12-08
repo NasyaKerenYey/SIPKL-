@@ -44,7 +44,7 @@ class ScheduleController extends BaseController
     public function update(\Illuminate\Http\Request $request, Perusahaan $company, CompanyWorkSchedule $schedule)
     {
         if ($schedule->perusahaan_id !== $company->id) {
-            return $this->errorResponse('Schedule does not belong to this company.', 404);
+            return $this->errorResponse('Jadwal kerja tersebut bukan milik perusahaan ini.', 404);
         }
 
         $validated = $request->validate([
@@ -74,7 +74,7 @@ class ScheduleController extends BaseController
         if ($request->filled('perusahaan_schedule_id')) {
             $targetSchedule = CompanyWorkSchedule::findOrFail($request->perusahaan_schedule_id);
             if ($targetSchedule->perusahaan_id !== $company->id) {
-                return $this->errorResponse('Schedule does not belong to this company.', 422);
+                return $this->errorResponse('Jadwal kerja tersebut bukan milik perusahaan ini.', 422);
             }
         }
 
@@ -91,7 +91,7 @@ class ScheduleController extends BaseController
     {
         $holiday->loadMissing('schedule');
         if ($holiday->schedule->perusahaan_id !== $company->id) {
-            return $this->errorResponse('Holiday not found for this company.', 404);
+            return $this->errorResponse('Data hari libur perusahaan tidak ditemukan.', 404);
         }
 
         $this->scheduleService->deleteHoliday($holiday);

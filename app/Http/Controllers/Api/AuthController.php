@@ -14,6 +14,60 @@ use Illuminate\Validation\Rule;
 
 class AuthController extends Controller
 {
+    public function activePeriod(Request $request)
+    {
+        $user = $request->user();
+        $sekolahId = $user?->siswa?->sekolah_id
+            ?? $user?->guru?->sekolah_id
+            ?? $user?->admin?->sekolah_id
+            ?? null;
+
+        $activeQuery = \App\Models\PklPeriod::where('status', 'active')->orderByDesc('start_date');
+        if ($sekolahId) {
+            $activeQuery->where('sekolah_id', $sekolahId);
+        }
+        $period = $activeQuery->first()
+            ?? \App\Models\PklPeriod::where('status', 'active')->orderByDesc('start_date')->first();
+
+        $today = \Carbon\Carbon::today('Asia/Jakarta');
+        $phase = 'ongoing';
+        $isOperational = true;
+        $message = null;
+
+        if (!$period) {
+            $phase = 'no_active_period';
+            $isOperational = false;
+            $message = 'Belum ada periode PKL yang aktif saat ini. Anda tetap dapat mengakses sistem dan melengkapi data profil, namun fitur operasional PKL (absensi, jurnal harian, dan penilaian) dikunci sementara hingga periode dibuka.';
+        } elseif ($period->start_date && $today->lt($period->start_date)) {
+            $phase = 'pre_period';
+            $isOperational = false;
+            $startLabel = $period->start_date->locale('id')->translatedFormat('d F Y');
+            $message = "Periode PKL {$period->name} belum dimulai (dijadwalkan mulai {$startLabel}). Web sudah dapat diakses untuk melengkapi profil, namun fitur absensi dan jurnal PKL baru dibuka saat periode dimulai.";
+        } elseif ($period->end_date && $today->gt($period->end_date)) {
+            $phase = 'post_period';
+            $isOperational = false;
+            $endLabel = $period->end_date->locale('id')->translatedFormat('d F Y');
+            $message = "Periode PKL {$period->name} telah berakhir pada {$endLabel}. Sistem berada dalam mode baca (arsip) hingga periode berikutnya dibuka.";
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'phase' => $phase,
+                'is_operational' => $isOperational,
+                'message' => $message,
+                'server_date' => $today->toDateString(),
+                'period' => $period ? [
+                    'id' => $period->id,
+                    'name' => $period->name,
+                    'start_date' => $period->start_date?->toDateString(),
+                    'end_date' => $period->end_date?->toDateString(),
+                    'status' => $period->status,
+                ] : null,
+            ],
+        ]);
+    }
+
     public function login(Request $request)
     {
         $credentials = $request->validate([
@@ -28,7 +82,7 @@ class AuthController extends Controller
         if (!$user) {
             return response()->json([
                 'success' => false,
-                'message' => 'Email atau password salah.',
+                'message' => 'Email atau kata sandi salah.',
             ], 401);
         }
 
@@ -39,19 +93,10 @@ class AuthController extends Controller
             ], 403);
         }
 
-        if ($user->isPendingActivation()) {
-            return response()->json([
-                'success' => false,
-                'requires_activation' => true,
-                'email' => $user->email,
-                'message' => 'Akun Anda belum diaktivasi. Buka tautan undangan aktivasi yang dikirim ke email Anda untuk melengkapi profil dan membuat password.',
-            ], 403);
-        }
-
         if (!Hash::check($credentials['password'], $user->password)) {
             return response()->json([
                 'success' => false,
-                'message' => 'Email atau password salah.',
+                'message' => 'Email atau kata sandi salah.',
             ], 401);
         }
 
@@ -195,8 +240,8 @@ class AuthController extends Controller
                 'regex:/^(?=.*[A-Za-z])(?=.*\d).+$/',
             ],
         ], [
-            'password.regex' => 'Password baru wajib minimal 8 karakter dengan kombinasi huruf dan angka.',
-            'password.confirmed' => 'Konfirmasi password tidak cocok.',
+            'password.regex' => 'Kata sandi baru wajib minimal 8 karakter dengan kombinasi huruf dan angka.',
+            'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
         ]);
 
         $email = strtolower(trim($baseValidated['email']));
@@ -447,19 +492,68 @@ class AuthController extends Controller
     public function updateProfile(Request $request)
     {
         $validated = $request->validate([
+            'name' => ['sometimes', 'required', 'string', 'max:100'],
             'no_telp' => ['sometimes', 'required', 'string', 'max:25'],
+            'alamat' => ['sometimes', 'nullable', 'string', 'max:500'],
+            'nisn' => ['sometimes', 'nullable', 'digits:10'],
+            'kelas' => ['sometimes', 'nullable', 'string', 'max:50'],
+            'jurusan' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'nip' => ['sometimes', 'nullable', 'digits:18'],
+            'nuptk' => ['sometimes', 'nullable', 'string', 'max:20'],
+            'bidang_keahlian' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'jabatan' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'nama_perusahaan' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'bidang_usaha' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'alamat_perusahaan' => ['sometimes', 'nullable', 'string', 'max:1000'],
+            'no_telp_perusahaan' => ['sometimes', 'nullable', 'string', 'max:25'],
+            'website' => ['sometimes', 'nullable', 'string', 'max:255'],
             'foto' => ['sometimes', 'nullable', 'string', 'max:5000000'],
         ]);
 
         $user = $request->user();
-        if (array_key_exists('no_telp', $validated)) {
-            if ($user->role === 'guru' && $user->guru) {
-                $user->guru->update(['no_telp' => trim($validated['no_telp'])]);
-            } elseif ($user->role === 'mentor' && $user->mentor) {
-                $user->mentor->update(['no_telp' => trim($validated['no_telp'])]);
-            } elseif ($user->role === 'siswa' && $user->siswa) {
-                $user->siswa->update(['no_telp' => trim($validated['no_telp'])]);
+        if (!empty($validated['name'])) {
+            $user->update(['name' => preg_replace('/\s+/', ' ', trim($validated['name']))]);
+        }
+
+        if ($user->role === 'siswa' && $user->siswa) {
+            $siswaUpd = [];
+            if (array_key_exists('no_telp', $validated)) $siswaUpd['no_telp'] = trim($validated['no_telp']);
+            if (array_key_exists('alamat', $validated)) $siswaUpd['alamat'] = $validated['alamat'];
+            if (!empty($validated['nisn'])) {
+                $siswaUpd['nisn'] = $validated['nisn'];
+                $siswaUpd['nis'] = $validated['nisn'];
             }
+            if (array_key_exists('kelas', $validated)) $siswaUpd['kelas'] = $validated['kelas'];
+            if (array_key_exists('jurusan', $validated)) $siswaUpd['jurusan'] = $validated['jurusan'];
+            if (!empty($siswaUpd)) $user->siswa->update($siswaUpd);
+        } elseif ($user->role === 'guru' && $user->guru) {
+            $guruUpd = [];
+            if (array_key_exists('no_telp', $validated)) $guruUpd['no_telp'] = trim($validated['no_telp']);
+            if (array_key_exists('alamat', $validated)) $guruUpd['alamat'] = $validated['alamat'];
+            if (array_key_exists('nip', $validated)) $guruUpd['nip'] = $validated['nip'];
+            if (array_key_exists('nuptk', $validated)) $guruUpd['nuptk'] = $validated['nuptk'];
+            if (array_key_exists('bidang_keahlian', $validated)) $guruUpd['bidang_keahlian'] = $validated['bidang_keahlian'];
+            if (!empty($guruUpd)) $user->guru->update($guruUpd);
+        } elseif ($user->role === 'mentor' && $user->mentor) {
+            $mentorUpd = [];
+            if (array_key_exists('no_telp', $validated)) $mentorUpd['no_telp'] = trim($validated['no_telp']);
+            if (array_key_exists('jabatan', $validated)) $mentorUpd['jabatan'] = $validated['jabatan'];
+            if (!empty($mentorUpd)) $user->mentor->update($mentorUpd);
+
+            if ($user->mentor->perusahaan) {
+                $compUpd = [];
+                if (!empty($validated['nama_perusahaan'])) $compUpd['nama'] = trim($validated['nama_perusahaan']);
+                if (array_key_exists('bidang_usaha', $validated)) $compUpd['bidang_usaha'] = $validated['bidang_usaha'];
+                if (array_key_exists('alamat_perusahaan', $validated)) $compUpd['alamat'] = $validated['alamat_perusahaan'];
+                if (array_key_exists('no_telp_perusahaan', $validated)) $compUpd['no_telp'] = $validated['no_telp_perusahaan'];
+                if (array_key_exists('website', $validated)) $compUpd['website'] = $validated['website'];
+                if (!empty($compUpd)) $user->mentor->perusahaan->update($compUpd);
+            }
+        } elseif ($user->role === 'admin' && $user->admin) {
+            $adminUpd = [];
+            if (array_key_exists('no_telp', $validated)) $adminUpd['no_telp'] = trim($validated['no_telp']);
+            if (array_key_exists('jabatan', $validated)) $adminUpd['jabatan'] = $validated['jabatan'];
+            if (!empty($adminUpd)) $user->admin->update($adminUpd);
         }
 
         if (array_key_exists('foto', $validated)) {

@@ -5,7 +5,7 @@ import { api } from '../../utils/api';
 import Logo from '../../assets/logo smkn2 hd.png';
 
 const defaultMenuItems = [
-  { icon: House, label: 'Dashboard', path: '/dashboard' },
+  { icon: House, label: 'Beranda', path: '/dashboard' },
   { icon: Calendar, label: 'Absensi', path: '/absensi' },
   { icon: FileText, label: 'Jurnal', path: '/jurnal' },
   { icon: BarChart3, label: 'Nilai', path: '/nilai' },

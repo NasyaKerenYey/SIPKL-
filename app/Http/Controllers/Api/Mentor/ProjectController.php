@@ -17,7 +17,7 @@ class ProjectController extends Controller
         $mentor = $user->mentor;
 
         if (!$mentor) {
-            return response()->json(['message' => 'Mentor profile not found'], 404);
+            return response()->json(['message' => 'Profil mentor industri tidak ditemukan.'], 404);
         }
 
         $query = Project::whereHas('placement', function ($q) use ($mentor) {
@@ -44,7 +44,7 @@ class ProjectController extends Controller
         $mentor = $user->mentor;
 
         if (!$mentor) {
-            return response()->json(['message' => 'Mentor profile not found'], 404);
+            return response()->json(['message' => 'Profil mentor industri tidak ditemukan.'], 404);
         }
 
         $project->load(['placement.siswa.user', 'placement.perusahaan', 'createdBy', 'updates.author', 'updates.evidence']);
@@ -72,7 +72,7 @@ class ProjectController extends Controller
         $mentor = $user->mentor;
 
         if (!$mentor) {
-            return response()->json(['message' => 'Mentor profile not found'], 404);
+            return response()->json(['message' => 'Profil mentor industri tidak ditemukan.'], 404);
         }
 
         $project->load(['placement', 'updates']);
@@ -85,11 +85,11 @@ class ProjectController extends Controller
         }
 
         if ($project->placement->status !== 'active') {
-            return response()->json(['message' => 'Placement is not active'], 403);
+            return response()->json(['message' => 'Status penempatan siswa sudah tidak aktif.'], 403);
         }
 
         if ($project->status === 'completed') {
-            return response()->json(['message' => 'Project already approved'], 409);
+            return response()->json(['message' => 'Proyek ini sudah disetujui sebelumnya.'], 409);
         }
 
         DB::transaction(function () use ($project, $validated) {

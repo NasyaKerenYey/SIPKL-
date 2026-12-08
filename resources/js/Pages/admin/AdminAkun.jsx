@@ -194,6 +194,7 @@ export default function AdminAkun() {
   const [editingUser, setEditingUser] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [formError, setFormError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
 
   const [issuedCredential, setIssuedCredential] = useState(null);
@@ -282,6 +283,13 @@ export default function AdminAkun() {
           ? activeP.progres_jurnal
           : fallbackRates[idx % fallbackRates.length] || 78;
 
+      const isUnactivated =
+        u.role === "siswa"
+          ? !String(u.nisn || "").trim() || !String(u.kelas || "").trim() || !String(u.no_telp || "").trim()
+          : u.role === "guru"
+          ? !String(u.bidang_keahlian || "").trim() || !String(u.no_telp || "").trim()
+          : !String(u.no_telp || "").trim();
+
       return {
         ...u,
         activePlacement: activeP,
@@ -289,6 +297,7 @@ export default function AdminAkun() {
         guru,
         placementStatus,
         journalProgress,
+        isUnactivated,
       };
     });
   }, [state.users, state.penempatans, companyMap, userMap]);
@@ -508,6 +517,7 @@ export default function AdminAkun() {
   function openEditModal(user) {
     setEditingUser(user);
     setFormError("");
+    setFieldErrors({});
     setForm({
       name: user.name || "",
       email: user.email || "",
@@ -531,20 +541,26 @@ export default function AdminAkun() {
   async function handleSaveUser(e) {
     e.preventDefault();
     setFormError("");
+    setFieldErrors({});
     const name = form.name.trim();
     const email = form.email.trim().toLowerCase();
-    if (!name || !email) {
-      setFormError("Nama lengkap dan email wajib diisi.");
-      return;
-    }
+    const errs = {};
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setFormError("Format alamat email tidak valid.");
-      return;
+    if (!name) errs.name = "Nama lengkap wajib diisi.";
+    if (!email) errs.email = "Email aktif wajib diisi.";
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      errs.email = "Format alamat email tidak valid (contoh: nama@sekolah.sch.id).";
     }
 
     if (editingUser && form.role === "siswa" && form.nisn.trim() && !/^\d{10}$/.test(form.nisn.trim())) {
-      setFormError("NISN wajib terdiri dari tepat 10 digit angka.");
+      errs.nisn = "NISN wajib terdiri dari tepat 10 digit angka.";
+    }
+    if (editingUser && form.role === "guru" && form.nip.trim() && !/^\d{18}$/.test(form.nip.trim())) {
+      errs.nip = "NIP wajib terdiri dari tepat 18 digit angka.";
+    }
+
+    if (Object.keys(errs).length > 0) {
+      setFieldErrors(errs);
       return;
     }
 
@@ -589,7 +605,13 @@ export default function AdminAkun() {
       if (editingUser) {
         const res = await adminApi.updateUser(editingUser.id, basePayload);
         if (!res || !res.ok) {
-          setFormError(res?.data?.message || "Gagal menyimpan perubahan akun.");
+          if (res?.status === 422 && res?.data?.errors) {
+            const srv = {};
+            for (const [k, v] of Object.entries(res.data.errors)) srv[k] = Array.isArray(v) ? v[0] : v;
+            setFieldErrors(srv);
+          } else {
+            setFormError(res?.data?.message || "Gagal menyimpan perubahan akun.");
+          }
           return;
         }
         await syncAdminFromApi();
@@ -597,29 +619,19 @@ export default function AdminAkun() {
       } else {
         const res = await adminApi.createUser(basePayload);
         if (!res || !res.ok) {
-          setFormError(res?.data?.message || "Gagal mengirim undangan akun.");
+          if (res?.status === 422 && res?.data?.errors) {
+            const srv = {};
+            for (const [k, v] of Object.entries(res.data.errors)) srv[k] = Array.isArray(v) ? v[0] : v;
+            setFieldErrors(srv);
+          } else {
+            setFormError(res?.data?.message || "Gagal membuat akun pengguna.");
+          }
           return;
         }
-        const apiData = res.data?.data || {};
-        const secret = apiData.activation_code || apiData.temporary_password;
         await syncAdminFromApi();
-        if (secret || apiData.activation_url) {
-          setIssuedCredential({
-            title:
-              apiData.mail_sent === false
-                ? "Undangan Dibuat (Salin Tautan Aktivasi)"
-                : "Undangan Aktivasi 14 Hari Terkirim ke Email",
-            name,
-            email,
-            roleLabel: ROLE_META[form.role]?.label || form.role,
-            isActivationCode: true,
-            activationUrl: apiData.activation_url || "",
-            expiresAt: apiData.activation_expires_at || null,
-            tempPassword: secret,
-          });
-          setCopied(false);
-        }
         setModalOpen(false);
+        setToastMsg(`Akun ${ROLE_META[form.role]?.label || "pengguna"} ${name} (${email}) berhasil dibuat dan langsung aktif.`);
+        setTimeout(() => setToastMsg(""), 4000);
       }
     } finally {
       setSubmitting(false);
@@ -688,33 +700,20 @@ export default function AdminAkun() {
   function handleResetPassword(user) {
     if (isSelfUser(user)) return;
     setConfirmDialog({
-      title: "Kirim Ulang Undangan Aktivasi?",
-      description: `Tautan aktivasi baru (berlaku 14 hari) akan dikirim ke email ${user.email}. Pengguna dapat menggunakannya untuk mengatur ulang kata sandi dan profil.`,
-      confirmLabel: "Ya, Kirim Ulang",
+      title: "Atur Ulang Kata Sandi?",
+      description: `Kata sandi akun ${user.name} (${user.email}) akan diatur ulang ke kata sandi bawaan (sipkl12345).`,
+      confirmLabel: "Ya, Atur Ulang",
       variant: "warning",
       action: async () => {
         const res = await adminApi.resendUserActivation(user.id);
         if (!res || !res.ok) {
-          window.alert(res?.data?.message || "Gagal mengirim ulang undangan aktivasi.");
+          window.alert(res?.data?.message || "Gagal mengatur ulang kata sandi.");
           return;
         }
-        const apiData = res.data?.data || {};
-        const secret = apiData.activation_code || apiData.temporary_password;
         await syncAdminFromApi();
         setDetailUser(null);
-        if (secret || apiData.activation_url) {
-          setIssuedCredential({
-            title: "Undangan Aktivasi 14 Hari Diterbitkan Ulang",
-            name: user.name,
-            email: user.email,
-            roleLabel: ROLE_META[user.role]?.label || user.role,
-            isActivationCode: true,
-            activationUrl: apiData.activation_url || "",
-            expiresAt: apiData.activation_expires_at || null,
-            tempPassword: secret,
-          });
-          setCopied(false);
-        }
+        setToastMsg(`Kata sandi ${user.name} berhasil diatur ulang ke sipkl12345.`);
+        setTimeout(() => setToastMsg(""), 4000);
       },
     });
   }
@@ -884,48 +883,6 @@ export default function AdminAkun() {
           />
         </div>
       </div>
-
-      {/* BANNER KREDENSIAL BARU (Jika baru diterbitkan/reset) */}
-      {issuedCredential && (
-        <div className="flex flex-col gap-3 rounded-2xl border border-[#1B5E3A]/30 bg-[#1B5E3A]/5 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-1 text-xs">
-            <p className="flex items-center gap-1.5 font-bold text-[#1B5E3A]">
-              <ShieldCheck className="h-4 w-4" />
-              {issuedCredential.title} — {issuedCredential.name}
-            </p>
-            <p className="text-gray-700">
-              Email: <strong>{issuedCredential.email}</strong>
-            </p>
-            {issuedCredential.activationUrl && (
-              <p className="break-all text-[11px] text-gray-500">
-                Tautan: <span className="font-mono text-[#1B5E3A]">{issuedCredential.activationUrl}</span>
-              </p>
-            )}
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {issuedCredential.activationUrl && (
-              <button
-                type="button"
-                onClick={() => {
-                  navigator.clipboard?.writeText(issuedCredential.activationUrl);
-                  setCopied(true);
-                }}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-[#1B5E3A] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#154A2E]"
-              >
-                {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                {copied ? "Tautan Tersalin" : "Salin Tautan"}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setIssuedCredential(null)}
-              className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* 1. KPI SUMMARY STRIP */}
       {/* Mobile: 2x2 Cards (< md) */}
@@ -1178,14 +1135,18 @@ export default function AdminAkun() {
                   supervisedStudents: [],
                 }
               : null;
-            const badgeLabel = isAdminCard
+            const badgeLabel = student.isUnactivated
+              ? "Belum Aktivasi"
+              : isAdminCard
               ? student.is_active
                 ? "Aktif"
                 : "Nonaktif"
               : isGuruCard
               ? gMetric.guruStatus
               : student.placementStatus;
-            const primarySub = isAdminCard
+            const primarySub = student.isUnactivated
+              ? ""
+              : isAdminCard
               ? student.jabatan || "Admin Pokja PKL"
               : isGuruCard
               ? [student.nip ? `NIP ${student.nip}` : null, student.bidang_keahlian].filter(Boolean).join(" · ")
@@ -1194,11 +1155,13 @@ export default function AdminAkun() {
             return (
               <div
                 key={student.id}
-                onClick={() => (selectMode ? toggleSelect(student.id) : setDetailUser(student))}
-                className={`cursor-pointer rounded-2xl border bg-white p-4 shadow-2xs transition ${
-                  selectMode && selectedIds.includes(student.id)
-                    ? "border-[#1B5E3A] ring-1 ring-[#1B5E3A]/30"
-                    : "border-gray-200/80 hover:border-[#1B5E3A]/40"
+                onClick={() => selectMode && toggleSelect(student.id)}
+                className={`rounded-2xl border bg-white p-4 shadow-2xs transition ${
+                  selectMode
+                    ? selectedIds.includes(student.id)
+                      ? "cursor-pointer border-[#1B5E3A] ring-1 ring-[#1B5E3A]/30"
+                      : "cursor-pointer border-gray-200/80 hover:border-[#1B5E3A]/40"
+                    : "border-gray-200/80"
                 }`}
               >
                 <div className="flex items-start justify-between gap-3">
@@ -1224,7 +1187,7 @@ export default function AdminAkun() {
                     </div>
                   </div>
                   <span
-                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold ${statusPillStyle(
+                    className={`pointer-events-none select-none inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold ${statusPillStyle(
                       badgeLabel
                     )}`}
                   >
@@ -1232,10 +1195,35 @@ export default function AdminAkun() {
                   </span>
                 </div>
 
-                {isAdminCard ? (
+                {student.isUnactivated ? (
+                  <div className="mt-3 flex items-center justify-between border-t border-gray-100 pt-3 text-[11px]">
+                    <span className="text-amber-700">
+                      Belum aktivasi — data profil belum dilengkapi.
+                    </span>
+                    {!selectMode && (
+                      <button
+                        type="button"
+                        onClick={() => setDetailUser(student)}
+                        className="inline-flex cursor-pointer items-center gap-1 font-bold text-[#1B5E3A] hover:underline"
+                      >
+                        <span>Detail</span>
+                        <ChevronRight className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                ) : isAdminCard ? (
                   <div className="mt-3 flex items-center justify-between border-t border-gray-100 pt-3 text-[11px] text-gray-500">
                     <span>{student.no_telp ? formatIndonesianPhone(student.no_telp, true) : "No. WhatsApp belum diisi"}</span>
-                    <span className="font-semibold text-[#1B5E3A]">Lihat Profil →</span>
+                    {!selectMode && (
+                      <button
+                        type="button"
+                        onClick={() => setDetailUser(student)}
+                        className="inline-flex cursor-pointer items-center gap-1 font-bold text-[#1B5E3A] hover:underline"
+                      >
+                        <span>Detail</span>
+                        <ChevronRight className="h-3.5 w-3.5" />
+                      </button>
+                    )}
                   </div>
                 ) : isGuruCard ? (
                   <div className="mt-3 space-y-1.5 border-t border-gray-100 pt-3 text-[11px]">
@@ -1276,6 +1264,18 @@ export default function AdminAkun() {
                         </span>
                       )}
                     </div>
+                    {!selectMode && (
+                      <div className="flex justify-end pt-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setDetailUser(student)}
+                          className="inline-flex cursor-pointer items-center gap-1 font-bold text-[#1B5E3A] hover:underline"
+                        >
+                          <span>Detail</span>
+                          <ChevronRight className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <>
@@ -1458,7 +1458,7 @@ export default function AdminAkun() {
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cari nama atau NISN"
+                placeholder={isAdminView ? "Cari nama, email, atau jabatan" : roleFilter === "guru" ? "Cari nama, NIP, atau DUDI" : "Cari nama, NISN, atau kelas"}
                 className="w-56 rounded-xl border border-gray-200 bg-[#F6F7F5] py-2 pl-9 pr-3 text-xs text-gray-700 placeholder:text-gray-400 focus:border-[#1B5E3A] focus:bg-white focus:outline-none"
               />
             </div>
@@ -1514,18 +1514,20 @@ export default function AdminAkun() {
               {paginatedUsers.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="py-12 text-center text-xs text-gray-400">
-                    Tidak ada data siswa yang sesuai dengan filter saat ini.
+                    Tidak ada data {isAdminView ? "admin" : roleFilter === "guru" ? "guru" : "siswa"} yang sesuai dengan filter saat ini.
                   </td>
                 </tr>
               ) : (
                 paginatedUsers.map((student) => (
                   <tr
                       key={student.id}
-                      onClick={() => (selectMode ? toggleSelect(student.id) : setDetailUser(student))}
-                      className={`cursor-pointer transition ${
-                        selectMode && selectedIds.includes(student.id)
-                          ? "bg-[#1B5E3A]/5"
-                          : "hover:bg-gray-50/80"
+                      onClick={() => selectMode && toggleSelect(student.id)}
+                      className={`transition ${
+                        selectMode
+                          ? selectedIds.includes(student.id)
+                            ? "cursor-pointer bg-[#1B5E3A]/5"
+                            : "cursor-pointer hover:bg-gray-50/80"
+                          : "hover:bg-gray-50/50"
                       }`}
                     >
                       {selectMode && (
@@ -1545,7 +1547,7 @@ export default function AdminAkun() {
                         <UserAvatar user={student} size="md" />
                         <div className="min-w-0">
                           <p className="font-bold text-[#111827]">{student.name}</p>
-                          {(() => {
+                          {!student.isUnactivated && (() => {
                             const sub =
                               student.role === "admin"
                                 ? student.jabatan || "Admin Pokja PKL"
@@ -1562,6 +1564,32 @@ export default function AdminAkun() {
                         </div>
                       </div>
                     </td>
+
+                    {student.isUnactivated ? (
+                      <>
+                        <td colSpan={2} className="px-4 py-4">
+                          <span className="text-[11px] font-medium text-amber-700">
+                            Belum aktivasi — data profil belum dilengkapi.
+                          </span>
+                        </td>
+                        <td className="px-4 py-4">
+                          <span className="pointer-events-none select-none inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-700">
+                            Belum Aktivasi •
+                          </span>
+                        </td>
+                        <td className="pl-4 py-4 text-right">
+                          <button
+                            type="button"
+                            onClick={() => setDetailUser(student)}
+                            className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 font-bold text-[#1B5E3A] transition hover:bg-[#1B5E3A]/10"
+                          >
+                            <span>Detail</span>
+                            <ChevronRight className="h-4 w-4 text-[#1B5E3A]" />
+                          </button>
+                        </td>
+                      </>
+                    ) : (
+                      <>
 
                     {/* PENEMPATAN / DUDI / JABATAN */}
                     <td className="px-4 py-4">
@@ -1580,7 +1608,7 @@ export default function AdminAkun() {
                               <p className="font-semibold text-gray-800">
                                 {gm.supervisedCompanies[0].nama}
                                 {gm.supervisedCompanies.length > 1 && (
-                                  <span className="ml-1.5 rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-bold text-gray-600">
+                                  <span className="pointer-events-none select-none ml-1.5 rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-bold text-gray-600">
                                     +{gm.supervisedCompanies.length - 1} DUDI
                                   </span>
                                 )}
@@ -1628,7 +1656,7 @@ export default function AdminAkun() {
                             guruMetricsById[Number(student.id)]?.supervisedStudents || [];
                           return list.length > 0 ? (
                             <div>
-                              <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#1B5E3A]/10 px-2.5 py-1 text-[11px] font-bold text-[#1B5E3A]">
+                              <span className="pointer-events-none select-none inline-flex items-center gap-1.5 rounded-lg bg-[#1B5E3A]/10 px-2.5 py-1 text-[11px] font-bold text-[#1B5E3A]">
                                 <Users className="h-3 w-3" />
                                 {list.length} Siswa Aktif
                               </span>
@@ -1669,7 +1697,7 @@ export default function AdminAkun() {
                           : student.placementStatus;
                         return (
                           <span
-                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold ${statusPillStyle(
+                            className={`pointer-events-none select-none inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold ${statusPillStyle(
                               pillText
                             )}`}
                           >
@@ -1683,16 +1711,15 @@ export default function AdminAkun() {
                     <td className="pl-4 py-4 text-right">
                       <button
                         type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setDetailUser(student);
-                        }}
-                        className="inline-flex cursor-pointer items-center gap-1 font-bold text-[#1B5E3A] hover:underline"
+                        onClick={() => setDetailUser(student)}
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 font-bold text-[#1B5E3A] transition hover:bg-[#1B5E3A]/10"
                       >
-                        <span className="hidden xl:inline">Detail</span>
-                        <ChevronRight className="h-4 w-4 text-gray-400 xl:text-[#1B5E3A]" />
+                        <span>Detail</span>
+                        <ChevronRight className="h-4 w-4 text-[#1B5E3A]" />
                       </button>
                     </td>
+                      </>
+                    )}
                   </tr>
                 ))
               )}
@@ -1708,7 +1735,7 @@ export default function AdminAkun() {
               {filteredUsers.length === 0 ? 0 : (safePage - 1) * perPage + 1}–
               {Math.min(safePage * perPage, filteredUsers.length)}
             </strong>{" "}
-            dari <strong className="font-semibold text-gray-600">{filteredUsers.length}</strong> siswa
+            dari <strong className="font-semibold text-gray-600">{filteredUsers.length}</strong> {isAdminView ? "admin" : roleFilter === "guru" ? "guru" : "siswa"}
           </p>
 
           <div className="flex items-center gap-1">
@@ -1762,7 +1789,7 @@ export default function AdminAkun() {
                 <p className="mt-0.5 text-xs text-gray-500">
                   {editingUser
                     ? "Perbarui informasi profil dan kontak pengguna."
-                    : "Masukkan nama lengkap dan email. Tautan aktivasi akan dikirim otomatis agar pengguna melengkapi biodata dan membuat kata sandi."}
+                    : "Masukkan nama lengkap dan email aktif. Akun pengguna akan langsung aktif tanpa kode aktivasi."}
                 </p>
               </div>
               <button
@@ -1774,7 +1801,7 @@ export default function AdminAkun() {
               </button>
             </div>
 
-            <form onSubmit={handleSaveUser} className="mt-4 space-y-4 text-xs">
+            <form onSubmit={handleSaveUser} noValidate className="mt-4 space-y-4 text-xs">
               {formError && (
                 <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 font-medium text-rose-700">
                   {formError}
@@ -1788,35 +1815,45 @@ export default function AdminAkun() {
                       <label className="mb-1 block font-semibold text-gray-700">Nama Lengkap *</label>
                       <input
                         type="text"
-                        required
                         value={form.name}
-                        onChange={(e) => setForm({ ...form, name: e.target.value })}
+                        onChange={(e) => {
+                          setForm({ ...form, name: e.target.value });
+                          setFieldErrors((prev) => ({ ...prev, name: undefined }));
+                        }}
                         placeholder="Nama lengkap sesuai identitas"
-                        className="w-full rounded-xl border border-gray-200 px-3 py-2 text-xs"
+                        className={`w-full rounded-xl border px-3 py-2 text-xs outline-none ${fieldErrors.name ? "border-rose-400 bg-rose-50/30 focus:ring-2 focus:ring-rose-200" : "border-gray-200 focus:border-[#1B5E3A]"}`}
                       />
+                      {fieldErrors.name && (
+                        <p className="mt-1 text-[11px] font-medium text-rose-600">{fieldErrors.name}</p>
+                      )}
                     </div>
                     <div>
                       <label className="mb-1 block font-semibold text-gray-700">Email Aktif *</label>
                       <input
                         type="email"
-                        required
                         value={form.email}
-                        onChange={(e) => setForm({ ...form, email: e.target.value })}
+                        onChange={(e) => {
+                          setForm({ ...form, email: e.target.value });
+                          setFieldErrors((prev) => ({ ...prev, email: undefined }));
+                        }}
                         placeholder="nama@email.com"
-                        className="w-full rounded-xl border border-gray-200 px-3 py-2 text-xs"
+                        className={`w-full rounded-xl border px-3 py-2 text-xs outline-none ${fieldErrors.email ? "border-rose-400 bg-rose-50/30 focus:ring-2 focus:ring-rose-200" : "border-gray-200 focus:border-[#1B5E3A]"}`}
                       />
+                      {fieldErrors.email && (
+                        <p className="mt-1 text-[11px] font-medium text-rose-600">{fieldErrors.email}</p>
+                      )}
                     </div>
                   </div>
 
                   <div className="rounded-xl border border-[#1B5E3A]/15 bg-[#F6F7F5] px-3.5 py-3 text-[11px] text-gray-600">
-                    Pengguna akan menerima email undangan berisi tautan aktivasi (berlaku 14 hari) untuk mengisi biodata lengkap dan membuat kata sandi secara mandiri.
+                    Akun pengguna akan langsung aktif dan dapat masuk menggunakan email terdaftar serta kata sandi bawaan (sipkl12345).
                   </div>
                 </>
               ) : (
                 <>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
-                      <label className="mb-1 block font-semibold text-gray-700">Role Akun</label>
+                      <label className="mb-1 block font-semibold text-gray-700">Peran Akun</label>
                       <SelectField
                         value={form.role}
                         disabled
@@ -1846,21 +1883,31 @@ export default function AdminAkun() {
                       <label className="mb-1 block font-semibold text-gray-700">Nama Lengkap *</label>
                       <input
                         type="text"
-                        required
                         value={form.name}
-                        onChange={(e) => setForm({ ...form, name: e.target.value })}
-                        className="w-full rounded-xl border border-gray-200 px-3 py-2 text-xs"
+                        onChange={(e) => {
+                          setForm({ ...form, name: e.target.value });
+                          setFieldErrors((prev) => ({ ...prev, name: undefined }));
+                        }}
+                        className={`w-full rounded-xl border px-3 py-2 text-xs outline-none ${fieldErrors.name ? "border-rose-400 bg-rose-50/30 focus:ring-2 focus:ring-rose-200" : "border-gray-200 focus:border-[#1B5E3A]"}`}
                       />
+                      {fieldErrors.name && (
+                        <p className="mt-1 text-[11px] font-medium text-rose-600">{fieldErrors.name}</p>
+                      )}
                     </div>
                     <div>
                       <label className="mb-1 block font-semibold text-gray-700">Email Login *</label>
                       <input
                         type="email"
-                        required
                         value={form.email}
-                        onChange={(e) => setForm({ ...form, email: e.target.value })}
-                        className="w-full rounded-xl border border-gray-200 px-3 py-2 text-xs"
+                        onChange={(e) => {
+                          setForm({ ...form, email: e.target.value });
+                          setFieldErrors((prev) => ({ ...prev, email: undefined }));
+                        }}
+                        className={`w-full rounded-xl border px-3 py-2 text-xs outline-none ${fieldErrors.email ? "border-rose-400 bg-rose-50/30 focus:ring-2 focus:ring-rose-200" : "border-gray-200 focus:border-[#1B5E3A]"}`}
                       />
+                      {fieldErrors.email && (
+                        <p className="mt-1 text-[11px] font-medium text-rose-600">{fieldErrors.email}</p>
+                      )}
                     </div>
                   </div>
 
@@ -2067,16 +2114,22 @@ export default function AdminAkun() {
                     </span>
                     <span
                       className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                        detailRelations.user.is_active
+                        detailRelations.user.isUnactivated
+                          ? "bg-amber-50 text-amber-700"
+                          : detailRelations.user.is_active
                           ? "bg-[#1B5E3A]/10 text-[#1B5E3A]"
                           : "bg-rose-50 text-rose-700"
                       }`}
                     >
-                      {detailRelations.user.is_active ? "Aktif" : "Nonaktif"}
+                      {detailRelations.user.isUnactivated
+                        ? "Belum Aktivasi"
+                        : detailRelations.user.is_active
+                        ? "Aktif"
+                        : "Nonaktif"}
                     </span>
                   </div>
                   <p className="mt-0.5 text-xs text-gray-500">{detailRelations.user.email}</p>
-                  {(() => {
+                  {!detailRelations.user.isUnactivated && (() => {
                     const u = detailRelations.user;
                     const metaLine =
                       u.role === "admin"
@@ -2101,6 +2154,24 @@ export default function AdminAkun() {
             </div>
 
             <div className="mt-4 space-y-4 text-xs">
+              {detailRelations.user.isUnactivated ? (
+                <>
+                  <div className="grid grid-cols-1 gap-2.5 rounded-xl border border-gray-200/80 bg-white p-3.5 sm:grid-cols-2">
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Nama Lengkap</p>
+                      <p className="mt-0.5 font-semibold text-gray-800">{detailRelations.user.name || "-"}</p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Email</p>
+                      <p className="mt-0.5 break-all font-semibold text-gray-800">{detailRelations.user.email || "-"}</p>
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-amber-200/80 bg-amber-50/70 px-4 py-3 text-amber-800">
+                    Akun ini <strong>belum aktivasi</strong> karena pengguna belum melengkapi data profil yang diperlukan.
+                  </div>
+                </>
+              ) : (
+              <>
               {/* Biodata & Kontak Lengkap */}
               <div className="grid grid-cols-1 gap-2.5 rounded-xl border border-gray-200/80 bg-white p-3.5 sm:grid-cols-2">
                 <div>
@@ -2188,6 +2259,106 @@ export default function AdminAkun() {
                 </div>
               )}
 
+              {detailRelations.user.role === "guru" && (() => {
+                const guidedList = detailRelations.activeGuided || [];
+                const groupedByCompany = guidedList.reduce((acc, item) => {
+                  const compId = item.company?.id || `unknown-${item.perusahaan_id || 0}`;
+                  if (!acc[compId]) {
+                    acc[compId] = {
+                      company: item.company || { nama: "Mitra Industri" },
+                      mentors: item.companyMentors || [],
+                      items: [],
+                    };
+                  }
+                  acc[compId].items.push(item);
+                  return acc;
+                }, {});
+                const companyGroups = Object.values(groupedByCompany);
+
+                return (
+                  <div className="rounded-xl border border-gray-200/80 bg-[#F6F7F5] p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-gray-500">
+                        Rincian DUDI &amp; Siswa Bimbingan
+                      </p>
+                      <div className="flex items-center gap-1.5">
+                        <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-gray-700 border border-gray-200/80">
+                          {companyGroups.length} DUDI
+                        </span>
+                        <span className="rounded-full bg-[#1B5E3A]/10 px-2.5 py-0.5 text-[11px] font-bold text-[#1B5E3A]">
+                          {guidedList.length} Siswa Aktif
+                        </span>
+                      </div>
+                    </div>
+
+                    {companyGroups.length === 0 ? (
+                      <p className="font-semibold text-amber-600">
+                        Guru ini belum memiliki siswa bimbingan PKL yang aktif.
+                      </p>
+                    ) : (
+                      <div className="max-h-60 space-y-2.5 overflow-y-auto pr-1">
+                        {companyGroups.map((grp, idx) => (
+                          <div
+                            key={grp.company?.id || idx}
+                            className="rounded-xl border border-gray-200/80 bg-white p-3 space-y-2"
+                          >
+                            <div className="flex items-start justify-between gap-2 border-b border-gray-100 pb-2">
+                              <div>
+                                <p className="text-xs font-bold text-[#111827]">
+                                  {grp.company?.nama || "Mitra Industri"}
+                                </p>
+                                <p className="text-[11px] text-gray-400">
+                                  {[
+                                    grp.company?.wilayah,
+                                    grp.mentors.length > 0
+                                      ? `Mentor: ${grp.mentors.map((m) => m.name).join(", ")}`
+                                      : null,
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" · ") || "Mitra PKL Aktif"}
+                                </p>
+                              </div>
+                              <span className="shrink-0 rounded-md bg-gray-100 px-2 py-0.5 text-[10px] font-bold text-gray-600">
+                                {grp.items.length} siswa
+                              </span>
+                            </div>
+
+                            <div className="divide-y divide-gray-100">
+                              {grp.items.map((item) => (
+                                <div
+                                  key={item.id}
+                                  className="flex items-center justify-between gap-2 py-1.5 first:pt-0 last:pb-0"
+                                >
+                                  <div className="min-w-0">
+                                    <p className="truncate font-semibold text-gray-800">
+                                      {item.siswa?.name || `Siswa #${item.siswa_id}`}
+                                    </p>
+                                    <p className="truncate text-[11px] text-gray-400">
+                                      {[
+                                        item.siswa?.nisn ? `NISN ${item.siswa.nisn}` : null,
+                                        item.siswa?.kelas,
+                                        item.siswa?.jurusan,
+                                      ]
+                                        .filter(Boolean)
+                                        .join(" · ") || "Siswa PKL"}
+                                    </p>
+                                  </div>
+                                  <span className="shrink-0 text-[10px] font-medium text-gray-400">
+                                    {item.tanggal_mulai || "-"}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+
+              </>
+              )}
               <div className="flex flex-wrap items-center gap-2.5 border-t border-gray-100 pt-4">
                 <button
                   type="button"
@@ -2209,7 +2380,7 @@ export default function AdminAkun() {
                       className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 font-semibold text-amber-800 shadow-2xs transition-all duration-150 hover:-translate-y-0.5 hover:bg-amber-100 hover:shadow-xs active:translate-y-0 active:scale-95"
                     >
                       <KeyRound className="h-3.5 w-3.5" />
-                      Kirim Ulang Undangan
+                      Atur Ulang Kata Sandi
                     </button>
                     <button
                       type="button"

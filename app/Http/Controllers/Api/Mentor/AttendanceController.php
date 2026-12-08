@@ -17,7 +17,7 @@ class AttendanceController extends Controller
         $mentor = $user->mentor;
 
         if (!$mentor) {
-            return response()->json(['message' => 'Mentor profile not found'], 404);
+            return response()->json(['message' => 'Profil mentor industri tidak ditemukan.'], 404);
         }
 
         $query = AttendanceDay::query()
@@ -47,7 +47,7 @@ class AttendanceController extends Controller
         $mentor = $user->mentor;
 
         if (!$mentor) {
-            return response()->json(['message' => 'Mentor profile not found'], 404);
+            return response()->json(['message' => 'Profil mentor industri tidak ditemukan.'], 404);
         }
 
         $placement = Placement::where('id', $attendanceDay->placement_id)
@@ -76,7 +76,7 @@ class AttendanceController extends Controller
         ]);
 
         return response()->json([
-            'message' => 'Attendance review submitted',
+            'message' => 'Verifikasi presensi berhasil disimpan.',
             'data' => new AttendanceDayResource($attendanceDay->fresh()),
         ], 200);
     }
@@ -87,7 +87,7 @@ class AttendanceController extends Controller
         $mentor = $user->mentor;
 
         if (!$mentor) {
-            return response()->json(['message' => 'Mentor profile not found'], 404);
+            return response()->json(['message' => 'Profil mentor industri tidak ditemukan.'], 404);
         }
 
         $request->validate([
@@ -123,7 +123,7 @@ class AttendanceController extends Controller
         }
 
         return response()->json([
-            'message' => "{$count} attendance records validated",
+            'message' => "{$count} data presensi berhasil divalidasi.",
             'validated_count' => $count,
         ], 200);
     }
@@ -134,7 +134,7 @@ class AttendanceController extends Controller
         $mentor = $user->mentor;
 
         if (!$mentor) {
-            return response()->json(['message' => 'Mentor profile not found'], 404);
+            return response()->json(['message' => 'Profil mentor industri tidak ditemukan.'], 404);
         }
 
         $placement = Placement::where('id', $attendanceDay->placement_id)
@@ -166,7 +166,7 @@ class AttendanceController extends Controller
         $attendanceDay->update($data);
 
         return response()->json([
-            'message' => 'Attendance corrected',
+            'message' => 'Koreksi presensi berhasil disimpan.',
             'data' => new AttendanceDayResource($attendanceDay->fresh()),
         ], 200);
     }

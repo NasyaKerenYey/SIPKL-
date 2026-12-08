@@ -272,7 +272,7 @@ export default function MentorDashboard() {
               to="/mentor/profil"
               className="w-fit shrink-0 rounded-xl bg-amber-600 px-3.5 py-2 text-[11px] font-bold text-white transition-colors hover:bg-amber-700"
             >
-              Ganti Password
+              Ganti Kata Sandi
             </Link>
           </div>
         )}

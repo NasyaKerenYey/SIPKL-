@@ -6,7 +6,6 @@ use App\Http\Controllers\Api\BaseController;
 use App\Http\Requests\StoreUserRequest;
 use App\Http\Requests\UpdateUserRequest;
 use App\Http\Resources\UserResource;
-use App\Mail\AccountActivationMail;
 use App\Models\Admin;
 use App\Models\Guru;
 use App\Models\Mentor;
@@ -58,8 +57,6 @@ class UserController extends BaseController
     public function store(StoreUserRequest $request)
     {
         $data = $request->validated();
-        $activationCode = $this->generateActivationCode();
-        $expiresAt = now()->addDays(14);
         $sekolahId = $this->userSchoolId($request) ?? Sekolah::query()->value('id');
 
         if (!$sekolahId && in_array($data['role'], ['admin', 'siswa', 'guru'], true)) {
@@ -74,17 +71,17 @@ class UserController extends BaseController
             $companyName = Perusahaan::where('id', $data['perusahaan_id'])->value('nama');
         }
 
-        $user = DB::transaction(function () use ($data, $activationCode, $expiresAt, $sekolahId, $request) {
+        $user = DB::transaction(function () use ($data, $sekolahId, $request) {
             $user = User::create([
                 'name' => $data['name'],
                 'email' => strtolower(trim($data['email'])),
-                'password' => Hash::make(Str::random(32)),
+                'password' => Hash::make('sipkl12345'),
                 'role' => $data['role'],
                 'is_active' => $data['is_active'] ?? true,
-                'must_change_password' => true,
-                'activation_code_hash' => Hash::make($activationCode),
-                'activation_expires_at' => $expiresAt,
-                'activated_at' => null,
+                'must_change_password' => false,
+                'activation_code_hash' => null,
+                'activation_expires_at' => null,
+                'activated_at' => now(),
             ]);
 
             if ($data['role'] === 'siswa') {
@@ -123,6 +120,11 @@ class UserController extends BaseController
                     'jabatan' => $data['jabatan'] ?? 'PIC / Pembimbing Industri',
                     'no_telp' => $data['no_telp'] ?? null,
                 ]);
+                if (!empty($data['perusahaan_id'])) {
+                    Perusahaan::where('id', $data['perusahaan_id'])->update([
+                        'email' => $user->email,
+                    ]);
+                }
             }
 
             AuditLogger::record(
@@ -138,42 +140,32 @@ class UserController extends BaseController
             return $user;
         });
 
-        $activationUrl = $this->buildActivationUrl($user->email, $activationCode);
-        $mailSent = $this->sendActivationEmail($user, $activationUrl, $activationCode, $expiresAt, $companyName);
-
         return $this->successResponse([
             'user' => new UserResource($user->load('siswa', 'guru', 'mentor.perusahaan', 'admin')),
-            'activation_url' => $activationUrl,
-            'activation_code' => $activationCode,
-            'activation_expires_at' => $expiresAt->toIso8601String(),
-            'mail_sent' => $mailSent,
-        ], 'Undangan aktivasi akun berhasil dibuat dan dikirim ke email pengguna.', 201);
+        ], 'Akun pengguna berhasil dibuat dan langsung aktif.', 201);
     }
 
     public function resendActivation(Request $request, User $user)
     {
         if ($user->role === 'admin' && $user->id === $request->user()?->id) {
-            return $this->errorResponse('Anda tidak perlu mengirim undangan aktivasi ke akun Anda sendiri.', 403);
+            return $this->errorResponse('Gunakan menu Profil untuk mengubah kata sandi akun Anda sendiri.', 403);
         }
 
-        $activationCode = $this->generateActivationCode();
-        $expiresAt = now()->addDays(14);
-
-        DB::transaction(function () use ($user, $activationCode, $expiresAt, $request) {
+        DB::transaction(function () use ($user, $request) {
             $user->update([
-                'password' => Hash::make(Str::random(32)),
-                'must_change_password' => true,
-                'activation_code_hash' => Hash::make($activationCode),
-                'activation_expires_at' => $expiresAt,
-                'activated_at' => null,
+                'password' => Hash::make('sipkl12345'),
+                'must_change_password' => false,
+                'activation_code_hash' => null,
+                'activation_expires_at' => null,
+                'activated_at' => $user->activated_at ?? now(),
             ]);
 
             $user->tokens()->delete();
 
             AuditLogger::record(
                 $request->user(),
-                'user.activation_resent',
-                "Mengirim ulang tautan aktivasi 14 hari untuk {$user->name} ({$user->email}).",
+                'user.password_reset',
+                "Mengatur ulang kata sandi akun {$user->name} ({$user->email}) ke kata sandi bawaan.",
                 $user,
                 "{$user->name} <{$user->email}>",
                 ['role' => $user->role],
@@ -182,17 +174,10 @@ class UserController extends BaseController
         });
 
         $user->load('siswa', 'guru', 'mentor.perusahaan', 'admin');
-        $companyName = $user->mentor?->perusahaan?->nama;
-        $activationUrl = $this->buildActivationUrl($user->email, $activationCode);
-        $mailSent = $this->sendActivationEmail($user, $activationUrl, $activationCode, $expiresAt, $companyName);
 
         return $this->successResponse([
             'user' => new UserResource($user),
-            'activation_url' => $activationUrl,
-            'activation_code' => $activationCode,
-            'activation_expires_at' => $expiresAt->toIso8601String(),
-            'mail_sent' => $mailSent,
-        ], 'Tautan aktivasi baru berhasil diterbitkan dan dikirim ke email pengguna.');
+        ], 'Kata sandi akun berhasil diatur ulang ke kata sandi bawaan (sipkl12345).');
     }
 
     public function importSiswaCsv(Request $request)
@@ -271,19 +256,17 @@ class UserController extends BaseController
                 continue;
             }
 
-            $activationCode = $this->generateActivationCode();
-
-            $createdUser = DB::transaction(function () use ($candidate, $sekolahId, $activationCode, $expiresAt) {
+            $createdUser = DB::transaction(function () use ($candidate, $sekolahId) {
                 $user = User::create([
                     'name' => $candidate['name'],
                     'email' => $candidate['email'],
-                    'password' => Hash::make(Str::random(32)),
+                    'password' => Hash::make('sipkl12345'),
                     'role' => 'siswa',
                     'is_active' => true,
-                    'must_change_password' => true,
-                    'activation_code_hash' => Hash::make($activationCode),
-                    'activation_expires_at' => $expiresAt,
-                    'activated_at' => null,
+                    'must_change_password' => false,
+                    'activation_code_hash' => null,
+                    'activation_expires_at' => null,
+                    'activated_at' => now(),
                 ]);
 
                 Siswa::create([
@@ -299,9 +282,6 @@ class UserController extends BaseController
                 return $user;
             });
 
-            $activationUrl = $this->buildActivationUrl($createdUser->email, $activationCode);
-            $mailSent = $this->sendActivationEmail($createdUser, $activationUrl, $activationCode, $expiresAt);
-
             $created[] = [
                 'row' => $rowNumber,
                 'name' => $candidate['name'],
@@ -309,10 +289,6 @@ class UserController extends BaseController
                 'email' => $candidate['email'],
                 'kelas' => $candidate['kelas'],
                 'jurusan' => $candidate['jurusan'],
-                'activation_url' => $activationUrl,
-                'activation_code' => $activationCode,
-                'activation_expires_at' => $expiresAt->toIso8601String(),
-                'mail_sent' => $mailSent,
             ];
         }
 
@@ -320,7 +296,7 @@ class UserController extends BaseController
             AuditLogger::record(
                 $request->user(),
                 'siswa.csv_imported',
-                'Mengimpor ' . count($created) . ' akun siswa baru via CSV dan mengirim email undangan aktivasi.',
+                'Mengimpor ' . count($created) . ' akun siswa baru via CSV.',
                 null,
                 'Impor CSV Siswa',
                 ['created_count' => count($created), 'failed_count' => count($errors)],
@@ -377,6 +353,12 @@ class UserController extends BaseController
                 $mentorFields = array_intersect_key($data, array_flip(['perusahaan_id', 'nomor_surat_balasan', 'jabatan', 'no_telp']));
                 if (!empty($mentorFields)) {
                     $user->mentor->update($mentorFields);
+                }
+                $targetPerusahaanId = $mentorFields['perusahaan_id'] ?? $user->mentor->perusahaan_id;
+                if ($targetPerusahaanId && isset($userFields['email'])) {
+                    Perusahaan::where('id', $targetPerusahaanId)->update([
+                        'email' => $userFields['email'],
+                    ]);
                 }
             } elseif ($user->role === 'admin') {
                 $adminFields = array_intersect_key($data, array_flip(['jabatan', 'no_telp']));
@@ -484,37 +466,5 @@ class UserController extends BaseController
             new UserResource($user->fresh()->load('siswa', 'guru', 'mentor.perusahaan', 'admin')),
             'Foto profil pengguna berhasil diperbarui.'
         );
-    }
-
-    private function generateActivationCode(): string
-    {
-        $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-        $suffix = '';
-        for ($i = 0; $i < 8; $i++) {
-            $suffix .= $alphabet[random_int(0, strlen($alphabet) - 1)];
-        }
-        return 'SIPKL-' . $suffix;
-    }
-
-    private function buildActivationUrl(string $email, string $code): string
-    {
-        return url('/aktivasi') . '?email=' . urlencode($email) . '&token=' . urlencode($code);
-    }
-
-    private function sendActivationEmail(User $user, string $url, string $code, $expiresAt, ?string $companyName = null): bool
-    {
-        try {
-            Mail::to($user->email)->send(new AccountActivationMail(
-                $user,
-                $url,
-                $code,
-                $expiresAt->timezone('Asia/Jakarta')->format('d M Y H:i') . ' WIB',
-                $companyName
-            ));
-            return true;
-        } catch (\Throwable $e) {
-            Log::warning('Gagal mengirim email aktivasi pengguna: ' . $e->getMessage(), ['email' => $user->email]);
-            return false;
-        }
     }
 }

@@ -14,7 +14,7 @@ class PlacementController extends Controller
         $guru = $request->user()->guru;
 
         if (!$guru) {
-            return response()->json(['message' => 'Teacher profile not found'], 404);
+            return response()->json(['message' => 'Profil guru pembimbing tidak ditemukan.'], 404);
         }
 
         $placements = Placement::where('teacher_id', $guru->id)

@@ -184,7 +184,7 @@ export default function AdminDashboard() {
   const actionItems = [
     {
       icon: Users,
-      title: "2 akun pakai password sementara",
+      title: "2 akun pakai kata sandi sementara",
       subtitle: "Verifikasi login siswa",
       href: "/admin/akun",
     },

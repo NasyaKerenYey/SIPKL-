@@ -13,14 +13,14 @@ class EnsureUserHasRole
         if (!$request->user()) {
             return response()->json([
                 'success' => false,
-                'message' => 'Unauthenticated'
+                'message' => 'Sesi Anda belum terautentikasi. Silakan masuk terlebih dahulu.'
             ], 401);
         }
 
         if (!in_array($request->user()->role, $roles)) {
             return response()->json([
                 'success' => false,
-                'message' => 'Forbidden'
+                'message' => 'Anda tidak memiliki hak akses ke halaman atau fitur ini.'
             ], 403);
         }
 

@@ -55,7 +55,7 @@ class AssessmentController extends BaseController
         $sekolahId = $this->userSchoolId($request);
 
         if ($sekolahId && $placement->pklPeriod->sekolah_id !== (int) $sekolahId) {
-            return $this->errorResponse('Placement not found.', 404);
+            return $this->errorResponse('Data penempatan siswa tidak ditemukan.', 404);
         }
 
         $existing = Assessment::where('placement_id', $placement->id)
@@ -63,7 +63,7 @@ class AssessmentController extends BaseController
             ->first();
 
         if ($existing) {
-            return $this->errorResponse('Assessment already exists for this placement.', 409);
+            return $this->errorResponse('Data penilaian untuk penempatan ini sudah tersedia.', 409);
         }
 
         $assessment = $this->assessmentService->getOrCreateForPlacement(
@@ -84,7 +84,7 @@ class AssessmentController extends BaseController
         $assessment->load(['placement.pklPeriod', 'placement.siswa.user', 'placement.perusahaan', 'scheme', 'scores.evaluator', 'finalizer', 'finalizations.actor']);
 
         if ($sekolahId && $assessment->placement->pklPeriod->sekolah_id !== (int) $sekolahId) {
-            return $this->errorResponse('Assessment not found.', 404);
+            return $this->errorResponse('Data penilaian tidak ditemukan.', 404);
         }
 
         return $this->successResponse(new AssessmentResource($assessment));
@@ -96,7 +96,7 @@ class AssessmentController extends BaseController
         $placement->load(['pklPeriod', 'siswa.user', 'perusahaan']);
 
         if ($sekolahId && $placement->pklPeriod->sekolah_id !== (int) $sekolahId) {
-            return $this->errorResponse('Placement not found.', 404);
+            return $this->errorResponse('Data penempatan siswa tidak ditemukan.', 404);
         }
 
         $assessment = $this->assessmentService->emergencyFinalize(
@@ -129,7 +129,7 @@ class AssessmentController extends BaseController
         $assessment->load(['placement.pklPeriod', 'placement.siswa.user']);
 
         if ($sekolahId && $assessment->placement->pklPeriod->sekolah_id !== (int) $sekolahId) {
-            return $this->errorResponse('Assessment not found.', 404);
+            return $this->errorResponse('Data penilaian tidak ditemukan.', 404);
         }
 
         $released = $this->assessmentService->release($assessment);

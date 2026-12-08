@@ -670,7 +670,7 @@ export default function AdminPeriode() {
                   className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-xs font-semibold text-gray-700 transition hover:bg-gray-50"
                 >
                   <Pencil className="h-3.5 w-3.5 text-gray-500" />
-                  <span>Edit periode</span>
+                  <span>Ubah periode</span>
                 </button>
 
                 {/* Desktop overflow menu */}
@@ -1053,7 +1053,7 @@ export default function AdminPeriode() {
                                   className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 font-semibold text-gray-700 hover:bg-gray-50"
                                 >
                                   <Pencil className="h-3.5 w-3.5 text-gray-500" />
-                                  <span>Edit Periode & Tahapan</span>
+                                  <span>Ubah Periode & Tahapan</span>
                                 </button>
                                 <button
                                   type="button"

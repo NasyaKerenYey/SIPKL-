@@ -376,7 +376,7 @@ export function resetMentorDb() {
 }
 
 /* ============================== AKUN MENTOR ============================== */
-// Mentor TIDAK mendaftar sendiri: akun dibuat admin, password sementara wajib diganti saat login pertama.
+// Mentor TIDAK mendaftar sendiri: akun dibuat admin, kata sandi sementara wajib diganti saat login pertama.
 
 export function mentorLogin(email, password) {
   const m = db().mentors.find(
@@ -465,9 +465,9 @@ export async function updateMentorFoto(mentorId, dataUrl) {
 export async function ubahPasswordMentor(mentorId, passwordLama, passwordBaru) {
   if (isDbMentor(mentorId)) {
     if (String(passwordBaru ?? "").length < 8)
-      return { ok: false, reason: "short", message: "Password baru minimal 8 karakter." };
+      return { ok: false, reason: "short", message: "Kata sandi baru minimal 8 karakter." };
     if (passwordBaru === passwordLama)
-      return { ok: false, reason: "same", message: "Password baru tidak boleh sama dengan password lama." };
+      return { ok: false, reason: "same", message: "Kata sandi baru tidak boleh sama dengan kata sandi lama." };
     const res = await api("/api/v1/change-password", {
       method: "POST",
       body: {

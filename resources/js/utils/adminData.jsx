@@ -220,7 +220,7 @@ function buildSystemWarnings(state) {
     warnings.push({
       id: "warn-pwd",
       tingkat: "sedang",
-      judul: `${tempPwdUsers.length} Akun Masih Menggunakan Password Sementara`,
+      judul: `${tempPwdUsers.length} Akun Masih Menggunakan Kata Sandi Sementara`,
       deskripsi: `${tempPwdUsers
         .slice(0, 2)
         .map((u) => u.name)

@@ -543,9 +543,9 @@ export default function GuruProfil() {
                 {tab === "siswa" && <TabSiswa daftar={aktif} />}
                 {tab === "keamanan" && (
                   <div className="grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_260px]">
-                    <div className="max-w-sm"><GantiPasswordForm onDone={() => show("Password berhasil diganti.")} /></div>
+                    <div className="max-w-sm"><GantiPasswordForm onDone={() => show("Kata sandi berhasil diganti.")} /></div>
                     <div className="rounded-2xl bg-slate-50 p-4">
-                      <p className="flex items-center gap-2 text-xs font-bold text-slate-700"><ShieldCheck className="h-4 w-4 text-emerald-700" /> Tips password aman</p>
+                      <p className="flex items-center gap-2 text-xs font-bold text-slate-700"><ShieldCheck className="h-4 w-4 text-emerald-700" /> Tips kata sandi aman</p>
                       <ul className="mt-2 list-disc space-y-1 pl-4 text-xs font-medium text-slate-500">
                         <li>Minimal 8 karakter</li>
                         <li>Gabungkan huruf dan angka</li>

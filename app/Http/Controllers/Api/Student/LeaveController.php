@@ -25,7 +25,7 @@ class LeaveController extends Controller
         $siswa = $request->user()->siswa;
 
         if (!$siswa) {
-            return response()->json(['message' => 'Student profile not found'], 404);
+            return response()->json(['message' => 'Profil siswa tidak ditemukan.'], 404);
         }
 
         $query = LeaveRequest::whereHas('placement', function ($q) use ($siswa) {
@@ -63,7 +63,7 @@ class LeaveController extends Controller
         $siswa = $user->siswa;
 
         if (!$siswa) {
-            return response()->json(['message' => 'Student profile not found'], 404);
+            return response()->json(['message' => 'Profil siswa tidak ditemukan.'], 404);
         }
 
         $activePlacement = Placement::with('pklPeriod')
@@ -72,7 +72,7 @@ class LeaveController extends Controller
             ->first();
 
         if (!$activePlacement) {
-            return response()->json(['message' => 'No active placement found'], 404);
+            return response()->json(['message' => 'Anda belum memiliki penempatan PKL yang aktif.'], 404);
         }
 
         $created = $this->leaveService->submitLeaveRequest(
@@ -100,7 +100,7 @@ class LeaveController extends Controller
         $siswa = $request->user()->siswa;
 
         if (!$siswa) {
-            return response()->json(['message' => 'Student profile not found'], 404);
+            return response()->json(['message' => 'Profil siswa tidak ditemukan.'], 404);
         }
 
         $leaveRequest->load(['placement', 'evidence', 'decisionBy']);
@@ -119,7 +119,7 @@ class LeaveController extends Controller
         $siswa = $request->user()->siswa;
 
         if (!$siswa) {
-            return response()->json(['message' => 'Student profile not found'], 404);
+            return response()->json(['message' => 'Profil siswa tidak ditemukan.'], 404);
         }
 
         $leaveRequest->load('placement');
@@ -140,7 +140,7 @@ class LeaveController extends Controller
         $siswa = $request->user()->siswa;
 
         if (!$siswa) {
-            return response()->json(['message' => 'Student profile not found'], 404);
+            return response()->json(['message' => 'Profil siswa tidak ditemukan.'], 404);
         }
 
         $query = EarlyLeaveRequest::whereHas('placement', function ($q) use ($siswa) {
@@ -161,7 +161,7 @@ class LeaveController extends Controller
         $siswa = $request->user()->siswa;
 
         if (!$siswa) {
-            return response()->json(['message' => 'Student profile not found'], 404);
+            return response()->json(['message' => 'Profil siswa tidak ditemukan.'], 404);
         }
 
         $activePlacement = Placement::where('siswa_id', $siswa->id)
@@ -169,7 +169,7 @@ class LeaveController extends Controller
             ->first();
 
         if (!$activePlacement) {
-            return response()->json(['message' => 'No active placement found'], 404);
+            return response()->json(['message' => 'Anda belum memiliki penempatan PKL yang aktif.'], 404);
         }
 
         if ($attendanceDay->placement_id !== $activePlacement->id) {
@@ -192,7 +192,7 @@ class LeaveController extends Controller
         $siswa = $request->user()->siswa;
 
         if (!$siswa) {
-            return response()->json(['message' => 'Student profile not found'], 404);
+            return response()->json(['message' => 'Profil siswa tidak ditemukan.'], 404);
         }
 
         $earlyLeaveRequest->load('placement');

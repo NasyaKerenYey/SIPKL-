@@ -18,7 +18,7 @@ class ProjectController extends Controller
         $siswa = $user->siswa;
 
         if (!$siswa) {
-            return response()->json(['message' => 'Student profile not found'], 404);
+            return response()->json(['message' => 'Profil siswa tidak ditemukan.'], 404);
         }
 
         $activePlacement = Placement::where('siswa_id', $siswa->id)
@@ -26,7 +26,7 @@ class ProjectController extends Controller
             ->first();
 
         if (!$activePlacement) {
-            return response()->json(['message' => 'No active placement found'], 404);
+            return response()->json(['message' => 'Anda belum memiliki penempatan PKL yang aktif.'], 404);
         }
 
         $projects = Project::where('placement_id', $activePlacement->id)
@@ -43,7 +43,7 @@ class ProjectController extends Controller
         $siswa = $user->siswa;
 
         if (!$siswa) {
-            return response()->json(['message' => 'Student profile not found'], 404);
+            return response()->json(['message' => 'Profil siswa tidak ditemukan.'], 404);
         }
 
         $activePlacement = Placement::where('siswa_id', $siswa->id)
@@ -51,7 +51,7 @@ class ProjectController extends Controller
             ->first();
 
         if (!$activePlacement) {
-            return response()->json(['message' => 'No active placement found'], 404);
+            return response()->json(['message' => 'Anda belum memiliki penempatan PKL yang aktif.'], 404);
         }
 
         $project = Project::create([
@@ -75,7 +75,7 @@ class ProjectController extends Controller
         $siswa = $user->siswa;
 
         if (!$siswa) {
-            return response()->json(['message' => 'Student profile not found'], 404);
+            return response()->json(['message' => 'Profil siswa tidak ditemukan.'], 404);
         }
 
         $project->load(['placement', 'createdBy', 'updates.author', 'updates.evidence']);
@@ -95,7 +95,7 @@ class ProjectController extends Controller
         $siswa = $user->siswa;
 
         if (!$siswa) {
-            return response()->json(['message' => 'Student profile not found'], 404);
+            return response()->json(['message' => 'Profil siswa tidak ditemukan.'], 404);
         }
 
         $project->load('placement');
@@ -107,7 +107,7 @@ class ProjectController extends Controller
         $data = $request->validated();
 
         if ($project->status === 'archived') {
-            return response()->json(['message' => 'Cannot modify archived project'], 409);
+            return response()->json(['message' => 'Proyek yang sudah diarsipkan tidak dapat diubah.'], 409);
         }
 
         $project->update($data);

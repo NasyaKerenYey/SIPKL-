@@ -14,7 +14,7 @@ class PlacementController extends Controller
         $mentor = $request->user()->mentor;
 
         if (!$mentor) {
-            return response()->json(['message' => 'Mentor profile not found'], 404);
+            return response()->json(['message' => 'Profil mentor industri tidak ditemukan.'], 404);
         }
 
         $placements = Placement::where('mentor_id', $mentor->id)

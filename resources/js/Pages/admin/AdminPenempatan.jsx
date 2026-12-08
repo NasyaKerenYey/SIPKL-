@@ -610,7 +610,7 @@ export default function AdminPenempatan() {
             } else if (!createError) {
               setCreateError(
                 res?.data?.message ||
-                  `Gagal menempatkan ${siswa.name} (HTTP ${res?.status || "Offline"}).`
+                  `Gagal menempatkan ${siswa.name} (HTTP ${res?.status || "Terputus"}).`
               );
             }
           }

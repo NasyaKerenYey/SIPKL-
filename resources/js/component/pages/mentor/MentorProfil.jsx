@@ -290,24 +290,24 @@ export default function MentorProfil() {
   const submitPassword = async (e) => {
     e.preventDefault();
     const er = {};
-    if (!pw.old) er.old = "Password lama wajib diisi.";
+    if (!pw.old) er.old = "Kata sandi lama wajib diisi.";
     if (pw.next.length < 8) er.next = "Minimal 8 karakter.";
     else if (pw.next === pw.old)
-      er.next = "Password baru tidak boleh sama dengan password lama.";
-    if (pw.confirm !== pw.next) er.confirm = "Konfirmasi password tidak cocok.";
+      er.next = "Kata sandi baru tidak boleh sama dengan kata sandi lama.";
+    if (pw.confirm !== pw.next) er.confirm = "Konfirmasi kata sandi tidak cocok.";
     setPwErrors(er);
     if (Object.keys(er).some((k) => er[k])) return;
 
     const res = await ubahPasswordMentor(mentor.id, pw.old, pw.next);
     if (!res.ok) {
       if (res.reason === "wrong_old") {
-        setPwErrors({ old: res.message || "Password lama tidak sesuai." });
-        return showToast(res.message || "Password lama tidak sesuai.", "error");
+        setPwErrors({ old: res.message || "Kata sandi lama tidak sesuai." });
+        return showToast(res.message || "Kata sandi lama tidak sesuai.", "error");
       }
       if (res.reason === "short") {
         setPwErrors({ next: res.message || "Minimal 8 karakter." });
         return showToast(
-          res.message || "Password baru minimal 8 karakter.",
+          res.message || "Kata sandi baru minimal 8 karakter.",
           "error"
         );
       }
@@ -315,10 +315,10 @@ export default function MentorProfil() {
         setPwErrors({
           next:
             res.message ||
-            "Password baru tidak boleh sama dengan password lama.",
+            "Kata sandi baru tidak boleh sama dengan kata sandi lama.",
         });
         return showToast(
-          res.message || "Password baru tidak boleh sama dengan password lama.",
+          res.message || "Kata sandi baru tidak boleh sama dengan kata sandi lama.",
           "error"
         );
       }
@@ -327,7 +327,7 @@ export default function MentorProfil() {
 
     setPw({ old: "", next: "", confirm: "" });
     setShowPw({ old: false, next: false, confirm: false });
-    showToast("Password berhasil diubah.");
+    showToast("Kata sandi berhasil diubah.");
   };
 
   const penempatanAktif = useMemo(
@@ -842,7 +842,7 @@ export default function MentorProfil() {
                       className="max-w-sm space-y-3.5"
                       noValidate
                     >
-                      <Field label="Password Lama" error={pwErrors.old}>
+                      <Field label="Kata Sandi Lama" error={pwErrors.old}>
                         <PasswordInput
                           value={pw.old}
                           onChange={updatePw("old")}
@@ -855,7 +855,7 @@ export default function MentorProfil() {
                         />
                       </Field>
 
-                      <Field label="Password Baru" error={pwErrors.next}>
+                      <Field label="Kata Sandi Baru" error={pwErrors.next}>
                         <PasswordInput
                           value={pw.next}
                           onChange={updatePw("next")}
@@ -889,7 +889,7 @@ export default function MentorProfil() {
                       </Field>
 
                       <Field
-                        label="Konfirmasi Password Baru"
+                        label="Konfirmasi Kata Sandi Baru"
                         error={pwErrors.confirm}
                       >
                         <PasswordInput
@@ -913,7 +913,7 @@ export default function MentorProfil() {
                       <div className="rounded-2xl bg-slate-50 p-4">
                         <p className="flex items-center gap-2 text-xs font-bold text-slate-700">
                           <ShieldCheck className="h-4 w-4 text-emerald-700" />
-                          Tips password aman
+                          Tips kata sandi aman
                         </p>
                         <ul className="mt-2 list-disc space-y-1 pl-4 text-xs font-medium text-slate-500">
                           <li>Minimal 8 karakter</li>

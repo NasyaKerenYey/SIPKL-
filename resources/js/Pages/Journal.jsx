@@ -3,6 +3,7 @@ import { usePage } from "@inertiajs/react";
 import { Editor } from "@tinymce/tinymce-react";
 import { PKL } from "../utils/profile";
 import useProfile from "../hooks/useProfile";
+import usePeriodStatus from "../hooks/usePeriodStatus";
 import { api } from "../utils/api";
 import { getToken } from "../utils/auth";
 import { fileToCompressedDataUrl } from "../utils/attendance";
@@ -915,7 +916,7 @@ function DetailModal({ item, isHarian, onClose, onEdit, onOpenGallery }) {
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#14472B] px-4 py-2 text-xs font-bold text-white hover:bg-[#0D3B22] cursor-pointer"
             >
               <Pencil className="h-3.5 w-3.5" />
-              <span>Edit Catatan</span>
+              <span>Ubah Catatan</span>
             </button>
           )}
           <button
@@ -968,6 +969,7 @@ function ConfirmDelete({ item, label, onConfirm, onCancel }) {
 function JurnalPage() {
   const { url } = usePage();
   const { profile } = useProfile();
+  const { isLocked: periodLocked, message: periodLockMessage } = usePeriodStatus();
 
   const [viewMode, setViewMode] = useState("harian"); // 'harian' | 'project'
   const [selectedMonth, setSelectedMonth] = useState("ALL");
@@ -1106,6 +1108,10 @@ function JurnalPage() {
   };
 
   const openEdit = (item) => {
+    if (periodLocked) {
+      showToast(periodLockMessage || "Periode PKL belum berjalan.", "error");
+      return;
+    }
     if (isLocked(item)) {
       showToast("Jurnal yang sudah disetujui tidak bisa diubah.", "error");
       return;
@@ -1243,11 +1249,23 @@ function JurnalPage() {
 
             <button
               type="button"
-              onClick={() => setFormState({})}
-              className="hidden sm:inline-flex shrink-0 items-center gap-2 rounded-xl bg-[#14472B] hover:bg-[#0D3B22] px-4 py-2.5 text-xs font-bold text-white shadow-xs transition-colors cursor-pointer"
+              disabled={periodLocked}
+              title={periodLocked ? periodLockMessage : undefined}
+              onClick={() => {
+                if (periodLocked) {
+                  showToast(periodLockMessage || "Periode PKL belum berjalan.", "error");
+                  return;
+                }
+                setFormState({});
+              }}
+              className={`hidden sm:inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold shadow-xs transition-colors ${
+                periodLocked
+                  ? "cursor-not-allowed border border-amber-200 bg-amber-50 text-amber-800"
+                  : "bg-[#14472B] hover:bg-[#0D3B22] text-white cursor-pointer"
+              }`}
             >
-              <Plus className="h-4 w-4" />
-              <span>{isHarian ? "Tulis jurnal" : "Tulis project"}</span>
+              {periodLocked ? <Lock className="h-4 w-4 text-amber-600" /> : <Plus className="h-4 w-4" />}
+              <span>{periodLocked ? "Terkunci (Pra-Periode)" : isHarian ? "Tulis jurnal" : "Tulis project"}</span>
             </button>
           </div>
         </div>
@@ -1256,7 +1274,7 @@ function JurnalPage() {
         <div className="flex flex-wrap items-center gap-2 border-b border-gray-100 bg-[#F9FAF9] px-5 py-2.5 sm:px-6">
           <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-gray-400 mr-0.5">
             <SlidersHorizontal className="h-3.5 w-3.5" />
-            <span>Filter</span>
+            <span>Saring</span>
           </span>
 
           <FilterSelect
@@ -1463,15 +1481,17 @@ function JurnalPage() {
       </section>
 
       {/* FLOATING ACTION BUTTON MOBILE (< 640px) */}
-      <button
-        type="button"
-        onClick={() => setFormState({})}
-        className="fixed bottom-20 right-5 w-14 h-14 bg-[#14472B] hover:bg-[#0D3B22] text-white rounded-full flex items-center justify-center shadow-lg transition-transform active:scale-95 z-30 cursor-pointer sm:hidden"
-        title={`Tambah ${label}`}
-        aria-label={`Tambah ${label}`}
-      >
-        <Plus className="w-6 h-6" />
-      </button>
+      {!periodLocked && (
+        <button
+          type="button"
+          onClick={() => setFormState({})}
+          className="fixed bottom-20 right-5 w-14 h-14 bg-[#14472B] hover:bg-[#0D3B22] text-white rounded-full flex items-center justify-center shadow-lg transition-transform active:scale-95 z-30 cursor-pointer sm:hidden"
+          title={`Tambah ${label}`}
+          aria-label={`Tambah ${label}`}
+        >
+          <Plus className="w-6 h-6" />
+        </button>
+      )}
 
       {/* MODAL FORM (TAMBAH / EDIT) */}
       {formState && (

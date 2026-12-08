@@ -13,7 +13,7 @@ class ReportController extends Controller
     {
         $mentor = $request->user()->mentor;
         if (!$mentor) {
-            return response()->json(['message' => 'Mentor profile not found'], 404);
+            return response()->json(['message' => 'Profil mentor industri tidak ditemukan.'], 404);
         }
 
         $reports = MentorReport::with(['placement.siswa', 'placement.perusahaan', 'placement.teacher', 'teacher', 'mentor'])
@@ -29,7 +29,7 @@ class ReportController extends Controller
     {
         $mentor = $request->user()->mentor;
         if (!$mentor) {
-            return response()->json(['message' => 'Mentor profile not found'], 404);
+            return response()->json(['message' => 'Profil mentor industri tidak ditemukan.'], 404);
         }
 
         $request->validate([

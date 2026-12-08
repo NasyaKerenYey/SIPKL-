@@ -70,7 +70,7 @@ class AssessmentSchemeController extends BaseController
         $assessmentScheme->load('period');
 
         if ($sekolahId && $assessmentScheme->period->sekolah_id !== (int) $sekolahId) {
-            return $this->errorResponse('Assessment scheme not found.', 404);
+            return $this->errorResponse('Skema penilaian tidak ditemukan.', 404);
         }
 
         return $this->successResponse(new AssessmentSchemeResource($assessmentScheme));
@@ -82,7 +82,7 @@ class AssessmentSchemeController extends BaseController
         $assessmentScheme->load('period');
 
         if ($sekolahId && $assessmentScheme->period->sekolah_id !== (int) $sekolahId) {
-            return $this->errorResponse('Assessment scheme not found.', 404);
+            return $this->errorResponse('Skema penilaian tidak ditemukan.', 404);
         }
 
         $hasFrozenAssessments = $assessmentScheme->assessments()

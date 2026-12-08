@@ -20,7 +20,7 @@ class JournalController extends Controller
         $mentor = $user->mentor;
 
         if (!$mentor) {
-            return response()->json(['message' => 'Mentor profile not found'], 404);
+            return response()->json(['message' => 'Profil mentor industri tidak ditemukan.'], 404);
         }
 
         $query = DailyJournal::query()
@@ -50,7 +50,7 @@ class JournalController extends Controller
         $mentor = $user->mentor;
 
         if (!$mentor) {
-            return response()->json(['message' => 'Mentor profile not found'], 404);
+            return response()->json(['message' => 'Profil mentor industri tidak ditemukan.'], 404);
         }
 
         $placement = Placement::where('id', $journal->placement_id)
@@ -63,7 +63,7 @@ class JournalController extends Controller
         }
 
         if ($journal->status === 'approved') {
-            return response()->json(['message' => 'Journal already approved'], 409);
+            return response()->json(['message' => 'Jurnal harian ini sudah disetujui sebelumnya.'], 409);
         }
 
         DB::transaction(function () use ($journal, $request, $user) {
@@ -82,7 +82,7 @@ class JournalController extends Controller
         });
 
         return response()->json([
-            'message' => 'Journal review submitted',
+            'message' => 'Tinjauan jurnal berhasil disimpan.',
             'data' => new DailyJournalResource($journal->fresh(['reviewer', 'reviews'])),
         ]);
     }
@@ -93,7 +93,7 @@ class JournalController extends Controller
         $mentor = $user->mentor;
 
         if (!$mentor) {
-            return response()->json(['message' => 'Mentor profile not found'], 404);
+            return response()->json(['message' => 'Profil mentor industri tidak ditemukan.'], 404);
         }
 
         $journals = DailyJournal::whereIn('id', $request->journal_ids)
@@ -110,7 +110,7 @@ class JournalController extends Controller
                     $results[] = [
                         'journal_id' => $journal->id,
                         'success' => false,
-                        'message' => 'Unauthorized or inactive placement',
+                        'message' => 'Penempatan siswa tidak aktif atau bukan bimbingan Anda.',
                     ];
                     $failureCount++;
                     continue;
@@ -120,7 +120,7 @@ class JournalController extends Controller
                     $results[] = [
                         'journal_id' => $journal->id,
                         'success' => false,
-                        'message' => 'Already approved',
+                        'message' => 'Sudah disetujui sebelumnya.',
                     ];
                     $failureCount++;
                     continue;
@@ -150,7 +150,7 @@ class JournalController extends Controller
                     $results[] = [
                         'journal_id' => $journal->id,
                         'success' => false,
-                        'message' => 'Review failed',
+                        'message' => 'Gagal memproses tinjauan jurnal.',
                     ];
                     $failureCount++;
                 }
@@ -158,7 +158,7 @@ class JournalController extends Controller
         });
 
         return response()->json([
-            'message' => "Bulk review completed: {$successCount} succeeded, {$failureCount} failed",
+            'message' => "Tinjauan massal selesai: {$successCount} berhasil, {$failureCount} gagal.",
             'data' => [
                 'results' => $results,
                 'summary' => [

@@ -38,7 +38,7 @@ export default function Absensi() {
             href="/dashboard"
             className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-gray-200 bg-white px-5 py-2.5 text-xs font-bold text-gray-700 hover:bg-gray-50 sm:w-auto"
           >
-            <span>Kembali ke Dashboard</span>
+            <span>Kembali ke Beranda</span>
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>

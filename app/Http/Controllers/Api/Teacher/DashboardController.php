@@ -18,7 +18,7 @@ class DashboardController extends Controller
         $guru = $user->guru;
 
         if (!$guru) {
-            return response()->json(['message' => 'Teacher profile not found'], 404);
+            return response()->json(['message' => 'Profil guru pembimbing tidak ditemukan.'], 404);
         }
 
         $placementQuery = Placement::where('teacher_id', $guru->id);

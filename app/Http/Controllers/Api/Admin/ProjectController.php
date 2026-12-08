@@ -42,7 +42,7 @@ class ProjectController extends BaseController
         $project->load(['placement.pklPeriod', 'placement.siswa.user', 'placement.perusahaan', 'placement.mentor.user', 'placement.teacher.user', 'createdBy', 'updates.author', 'updates.evidence']);
 
         if ($sekolahId && $project->placement->pklPeriod->sekolah_id !== (int) $sekolahId) {
-            return $this->errorResponse('Project not found.', 404);
+            return $this->errorResponse('Data proyek siswa tidak ditemukan.', 404);
         }
 
         return $this->successResponse(new ProjectResource($project));

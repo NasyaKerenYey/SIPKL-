@@ -21,7 +21,7 @@ class AssessmentController extends Controller
         $mentor = $request->user()->mentor;
 
         if (!$mentor) {
-            return response()->json(['message' => 'Mentor profile not found'], 404);
+            return response()->json(['message' => 'Profil mentor industri tidak ditemukan.'], 404);
         }
 
         $assessments = Assessment::whereHas('placement', function ($q) use ($mentor) {
@@ -39,7 +39,7 @@ class AssessmentController extends Controller
         $mentor = $request->user()->mentor;
 
         if (!$mentor) {
-            return response()->json(['message' => 'Mentor profile not found'], 404);
+            return response()->json(['message' => 'Profil mentor industri tidak ditemukan.'], 404);
         }
 
         if ($placement->mentor_id !== $mentor->id) {
@@ -59,7 +59,7 @@ class AssessmentController extends Controller
         $mentor = $request->user()->mentor;
 
         if (!$mentor) {
-            return response()->json(['message' => 'Mentor profile not found'], 404);
+            return response()->json(['message' => 'Profil mentor industri tidak ditemukan.'], 404);
         }
 
         $assessment->load('placement');
@@ -87,7 +87,7 @@ class AssessmentController extends Controller
         $mentor = $request->user()->mentor;
 
         if (!$mentor) {
-            return response()->json(['message' => 'Mentor profile not found'], 404);
+            return response()->json(['message' => 'Profil mentor industri tidak ditemukan.'], 404);
         }
 
         $assessment->load('placement');

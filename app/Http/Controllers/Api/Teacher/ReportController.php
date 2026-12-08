@@ -12,7 +12,7 @@ class ReportController extends Controller
     {
         $guru = $request->user()->guru;
         if (!$guru) {
-            return response()->json(['message' => 'Teacher profile not found'], 404);
+            return response()->json(['message' => 'Profil guru pembimbing tidak ditemukan.'], 404);
         }
 
         $reports = MentorReport::with(['placement.siswa', 'placement.perusahaan', 'placement.teacher', 'teacher', 'mentor'])

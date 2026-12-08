@@ -25,7 +25,7 @@ class ScheduleController extends Controller
         $mentor = $request->user()->mentor;
 
         if (!$mentor) {
-            return response()->json(['message' => 'Mentor profile not found'], 404);
+            return response()->json(['message' => 'Profil mentor industri tidak ditemukan.'], 404);
         }
 
         $schedules = CompanyWorkSchedule::where('perusahaan_id', $mentor->perusahaan_id)
@@ -51,14 +51,14 @@ class ScheduleController extends Controller
         $mentor = $request->user()->mentor;
 
         if (!$mentor) {
-            return response()->json(['message' => 'Mentor profile not found'], 404);
+            return response()->json(['message' => 'Profil mentor industri tidak ditemukan.'], 404);
         }
 
         $company = $mentor->perusahaan;
         $schedule = $this->scheduleService->createSchedule($company, $request->validated());
 
         return response()->json([
-            'message' => 'Company work schedule created',
+            'message' => 'Jadwal kerja perusahaan berhasil dibuat.',
             'data' => new CompanyWorkScheduleResource($schedule),
         ], 201);
     }
@@ -68,7 +68,7 @@ class ScheduleController extends Controller
         $mentor = $request->user()->mentor;
 
         if (!$mentor) {
-            return response()->json(['message' => 'Mentor profile not found'], 404);
+            return response()->json(['message' => 'Profil mentor industri tidak ditemukan.'], 404);
         }
 
         $schedule = $request->filled('schedule_id')
@@ -81,17 +81,17 @@ class ScheduleController extends Controller
                 ->first();
 
         if (!$schedule) {
-            return response()->json(['message' => 'No work schedule found for company'], 404);
+            return response()->json(['message' => 'Jadwal kerja perusahaan belum diatur.'], 404);
         }
 
         if ($schedule->perusahaan_id !== $mentor->perusahaan_id) {
-            return response()->json(['message' => 'Forbidden'], 403);
+            return response()->json(['message' => 'Anda tidak memiliki hak akses ke halaman atau fitur ini.'], 403);
         }
 
         $updated = $this->scheduleService->updateSchedule($schedule, $request->validated());
 
         return response()->json([
-            'message' => 'Company work schedule updated',
+            'message' => 'Jadwal kerja perusahaan berhasil diperbarui.',
             'data' => new CompanyWorkScheduleResource($updated),
         ]);
     }
@@ -101,7 +101,7 @@ class ScheduleController extends Controller
         $mentor = $request->user()->mentor;
 
         if (!$mentor) {
-            return response()->json(['message' => 'Mentor profile not found'], 404);
+            return response()->json(['message' => 'Profil mentor industri tidak ditemukan.'], 404);
         }
 
         $holidays = CompanyHoliday::whereHas('schedule', function ($q) use ($mentor) {
@@ -118,20 +118,20 @@ class ScheduleController extends Controller
         $mentor = $request->user()->mentor;
 
         if (!$mentor) {
-            return response()->json(['message' => 'Mentor profile not found'], 404);
+            return response()->json(['message' => 'Profil mentor industri tidak ditemukan.'], 404);
         }
 
         if ($request->filled('perusahaan_schedule_id')) {
             $targetSchedule = CompanyWorkSchedule::findOrFail($request->perusahaan_schedule_id);
             if ($targetSchedule->perusahaan_id !== $mentor->perusahaan_id) {
-                return response()->json(['message' => 'Forbidden'], 403);
+                return response()->json(['message' => 'Anda tidak memiliki hak akses ke halaman atau fitur ini.'], 403);
             }
         }
 
         $holiday = $this->scheduleService->createHoliday($mentor->perusahaan, $request->validated());
 
         return response()->json([
-            'message' => 'Company holiday created',
+            'message' => 'Hari libur perusahaan berhasil ditambahkan.',
             'data' => new CompanyHolidayResource($holiday),
         ], 201);
     }
@@ -141,18 +141,18 @@ class ScheduleController extends Controller
         $mentor = $request->user()->mentor;
 
         if (!$mentor) {
-            return response()->json(['message' => 'Mentor profile not found'], 404);
+            return response()->json(['message' => 'Profil mentor industri tidak ditemukan.'], 404);
         }
 
         $holiday->loadMissing('schedule');
         if ($holiday->schedule->perusahaan_id !== $mentor->perusahaan_id) {
-            return response()->json(['message' => 'Forbidden'], 403);
+            return response()->json(['message' => 'Anda tidak memiliki hak akses ke halaman atau fitur ini.'], 403);
         }
 
         $this->scheduleService->deleteHoliday($holiday);
 
         return response()->json([
-            'message' => 'Company holiday deleted',
+            'message' => 'Hari libur perusahaan berhasil dihapus.',
         ]);
     }
 }

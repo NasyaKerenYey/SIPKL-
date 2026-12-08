@@ -307,13 +307,13 @@ function FormGantiPasswordAdmin({ onDone }) {
   const submit = async (e) => {
     e.preventDefault();
     if (baru.length < 8) {
-      return setError("Password baru minimal 8 karakter.");
+      return setError("Kata sandi baru minimal 8 karakter.");
     }
     if (baru !== konfirmasi) {
-      return setError("Konfirmasi password tidak sama.");
+      return setError("Konfirmasi kata sandi tidak sama.");
     }
     if (lama === baru) {
-      return setError("Password baru harus berbeda dari password lama.");
+      return setError("Kata sandi baru harus berbeda dari kata sandi lama.");
     }
 
     setLoading(true);
@@ -357,7 +357,7 @@ function FormGantiPasswordAdmin({ onDone }) {
     <form onSubmit={submit} className="space-y-4">
       <div>
         <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-          Password lama
+          Kata sandi lama
         </label>
         <div className="relative">
           <input
@@ -380,7 +380,7 @@ function FormGantiPasswordAdmin({ onDone }) {
       </div>
       <div>
         <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-          Password baru
+          Kata sandi baru
         </label>
         <div className="relative">
           <input
@@ -401,12 +401,12 @@ function FormGantiPasswordAdmin({ onDone }) {
           </button>
         </div>
         <p className="mt-1 text-[11px] font-medium text-slate-400">
-          Minimal 8 karakter dan berbeda dari password lama.
+          Minimal 8 karakter dan berbeda dari kata sandi lama.
         </p>
       </div>
       <div>
         <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-          Ulangi password baru
+          Ulangi kata sandi baru
         </label>
         <div className="relative">
           <input
@@ -437,7 +437,7 @@ function FormGantiPasswordAdmin({ onDone }) {
         disabled={loading}
         className="w-full cursor-pointer rounded-xl bg-emerald-700 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
       >
-        {loading ? "Menyimpan..." : "Simpan password baru"}
+        {loading ? "Menyimpan..." : "Simpan kata sandi baru"}
       </button>
     </form>
   );
@@ -976,7 +976,7 @@ export default function AdminProfil() {
                       onDone={() => {
                         const cur = getUser();
                         if (cur) setSession(getToken(), { ...cur, must_change_password: false });
-                        showToast("Password berhasil diganti.");
+                        showToast("Kata sandi berhasil diganti.");
                       }}
                     />
                   </div>

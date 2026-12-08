@@ -7,10 +7,12 @@ import {
   Check,
   Clock,
   Flame,
+  Lock,
   Pencil,
   UserCheck,
 } from "lucide-react";
 import useProfile from "../hooks/useProfile";
+import usePeriodStatus from "../hooks/usePeriodStatus";
 import { PKL } from "../utils/profile";
 import { api, getToken } from "../utils/api";
 import Banner from "../assets/bannerskanda.png";
@@ -93,6 +95,7 @@ function getMondayOfWeek(baseDate) {
 
 function Dashboard() {
   const { profile } = useProfile();
+  const { isLocked: periodLocked, startFormatted: periodStartLabel } = usePeriodStatus();
   const [journals, setJournals] = useState(() => (getToken() ? [] : readLocalJournals()));
   const [nilaiSementara, setNilaiSementara] = useState(null);
 
@@ -324,13 +327,23 @@ function Dashboard() {
               </p>
             </div>
 
-            <Link
-              href="/jurnal"
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#14472B] px-5 py-3 text-xs font-bold text-white shadow-2xs transition hover:bg-[#0D3B22] sm:w-auto sm:py-2.5"
-            >
-              <Pencil className="h-3.5 w-3.5" />
-              <span>{jurnalHariIni ? "Lihat jurnal" : "Tulis jurnal"}</span>
-            </Link>
+            {periodLocked ? (
+              <span
+                title={`Fitur jurnal dibuka mulai ${periodStartLabel}`}
+                className="inline-flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-5 py-3 text-xs font-bold text-amber-800 sm:w-auto sm:py-2.5"
+              >
+                <Lock className="h-3.5 w-3.5 text-amber-600" />
+                <span>Jurnal Terkunci</span>
+              </span>
+            ) : (
+              <Link
+                href="/jurnal"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#14472B] px-5 py-3 text-xs font-bold text-white shadow-2xs transition hover:bg-[#0D3B22] sm:w-auto sm:py-2.5"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                <span>{jurnalHariIni ? "Lihat jurnal" : "Tulis jurnal"}</span>
+              </Link>
+            )}
           </div>
         </div>
       </section>
@@ -544,13 +557,20 @@ function Dashboard() {
             <p className="text-xs font-semibold text-gray-600">
               Kamu belum mengisi jurnal kegiatan PKL.
             </p>
-            <Link
-              href="/jurnal"
-              className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-[#14472B] px-4 py-2 text-xs font-bold text-white hover:bg-[#0D3B22]"
-            >
-              <Pencil className="h-3.5 w-3.5" />
-              <span>Mulai Tulis Jurnal</span>
-            </Link>
+            {periodLocked ? (
+              <span className="mt-3 inline-flex cursor-not-allowed items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-xs font-bold text-amber-800">
+                <Lock className="h-3.5 w-3.5 text-amber-600" />
+                <span>Dibuka Mulai {periodStartLabel}</span>
+              </span>
+            ) : (
+              <Link
+                href="/jurnal"
+                className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-[#14472B] px-4 py-2 text-xs font-bold text-white hover:bg-[#0D3B22]"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                <span>Mulai Tulis Jurnal</span>
+              </Link>
+            )}
           </div>
         ) : (
           <div className="mt-4 overflow-x-auto">

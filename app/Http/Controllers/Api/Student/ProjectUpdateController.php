@@ -23,7 +23,7 @@ class ProjectUpdateController extends Controller
         $siswa = $user->siswa;
 
         if (!$siswa) {
-            return response()->json(['message' => 'Student profile not found'], 404);
+            return response()->json(['message' => 'Profil siswa tidak ditemukan.'], 404);
         }
 
         $project->load('placement');
@@ -33,7 +33,7 @@ class ProjectUpdateController extends Controller
         }
 
         if ($project->status === 'archived') {
-            return response()->json(['message' => 'Cannot add updates to archived project'], 409);
+            return response()->json(['message' => 'Tidak dapat menambahkan progres pada proyek yang sudah diarsipkan.'], 409);
         }
 
         $evidenceId = null;
@@ -59,7 +59,7 @@ class ProjectUpdateController extends Controller
         ]);
 
         return response()->json([
-            'message' => 'Project update created successfully',
+            'message' => 'Progres proyek berhasil ditambahkan.',
             'data' => new ProjectUpdateResource($update->load(['author', 'evidence'])),
         ], 201);
     }

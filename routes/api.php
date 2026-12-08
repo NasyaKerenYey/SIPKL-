@@ -54,6 +54,7 @@ Route::post('/v1/activate', [AuthController::class, 'activate'])->middleware('th
 Route::get('/v1/login-help', [AuthController::class, 'loginHelp'])->middleware('throttle:30,1');
 
 Route::middleware(['auth:sanctum', 'active'])->group(function () {
+    Route::get('/v1/active-period', [AuthController::class, 'activePeriod']);
     Route::post('/v1/logout', [AuthController::class, 'logout']);
     Route::get('/v1/me', [AuthController::class, 'me']);
     Route::match(['put', 'patch'], '/v1/profile', [AuthController::class, 'updateProfile']);

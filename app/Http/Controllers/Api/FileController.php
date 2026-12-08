@@ -25,11 +25,11 @@ class FileController extends Controller
         $user = $request->user();
 
         if (!$this->canAccess($user, $attachment)) {
-            return response()->json(['message' => 'File not found'], 404);
+            return response()->json(['message' => 'Berkas tidak ditemukan.'], 404);
         }
 
         if (!$this->attachmentService->exists($attachment)) {
-            return response()->json(['message' => 'File not found'], 404);
+            return response()->json(['message' => 'Berkas tidak ditemukan.'], 404);
         }
 
         return $this->attachmentService->streamResponse($attachment);

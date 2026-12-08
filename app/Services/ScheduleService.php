@@ -109,13 +109,13 @@ class ScheduleService
             || (array_key_exists('effective_from', $data) && $effectiveFrom !== $schedule->effective_from->format('Y-m-d'));
 
         if ($hasAttendanceInRange && $isChangingHistoricalRules) {
-            abort(409, 'Cannot modify rules of a schedule with recorded attendance. Close its effective_to date and create a new schedule revision instead.');
+            abort(409, 'Aturan jadwal yang sudah memiliki riwayat presensi tidak dapat diubah. Tutup tanggal berlaku jadwal ini dan buat revisi jadwal baru.');
         }
 
         if ($hasAttendanceInRange && $effectiveTo) {
             $latestAttendanceDate = $this->latestAttendanceDateInSchedule($schedule);
             if ($latestAttendanceDate && $effectiveTo < $latestAttendanceDate) {
-                abort(409, 'Cannot set effective_to earlier than recorded attendance date.');
+                abort(409, 'Tanggal berakhir jadwal tidak boleh lebih awal dari tanggal presensi yang sudah tercatat.');
             }
         }
 
@@ -160,7 +160,7 @@ class ScheduleService
             ->exists();
 
         if ($exists) {
-            abort(409, 'Holiday already exists for this date.');
+            abort(409, 'Hari libur untuk tanggal tersebut sudah terdaftar.');
         }
 
         $hasAttendance = AttendanceDay::whereHas('placement', fn ($q) => $q->where('perusahaan_id', $company->id))
@@ -168,7 +168,7 @@ class ScheduleService
             ->exists();
 
         if ($hasAttendance) {
-            abort(409, 'Cannot add holiday on a date that already has recorded attendance.');
+            abort(409, 'Tidak dapat menambahkan hari libur pada tanggal yang sudah memiliki data presensi.');
         }
 
         return CompanyHoliday::create([
@@ -192,7 +192,7 @@ class ScheduleService
             ->exists();
 
         if ($hasAttendance) {
-            abort(409, 'Cannot delete holiday on a date that already has recorded attendance.');
+            abort(409, 'Tidak dapat menghapus hari libur pada tanggal yang sudah memiliki data presensi.');
         }
 
         $holiday->delete();

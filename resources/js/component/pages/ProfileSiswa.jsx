@@ -259,14 +259,14 @@ export default function ProfileSiswa() {
   const submitPassword = async (e) => {
     e.preventDefault();
     const er = {};
-    if (!pw.old) er.old = "Password lama wajib diisi.";
+    if (!pw.old) er.old = "Kata sandi lama wajib diisi.";
     if (pw.next.length < 8) er.next = "Minimal 8 karakter.";
     else if (!/[A-Za-z]/.test(pw.next) || !/\d/.test(pw.next)) {
       er.next = "Harus mengandung huruf dan angka.";
     } else if (pw.next === pw.old) {
-      er.next = "Password baru tidak boleh sama dengan password lama.";
+      er.next = "Kata sandi baru tidak boleh sama dengan kata sandi lama.";
     }
-    if (pw.confirm !== pw.next) er.confirm = "Konfirmasi password tidak cocok.";
+    if (pw.confirm !== pw.next) er.confirm = "Konfirmasi kata sandi tidak cocok.";
     setPwErrors(er);
     if (Object.keys(er).some((k) => er[k])) return;
 
@@ -281,13 +281,13 @@ export default function ProfileSiswa() {
         },
       });
       if (!res.ok) {
-        setPwErrors({ old: res.data?.message || "Password lama tidak sesuai." });
+        setPwErrors({ old: res.data?.message || "Kata sandi lama tidak sesuai." });
         return;
       }
       setPw({ old: "", next: "", confirm: "" });
       setShowPw({ old: false, next: false, confirm: false });
       await refreshProfile();
-      showToast("Password berhasil diperbarui.");
+      showToast("Kata sandi berhasil diperbarui.");
     } finally {
       setPwSaving(false);
     }
@@ -741,7 +741,7 @@ export default function ProfileSiswa() {
               {activeTab === "keamanan" && (
                 <div className="grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_260px]">
                   <form onSubmit={submitPassword} className="max-w-sm space-y-4" noValidate>
-                    <Field label="Password Lama" error={pwErrors.old}>
+                    <Field label="Kata Sandi Lama" error={pwErrors.old}>
                       <PasswordInput
                         value={pw.old}
                         onChange={updatePw("old")}
@@ -752,7 +752,7 @@ export default function ProfileSiswa() {
                       />
                     </Field>
 
-                    <Field label="Password Baru" error={pwErrors.next}>
+                    <Field label="Kata Sandi Baru" error={pwErrors.next}>
                       <PasswordInput
                         value={pw.next}
                         onChange={updatePw("next")}
@@ -781,7 +781,7 @@ export default function ProfileSiswa() {
                       </div>
                     )}
 
-                    <Field label="Konfirmasi Password Baru" error={pwErrors.confirm}>
+                    <Field label="Konfirmasi Kata Sandi Baru" error={pwErrors.confirm}>
                       <PasswordInput
                         value={pw.confirm}
                         onChange={updatePw("confirm")}
@@ -803,7 +803,7 @@ export default function ProfileSiswa() {
 
                   <div className="rounded-2xl bg-slate-50 p-4">
                     <p className="flex items-center gap-2 text-xs font-bold text-slate-700">
-                      <ShieldCheck className="h-4 w-4 text-emerald-700" /> Tips password aman
+                      <ShieldCheck className="h-4 w-4 text-emerald-700" /> Tips kata sandi aman
                     </p>
                     <ul className="mt-2 list-disc space-y-1 pl-4 text-xs font-medium text-slate-500">
                       <li>Minimal 8 karakter</li>

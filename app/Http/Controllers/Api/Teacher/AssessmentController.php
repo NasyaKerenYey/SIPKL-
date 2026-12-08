@@ -21,7 +21,7 @@ class AssessmentController extends Controller
         $guru = $request->user()->guru;
 
         if (!$guru) {
-            return response()->json(['message' => 'Teacher profile not found'], 404);
+            return response()->json(['message' => 'Profil guru pembimbing tidak ditemukan.'], 404);
         }
 
         $assessments = Assessment::whereHas('placement', function ($q) use ($guru) {
@@ -39,7 +39,7 @@ class AssessmentController extends Controller
         $guru = $request->user()->guru;
 
         if (!$guru) {
-            return response()->json(['message' => 'Teacher profile not found'], 404);
+            return response()->json(['message' => 'Profil guru pembimbing tidak ditemukan.'], 404);
         }
 
         if ($placement->teacher_id !== $guru->id) {
@@ -59,7 +59,7 @@ class AssessmentController extends Controller
         $guru = $request->user()->guru;
 
         if (!$guru) {
-            return response()->json(['message' => 'Teacher profile not found'], 404);
+            return response()->json(['message' => 'Profil guru pembimbing tidak ditemukan.'], 404);
         }
 
         $assessment->load('placement');
@@ -87,7 +87,7 @@ class AssessmentController extends Controller
         $guru = $request->user()->guru;
 
         if (!$guru) {
-            return response()->json(['message' => 'Teacher profile not found'], 404);
+            return response()->json(['message' => 'Profil guru pembimbing tidak ditemukan.'], 404);
         }
 
         $assessment->load('placement');

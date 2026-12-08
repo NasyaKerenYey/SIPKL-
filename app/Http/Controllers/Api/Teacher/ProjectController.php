@@ -15,7 +15,7 @@ class ProjectController extends Controller
         $guru = $user->guru;
 
         if (!$guru) {
-            return response()->json(['message' => 'Teacher profile not found'], 404);
+            return response()->json(['message' => 'Profil guru pembimbing tidak ditemukan.'], 404);
         }
 
         $query = Project::whereHas('placement', function ($q) use ($guru) {
@@ -41,7 +41,7 @@ class ProjectController extends Controller
         $guru = $user->guru;
 
         if (!$guru) {
-            return response()->json(['message' => 'Teacher profile not found'], 404);
+            return response()->json(['message' => 'Profil guru pembimbing tidak ditemukan.'], 404);
         }
 
         $project->load(['placement.siswa.user', 'placement.perusahaan', 'placement.mentor.user', 'createdBy', 'updates.author', 'updates.evidence']);

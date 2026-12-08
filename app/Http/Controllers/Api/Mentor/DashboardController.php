@@ -19,7 +19,7 @@ class DashboardController extends Controller
         $mentor = $user->mentor;
 
         if (!$mentor) {
-            return response()->json(['message' => 'Mentor profile not found'], 404);
+            return response()->json(['message' => 'Profil mentor industri tidak ditemukan.'], 404);
         }
 
         $placementQuery = Placement::where('mentor_id', $mentor->id)

@@ -14,8 +14,8 @@ class UpdateJournalRequest extends BaseFormRequest
     public function messages(): array
     {
         return [
-            'description.min' => 'Journal description must be at least 50 characters.',
-            'description.max' => 'Journal description cannot exceed 5000 characters.',
+            'description.min' => 'Uraian kegiatan jurnal minimal 50 karakter.',
+            'description.max' => 'Uraian kegiatan jurnal maksimal 5000 karakter.',
         ];
     }
 }

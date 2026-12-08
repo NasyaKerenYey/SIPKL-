@@ -46,7 +46,7 @@ class LeaveController extends BaseController
         $leaveRequest->load(['placement.pklPeriod', 'placement.siswa.user', 'placement.perusahaan', 'evidence', 'decisionBy']);
 
         if ($sekolahId && $leaveRequest->placement->pklPeriod->sekolah_id !== (int) $sekolahId) {
-            return $this->errorResponse('Leave request not found.', 404);
+            return $this->errorResponse('Data pengajuan izin tidak ditemukan.', 404);
         }
 
         return $this->successResponse(new LeaveRequestResource($leaveRequest));
@@ -83,7 +83,7 @@ class LeaveController extends BaseController
         $earlyLeaveRequest->load(['placement.pklPeriod', 'placement.siswa.user', 'placement.perusahaan', 'approvedBy']);
 
         if ($sekolahId && $earlyLeaveRequest->placement->pklPeriod->sekolah_id !== (int) $sekolahId) {
-            return $this->errorResponse('Early leave request not found.', 404);
+            return $this->errorResponse('Data pengajuan pulang awal tidak ditemukan.', 404);
         }
 
         return $this->successResponse(new EarlyLeaveRequestResource($earlyLeaveRequest));

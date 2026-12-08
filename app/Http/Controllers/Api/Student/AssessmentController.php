@@ -14,7 +14,7 @@ class AssessmentController extends Controller
         $siswa = $request->user()->siswa;
 
         if (!$siswa) {
-            return response()->json(['message' => 'Student profile not found'], 404);
+            return response()->json(['message' => 'Profil siswa tidak ditemukan.'], 404);
         }
 
         $assessments = Assessment::whereHas('placement', function ($q) use ($siswa) {

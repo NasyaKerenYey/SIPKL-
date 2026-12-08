@@ -91,7 +91,7 @@ function Footer() {
               </li>
               <li>
                 <button type="button" onClick={handleAuthNavigation} className="hover:text-white transition-colors text-left cursor-pointer">
-                  Daftar & Aktivasi Akun
+                  Masuk ke Sistem
                 </button>
               </li>
               <li>

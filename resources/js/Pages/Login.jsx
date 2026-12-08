@@ -131,7 +131,7 @@ function LoginPage() {
 
     const errs = {};
     if (!email) errs.email = "Email wajib diisi.";
-    if (!form.password) errs.password = "Password wajib diisi.";
+    if (!form.password) errs.password = "Kata sandi wajib diisi.";
     setFieldErrors(errs);
     if (Object.keys(errs).length) return;
 
@@ -156,7 +156,7 @@ function LoginPage() {
             ? "Terlalu banyak percobaan login. Coba lagi beberapa menit lagi."
             : status === 401 || status === 403
             ? "Email atau password salah, atau akun tidak aktif."
-            : "Gagal terhubung ke server.")
+            : "Tidak dapat terhubung ke server.")
       );
       setLoading(false);
       return;

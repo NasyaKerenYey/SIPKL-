@@ -16,6 +16,7 @@ import { clearSession, isLoggedIn, onAuthChange } from "../../utils/auth";
 import { getCurrentMentor } from "../../utils/mentorAuth";
 import { countJurnalMenunggu } from "../../utils/mentorData";
 import MentorSidebar from "./MentorSidebar";
+import PeriodFloatingAlert from "../ui/PeriodFloatingAlert";
 
 const inisial = (nama) => {
   const parts = String(nama || "Mentor")
@@ -125,7 +126,7 @@ export default function MentorLayout({
   };
 
   const menu = [
-    { icon: House, label: "Dashboard", path: "/mentor/dashboard" },
+    { icon: House, label: "Beranda", path: "/mentor/dashboard" },
     { icon: Users, label: "Siswa", path: "/mentor", end: true },
     { icon: FileText, label: "Jurnal", path: "/mentor/jurnal", badge: pending },
     { icon: BarChart3, label: "Nilai", path: "/mentor/nilai" },
@@ -267,7 +268,10 @@ export default function MentorLayout({
         </header>
 
         <main className="px-4 py-6 sm:px-8 sm:py-7">
-          <div className="mx-auto max-w-6xl space-y-5 sm:space-y-6">{children}</div>
+          <div className="mx-auto max-w-6xl space-y-5 sm:space-y-6">
+            <PeriodFloatingAlert profileHref="/mentor/profil" />
+            {children}
+          </div>
         </main>
       </div>
     </div>

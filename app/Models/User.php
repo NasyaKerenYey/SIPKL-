@@ -69,8 +69,7 @@ class User extends Authenticatable
 
     public function isPendingActivation(): bool
     {
-        return $this->activated_at === null
-            && $this->activation_code_hash !== null;
+        return false;
     }
 
     public function siswa(): HasOne
