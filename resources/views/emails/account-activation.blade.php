@@ -40,11 +40,9 @@
                                 </tr>
                             </table>
 
-                            <div style="background-color:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;padding:14px 16px;margin-bottom:20px;">
-                                <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:#64748B;">Kode Aktivasi Cadangan</div>
-                                <div style="margin-top:4px;font-family:monospace;font-size:18px;font-weight:700;letter-spacing:1.5px;color:#1B5E3A;">{{ $activationCode }}</div>
-                                <div style="margin-top:6px;font-size:12px;color:#64748B;">Berlaku hingga <strong>{{ $expiresAtLabel }}</strong> (14 hari).</div>
-                            </div>
+                            <p style="margin:0 0 18px;font-size:12px;color:#64748B;">
+                                Tautan aktivasi di atas berlaku hingga <strong>{{ $expiresAtLabel }}</strong> (14 hari).
+                            </p>
 
                             <p style="margin:0 0 8px;font-size:12px;color:#6B7280;">
                                 Jika tombol di atas tidak berfungsi, salin dan buka tautan berikut di browser Anda:
