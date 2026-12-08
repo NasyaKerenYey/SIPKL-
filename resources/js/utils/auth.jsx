@@ -6,6 +6,8 @@ const SESSION_NOTICE_KEY = "sipkl_session_notice";
 try {
   sessionStorage.removeItem(TOKEN_KEY);
   sessionStorage.removeItem(USER_KEY);
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(USER_KEY);
 } catch {
   /* abaikan */
 }
@@ -41,7 +43,7 @@ export const onAuthChange = (fn) => {
 
 export const getToken = () => {
   try {
-    return localStorage.getItem(TOKEN_KEY);
+    return sessionStorage.getItem(TOKEN_KEY);
   } catch {
     return null;
   }
@@ -49,7 +51,7 @@ export const getToken = () => {
 
 export const getUser = () => {
   try {
-    const raw = localStorage.getItem(USER_KEY);
+    const raw = sessionStorage.getItem(USER_KEY);
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
@@ -58,9 +60,9 @@ export const getUser = () => {
 
 export const setSession = (token, user = null) => {
   setSessionNotice(null);
-  localStorage.setItem(TOKEN_KEY, token);
+  sessionStorage.setItem(TOKEN_KEY, token);
   if (user) {
-    localStorage.setItem(USER_KEY, JSON.stringify(user));
+    sessionStorage.setItem(USER_KEY, JSON.stringify(user));
   }
   notify();
 };
@@ -69,6 +71,8 @@ export const clearSession = (notice = null) => {
   if (notice) {
     setSessionNotice(notice);
   }
+  sessionStorage.removeItem(TOKEN_KEY);
+  sessionStorage.removeItem(USER_KEY);
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(USER_KEY);
   notify();
@@ -129,10 +133,10 @@ export const syncCurrentUser = async (force = false) => {
       const freshUser = json?.data ?? null;
       if (res.ok && freshUser && getToken() === token) {
         lastSyncAt = Date.now();
-        const prevRaw = localStorage.getItem(USER_KEY);
+        const prevRaw = sessionStorage.getItem(USER_KEY);
         const nextRaw = JSON.stringify(freshUser);
         if (prevRaw !== nextRaw) {
-          localStorage.setItem(USER_KEY, nextRaw);
+          sessionStorage.setItem(USER_KEY, nextRaw);
           notify();
         }
         return freshUser;
