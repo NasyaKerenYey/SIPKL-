@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Admin;
 use App\Http\Controllers\Api\BaseController;
 use App\Http\Resources\PerusahaanResource;
 use App\Http\Resources\UserResource;
+use App\Mail\AccountActivationMail;
 use App\Models\Mentor;
 use App\Models\Perusahaan;
 use App\Models\User;
@@ -122,10 +123,30 @@ class PerusahaanController extends BaseController
             return [$perusahaan, $user];
         });
 
+        $emailSent = true;
+        $emailError = null;
+        try {
+            Mail::to($mentorUser->email)->send(
+                new AccountActivationMail($mentorUser, url('/login'), $perusahaan->nama)
+            );
+        } catch (\Throwable $e) {
+            $emailSent = false;
+            $emailError = $e->getMessage();
+            Log::warning('Gagal mengirim email undangan DUDI: ' . $emailError, [
+                'perusahaan_id' => $perusahaan->id,
+                'email' => $mentorUser->email,
+            ]);
+        }
+
+        $message = $emailSent
+            ? "Mitra perusahaan berhasil didaftarkan dan email akses telah dikirim ke {$mentorUser->email}."
+            : "Mitra perusahaan berhasil didaftarkan, namun pengiriman email gagal ({$emailError}).";
+
         return $this->successResponse([
             'perusahaan' => new PerusahaanResource($perusahaan),
             'user' => new UserResource($mentorUser->load('mentor.perusahaan')),
-        ], 'Mitra perusahaan dan akun login DUDI berhasil didaftarkan.', 201);
+            'email_sent' => $emailSent,
+        ], $message, 201);
     }
 
     public function show(Perusahaan $perusahaan)

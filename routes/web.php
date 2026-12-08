@@ -3,11 +3,11 @@
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
-// Pintu masuk & Aktivasi
+// Pintu masuk & Aktivasi (dialihkan ke login tunggal)
 Route::inertia('/', 'LandingPage');
 Route::inertia('/login', 'Login');
-Route::inertia('/activate', 'ActivateAccount');
-Route::inertia('/aktivasi', 'ActivateAccount');
+Route::redirect('/activate', '/login');
+Route::redirect('/aktivasi', '/login');
 Route::redirect('/mentor/login', '/login');
 Route::redirect('/perusahaan/login', '/login');
 
@@ -19,15 +19,20 @@ Route::inertia('/jurnal', 'Journal');
 Route::inertia('/nilai', 'Nilai');
 Route::inertia('/info', 'Info');
 
-// Perusahaan (Portal Mitra Industri Terpadu)
-Route::redirect('/perusahaan', '/perusahaan/dashboard');
-Route::inertia('/perusahaan/dashboard', 'perusahaan/Dashboard');
-Route::inertia('/perusahaan/siswa', 'perusahaan/Dashboard');
-Route::inertia('/perusahaan/profil', 'perusahaan/Dashboard');
+// Portal DUDI / Mentor Industri
+Route::inertia('/mentor/dashboard', 'mentor/MentorDashboard');
+Route::inertia('/mentor', 'mentor/MentorSiswa');
+Route::inertia('/mentor/absensi', 'mentor/MentorAbsensi');
+Route::inertia('/mentor/jurnal', 'mentor/MentorJurnal');
+Route::inertia('/mentor/nilai', 'mentor/MentorNilai');
+Route::inertia('/mentor/lapor', 'mentor/MentorLapor');
+Route::inertia('/mentor/profil', 'mentor/MentorProfil');
 
-// Kompatibilitas route lama /mentor
-Route::redirect('/mentor', '/perusahaan/dashboard');
-Route::redirect('/mentor/dashboard', '/perusahaan/dashboard');
+// Alias /perusahaan -> portal DUDI aktif
+Route::redirect('/perusahaan', '/mentor/dashboard');
+Route::redirect('/perusahaan/dashboard', '/mentor/dashboard');
+Route::redirect('/perusahaan/siswa', '/mentor');
+Route::redirect('/perusahaan/profil', '/mentor/profil');
 
 // Guru pembimbing
 Route::redirect('/guru', '/guru/dashboard');

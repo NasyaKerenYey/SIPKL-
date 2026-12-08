@@ -214,14 +214,18 @@ export default function AdminPerusahaan() {
         comp.latitude !== "" &&
         Number(comp.radius_absensi || 0) > 0;
 
+      const isUnactivated = !String(comp.alamat || "").trim();
+
       return {
         ...comp,
+        email: activeAccount?.email || comp.email || "",
         wilayah,
         accounts,
         primaryAccount: activeAccount,
         activePlacements: placements,
         activeStudentCount: placements.length,
         hasGeofence,
+        isUnactivated,
       };
     });
   }, [state.perusahaans, accountsByCompany, activePlacementsByCompany]);
@@ -229,18 +233,19 @@ export default function AdminPerusahaan() {
   const wilayahOptions = useMemo(() => {
     const set = new Set();
     enrichedCompanies.forEach((c) => {
-      if (c.wilayah) set.add(c.wilayah);
+      if (!c.isUnactivated && c.wilayah) set.add(c.wilayah);
     });
     return Array.from(set).sort();
   }, [enrichedCompanies]);
 
   const stats = useMemo(() => {
     const list = enrichedCompanies;
-    const aktif = list.filter((c) => c.is_active).length;
-    const wfo = list.filter((c) => (c.mode_kerja || "WFO") === "WFO").length;
-    const hybrid = list.filter((c) => c.mode_kerja === "Hybrid").length;
-    const wfh = list.filter((c) => c.mode_kerja === "WFH").length;
-    const akunAktif = list.filter((c) => c.primaryAccount && c.primaryAccount.is_active).length;
+    const activatedList = list.filter((c) => !c.isUnactivated);
+    const aktif = activatedList.filter((c) => c.is_active).length;
+    const wfo = activatedList.filter((c) => (c.mode_kerja || "WFO") === "WFO").length;
+    const hybrid = activatedList.filter((c) => c.mode_kerja === "Hybrid").length;
+    const wfh = activatedList.filter((c) => c.mode_kerja === "WFH").length;
+    const akunAktif = activatedList.filter((c) => c.primaryAccount && c.primaryAccount.is_active).length;
     const tanpaAkun = list.filter((c) => c.is_active && !c.primaryAccount).length;
     const siswaDitempatkan = list.reduce((sum, c) => sum + c.activeStudentCount, 0);
 
@@ -590,13 +595,50 @@ export default function AdminPerusahaan() {
     }
   }
 
+  const [resendingCompanyId, setResendingCompanyId] = useState(null);
+  const [resendFeedback, setResendFeedback] = useState({});
+  const [toastType, setToastType] = useState("success");
+
+  async function handleResendCompanyInvitation(comp) {
+    const acc = comp.primaryAccount;
+    if (!acc) {
+      setToastType("error");
+      showToast("Akun PIC / mentor untuk perusahaan ini belum tersedia.");
+      return;
+    }
+    setResendingCompanyId(comp.id);
+    setResendFeedback((prev) => ({ ...prev, [comp.id]: null }));
+    try {
+      const res = await adminApi.resendUserActivation(acc.id);
+      if (!res?.ok) {
+        const errMsg = res?.data?.message || `Gagal mengirim email (HTTP ${res?.status || 500}).`;
+        setToastType("error");
+        showToast(errMsg);
+        setResendFeedback((prev) => ({ ...prev, [comp.id]: { ok: false, text: errMsg } }));
+        return;
+      }
+      await syncAdminFromApi();
+      const okMsg = res?.data?.message || `Email akses berhasil dikirim ulang ke ${acc.email}.`;
+      setToastType("success");
+      showToast(okMsg);
+      setResendFeedback((prev) => ({ ...prev, [comp.id]: { ok: true, text: okMsg } }));
+    } catch (err) {
+      const errMsg = err?.message || "Terjadi kesalahan jaringan saat mengirim email.";
+      setToastType("error");
+      showToast(errMsg);
+      setResendFeedback((prev) => ({ ...prev, [comp.id]: { ok: false, text: errMsg } }));
+    } finally {
+      setResendingCompanyId(null);
+    }
+  }
+
   function handleResetCompanyAccountPassword(comp) {
     const acc = comp.primaryAccount;
     if (!acc) return;
     setConfirmDialog({
-      title: `Kirim Ulang Undangan Aktivasi ${comp.nama}?`,
-      description: `Tautan aktivasi baru (berlaku 14 hari) akan dikirim ke email ${acc.email}.`,
-      confirmLabel: "Ya, Kirim Ulang",
+      title: `Atur Ulang Kata Sandi Akun ${comp.nama}?`,
+      description: `Kata sandi akun login ${acc.email} akan diatur ulang ke kata sandi bawaan (sipkl12345) dan dikirim ulang ke email tersebut.`,
+      confirmLabel: "Ya, Atur Ulang & Kirim",
       variant: "warning",
       action: async () => {
         const res = await adminApi.resendUserActivation(acc.id);
@@ -607,14 +649,8 @@ export default function AdminPerusahaan() {
         const apiData = res.data?.data || {};
         await syncAdminFromApi();
         setAccountModalCompany(null);
-        setIssuedCredential({
-          company: comp.nama,
-          email: acc.email,
-          activationUrl: apiData.activation_url || "",
-          password: apiData.activation_code || "",
-          mailSent: apiData.mail_sent !== false,
-        });
-        showToast(`Tautan aktivasi baru telah dikirim ke ${acc.email}.`);
+        setToastType("success");
+        showToast(res?.data?.message || `Kata sandi akun ${acc.email} berhasil diatur ulang ke sipkl12345.`);
       },
     });
   }
@@ -622,7 +658,13 @@ export default function AdminPerusahaan() {
   return (
     <div className="space-y-5">
       {toastMsg && (
-        <div className="flex items-center justify-between rounded-2xl border border-[#1B5E3A]/30 bg-[#1B5E3A] px-4 py-3 text-xs font-semibold text-white shadow-sm">
+        <div
+          className={`fixed top-5 right-5 z-50 flex max-w-md items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs font-semibold text-white shadow-lg ${
+            toastType === "error"
+              ? "border-rose-700 bg-rose-600"
+              : "border-[#1B5E3A]/30 bg-[#1B5E3A]"
+          }`}
+        >
           <span>{toastMsg}</span>
           <button
             type="button"
@@ -1038,6 +1080,157 @@ export default function AdminPerusahaan() {
         ) : (
           <div className="mt-5 grid grid-cols-1 gap-4 xl:grid-cols-2">
             {filteredCompanies.map((comp) => {
+              if (comp.isUnactivated) {
+                return (
+                  <div
+                    key={comp.id}
+                    className="flex flex-col justify-between rounded-2xl border border-gray-200/80 bg-white p-5 transition hover:border-[#1B5E3A]/40"
+                  >
+                    <div className="flex flex-1 flex-col">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-start gap-3">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-sm font-extrabold text-amber-700">
+                          {getCompanyInitial(comp.nama)}
+                        </div>
+                        <div>
+                          <h2 className="text-sm font-bold text-[#111827]">{comp.nama}</h2>
+                          <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-gray-500">
+                            <Mail className="h-3.5 w-3.5 shrink-0 text-gray-400" />
+                            <span>{comp.email || "-"}</span>
+                          </p>
+                        </div>
+                      </div>
+
+                      <div
+                        className="relative flex shrink-0 items-center gap-1.5"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[10px] font-bold text-amber-700">
+                          Belum Aktivasi •
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setOpenMenuId((prev) => (prev === comp.id ? null : comp.id))
+                          }
+                          aria-label="Menu opsi perusahaan"
+                          className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-gray-400 transition hover:bg-gray-100 hover:text-gray-700"
+                        >
+                          <MoreVertical className="h-4 w-4" />
+                        </button>
+                        {openMenuId === comp.id && (
+                          <div className="absolute top-8 right-0 z-30 w-44 rounded-xl border border-gray-200 bg-white p-1 text-left text-xs shadow-lg">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setOpenMenuId(null);
+                                openEditCompany(comp);
+                              }}
+                              className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 font-medium text-gray-700 hover:bg-gray-50"
+                            >
+                              <Pencil className="h-3.5 w-3.5 text-gray-400" />
+                              <span>Lengkapi Data</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setOpenMenuId(null);
+                                handleToggleCompanyActive(comp);
+                              }}
+                              className={`flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 font-medium ${
+                                comp.is_active
+                                  ? "text-rose-600 hover:bg-rose-50"
+                                  : "text-[#1B5E3A] hover:bg-[#1B5E3A]/8"
+                              }`}
+                            >
+                              <Power className="h-3.5 w-3.5" />
+                              <span>{comp.is_active ? "Nonaktifkan Mitra" : "Aktifkan Mitra"}</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="my-4 flex flex-1 flex-col justify-center rounded-xl border border-dashed border-amber-200/90 bg-amber-50/40 p-4">
+                      <div className="flex items-start gap-2.5">
+                        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                        <div className="flex-1 space-y-2.5">
+                          <div className="space-y-1">
+                            <p className="text-xs font-bold text-amber-900">
+                              Menunggu Aktivasi &amp; Kelengkapan Data DUDI
+                            </p>
+                            <p className="text-[11px] leading-relaxed text-amber-800/85">
+                              Detail alamat kantor, bidang usaha, kontak, serta jadwal kerja belum ditampilkan karena akun perusahaan belum melengkapi profilnya.
+                            </p>
+                          </div>
+                          {comp.primaryAccount && (
+                            <button
+                              type="button"
+                              disabled={resendingCompanyId === comp.id}
+                              onClick={() => handleResendCompanyInvitation(comp)}
+                              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-[11px] font-bold text-amber-900 shadow-2xs transition hover:bg-amber-100/70 active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
+                            >
+                              <Mail className="h-3.5 w-3.5 text-amber-700" />
+                              <span>
+                                {resendingCompanyId === comp.id
+                                  ? "Mengirim Email..."
+                                  : "Kirim Ulang Email Akses"}
+                              </span>
+                            </button>
+                          )}
+                          {resendFeedback[comp.id] && (
+                            <p
+                              className={`text-[11px] font-semibold ${
+                                resendFeedback[comp.id].ok ? "text-emerald-700" : "text-rose-600"
+                              }`}
+                            >
+                              {resendFeedback[comp.id].text}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-3.5">
+                      <div className="flex items-center gap-2.5">
+                        <UserCheck className="h-4 w-4 shrink-0 text-amber-600" />
+                        <div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p className="text-xs font-bold text-[#111827]">
+                              {comp.primaryAccount?.name || "-"}
+                            </p>
+                            <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700">
+                              Belum Aktivasi
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-gray-400">
+                            Mentor / PIC · Data perusahaan belum dilengkapi
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => openAccountModal(comp)}
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-[11px] font-bold text-[#111827] transition hover:bg-gray-50 active:scale-95"
+                        >
+                          <KeyRound className="h-3 w-3 text-[#1B5E3A]" />
+                          <span>Kelola Akun</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDetailCompany(comp)}
+                          className="inline-flex cursor-pointer items-center rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-[11px] font-bold text-gray-600 transition hover:bg-gray-50 active:scale-95"
+                        >
+                          Detail
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              }
               const mapsUrl = `https://www.google.com/maps?q=${comp.latitude},${comp.longitude}`;
               return (
                 <div

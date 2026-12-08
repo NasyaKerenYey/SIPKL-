@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\BaseController;
 use App\Http\Requests\StoreUserRequest;
 use App\Http\Requests\UpdateUserRequest;
 use App\Http\Resources\UserResource;
+use App\Mail\AccountActivationMail;
 use App\Models\Admin;
 use App\Models\Guru;
 use App\Models\Mentor;
@@ -140,9 +141,29 @@ class UserController extends BaseController
             return $user;
         });
 
+        $emailSent = true;
+        $emailError = null;
+        try {
+            Mail::to($user->email)->send(
+                new AccountActivationMail($user, url('/login'), $companyName)
+            );
+        } catch (\Throwable $e) {
+            $emailSent = false;
+            $emailError = $e->getMessage();
+            Log::warning('Gagal mengirim email undangan akun baru: ' . $emailError, [
+                'user_id' => $user->id,
+                'email' => $user->email,
+            ]);
+        }
+
+        $message = $emailSent
+            ? "Akun pengguna berhasil dibuat dan informasi akses telah dikirim ke {$user->email}."
+            : "Akun pengguna berhasil dibuat, namun pengiriman email gagal ({$emailError}).";
+
         return $this->successResponse([
             'user' => new UserResource($user->load('siswa', 'guru', 'mentor.perusahaan', 'admin')),
-        ], 'Akun pengguna berhasil dibuat dan langsung aktif.', 201);
+            'email_sent' => $emailSent,
+        ], $message, 201);
     }
 
     public function resendActivation(Request $request, User $user)
@@ -175,9 +196,27 @@ class UserController extends BaseController
 
         $user->load('siswa', 'guru', 'mentor.perusahaan', 'admin');
 
+        $companyName = $user->mentor?->perusahaan?->nama;
+
+        try {
+            Mail::to($user->email)->send(
+                new AccountActivationMail($user, url('/login'), $companyName, 'sipkl12345', true)
+            );
+        } catch (\Throwable $e) {
+            Log::warning('Gagal mengirim ulang email akses akun: ' . $e->getMessage(), [
+                'user_id' => $user->id,
+                'email' => $user->email,
+            ]);
+
+            return $this->errorResponse(
+                'Kata sandi diatur ulang ke sipkl12345, namun email gagal dikirim: ' . $e->getMessage(),
+                500
+            );
+        }
+
         return $this->successResponse([
             'user' => new UserResource($user),
-        ], 'Kata sandi akun berhasil diatur ulang ke kata sandi bawaan (sipkl12345).');
+        ], "Email akses & kata sandi bawaan (sipkl12345) berhasil dikirim ulang ke {$user->email}.");
     }
 
     public function importSiswaCsv(Request $request)

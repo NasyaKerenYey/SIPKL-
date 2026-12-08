@@ -2,6 +2,7 @@ import { createInertiaApp, Head, usePage } from "@inertiajs/react";
 import { createRoot } from "react-dom/client";
 import { OutletContext } from "./utils/router";
 import ProtectedRoute from "./component/ProtectedRoute";
+import MentorRoute from "./component/MentorRoute";
 import GuruGuard from "./component/GuruGuard";
 import GuruLayout from "./component/layout/GuruLayout";
 import AdminGuard from "./component/AdminGuard";
@@ -22,21 +23,26 @@ const HALAMAN_SISWA = [
 const JUDUL_HALAMAN = {
     LandingPage: "Beranda",
     Login: "Masuk Akun",
-    ActivateAccount: "Aktivasi Akun",
     Dashboard: "Dashboard Siswa",
     ProfileSiswa: "Profil Siswa",
     Absensi: "Presensi Harian",
     Journal: "Jurnal Kegiatan",
     Nilai: "Penilaian & Sertifikat",
     Info: "Informasi & Pedoman PKL",
-    "perusahaan/Dashboard": "Portal Perusahaan",
+    "mentor/MentorDashboard": "Dashboard Mentor",
+    "mentor/MentorSiswa": "Daftar Siswa Bimbingan (Mentor)",
+    "mentor/MentorProfil": "Profil Mentor",
+    "mentor/MentorAbsensi": "Bukti & Verifikasi Absensi",
+    "mentor/MentorJurnal": "Validasi Jurnal Siswa",
+    "mentor/MentorNilai": "Input Penilaian Industri",
+    "mentor/MentorLapor": "Laporan Kendala Siswa",
     "guru/GuruDashboard": "Dashboard Guru Pembimbing",
     "guru/GuruSiswa": "Siswa Bimbingan",
     "guru/GuruSiswaDetail": "Detail Monitoring Siswa",
     "guru/GuruNilai": "Penilaian Siswa (4 TP)",
     "guru/GuruLapor": "Laporan & Monitoring PKL",
     "guru/GuruProfil": "Profil Guru Pembimbing",
-    "guru/GuruGantiPassword": "Ganti Kata Sandi",
+        "guru/GuruGantiPassword": "Ganti Kata Sandi",
     "admin/AdminLogin": "Login Administrator",
     "admin/AdminDashboard": "Dashboard Admin",
     "admin/AdminAkun": "Manajemen Akun Pengguna",
@@ -89,6 +95,15 @@ const GURU_LAYOUT = (page) => (
     </>
 );
 
+const MENTOR_LAYOUT = (page) => (
+    <>
+        <PageTitleSync />
+        <OutletContext.Provider value={page}>
+            <MentorRoute />
+        </OutletContext.Provider>
+    </>
+);
+
 const SISWA_LAYOUT = (page) => (
     <>
         <PageTitleSync />
@@ -105,13 +120,14 @@ const DEFAULT_LAYOUT = (page) => (
     </>
 );
 
+// Penjaga + layout tiap halaman (referensi tetap agar tidak remount saat pindah menu)
 const layoutUntuk = (name) => {
     if (name === "LandingPage") return LANDING_LAYOUT;
     if (name === "guru/GuruGantiPassword") return GURU_TEMP_LAYOUT;
     if (name === "admin/AdminLogin") return DEFAULT_LAYOUT;
     if (name.startsWith("admin/")) return ADMIN_LAYOUT;
     if (name.startsWith("guru/")) return GURU_LAYOUT;
-    if (name.startsWith("perusahaan/")) return DEFAULT_LAYOUT;
+    if (name.startsWith("mentor/")) return MENTOR_LAYOUT;
     if (HALAMAN_SISWA.includes(name)) return SISWA_LAYOUT;
     return null;
 };
