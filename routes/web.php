@@ -19,20 +19,15 @@ Route::inertia('/jurnal', 'Journal');
 Route::inertia('/nilai', 'Nilai');
 Route::inertia('/info', 'Info');
 
-// Portal DUDI / Mentor Industri
-Route::inertia('/mentor/dashboard', 'mentor/MentorDashboard');
-Route::inertia('/mentor', 'mentor/MentorSiswa');
-Route::inertia('/mentor/absensi', 'mentor/MentorAbsensi');
-Route::inertia('/mentor/jurnal', 'mentor/MentorJurnal');
-Route::inertia('/mentor/nilai', 'mentor/MentorNilai');
-Route::inertia('/mentor/lapor', 'mentor/MentorLapor');
-Route::inertia('/mentor/profil', 'mentor/MentorProfil');
+// Perusahaan (Portal Mitra Industri Terpadu)
+Route::redirect('/perusahaan', '/perusahaan/dashboard');
+Route::inertia('/perusahaan/dashboard', 'perusahaan/Dashboard');
+Route::inertia('/perusahaan/siswa', 'perusahaan/Dashboard');
+Route::inertia('/perusahaan/profil', 'perusahaan/Dashboard');
 
-// Alias /perusahaan -> portal DUDI aktif
-Route::redirect('/perusahaan', '/mentor/dashboard');
-Route::redirect('/perusahaan/dashboard', '/mentor/dashboard');
-Route::redirect('/perusahaan/siswa', '/mentor');
-Route::redirect('/perusahaan/profil', '/mentor/profil');
+// Kompatibilitas route lama /mentor
+Route::redirect('/mentor', '/perusahaan/dashboard');
+Route::redirect('/mentor/dashboard', '/perusahaan/dashboard');
 
 // Guru pembimbing
 Route::redirect('/guru', '/guru/dashboard');

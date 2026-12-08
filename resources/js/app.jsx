@@ -2,7 +2,6 @@ import { createInertiaApp, Head, usePage } from "@inertiajs/react";
 import { createRoot } from "react-dom/client";
 import { OutletContext } from "./utils/router";
 import ProtectedRoute from "./component/ProtectedRoute";
-import MentorRoute from "./component/MentorRoute";
 import GuruGuard from "./component/GuruGuard";
 import GuruLayout from "./component/layout/GuruLayout";
 import AdminGuard from "./component/AdminGuard";
@@ -29,13 +28,7 @@ const JUDUL_HALAMAN = {
     Journal: "Jurnal Kegiatan",
     Nilai: "Penilaian & Sertifikat",
     Info: "Informasi & Pedoman PKL",
-    "mentor/MentorDashboard": "Dashboard Mentor",
-    "mentor/MentorSiswa": "Daftar Siswa Bimbingan (Mentor)",
-    "mentor/MentorProfil": "Profil Mentor",
-    "mentor/MentorAbsensi": "Bukti & Verifikasi Absensi",
-    "mentor/MentorJurnal": "Validasi Jurnal Siswa",
-    "mentor/MentorNilai": "Input Penilaian Industri",
-    "mentor/MentorLapor": "Laporan Kendala Siswa",
+    "perusahaan/Dashboard": "Portal Perusahaan",
     "guru/GuruDashboard": "Dashboard Guru Pembimbing",
     "guru/GuruSiswa": "Siswa Bimbingan",
     "guru/GuruSiswaDetail": "Detail Monitoring Siswa",
@@ -95,15 +88,6 @@ const GURU_LAYOUT = (page) => (
     </>
 );
 
-const MENTOR_LAYOUT = (page) => (
-    <>
-        <PageTitleSync />
-        <OutletContext.Provider value={page}>
-            <MentorRoute />
-        </OutletContext.Provider>
-    </>
-);
-
 const SISWA_LAYOUT = (page) => (
     <>
         <PageTitleSync />
@@ -127,7 +111,7 @@ const layoutUntuk = (name) => {
     if (name === "admin/AdminLogin") return DEFAULT_LAYOUT;
     if (name.startsWith("admin/")) return ADMIN_LAYOUT;
     if (name.startsWith("guru/")) return GURU_LAYOUT;
-    if (name.startsWith("mentor/")) return MENTOR_LAYOUT;
+    if (name.startsWith("perusahaan/")) return DEFAULT_LAYOUT;
     if (HALAMAN_SISWA.includes(name)) return SISWA_LAYOUT;
     return null;
 };

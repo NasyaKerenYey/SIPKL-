@@ -2,13 +2,14 @@ import LogoutConfirmModal from "../LogoutConfirmModal";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { usePage } from "@inertiajs/react";
 import {
+  AlertTriangle,
   Bell,
+  Building2,
+  GraduationCap,
   LayoutGrid,
   LogOut,
   Menu,
   Search,
-  UserCircle,
-  Users,
   X,
 } from "lucide-react";
 import { Link, Outlet, useNavigate } from "../../utils/router";
@@ -54,6 +55,7 @@ function PerusahaanShell({
   pendingJurnalCount = 0,
   searchQuery: externalSearch,
   onSearchChange: externalOnSearch,
+  headerAction,
   children,
 }) {
   const nav = useNavigate();
@@ -109,7 +111,7 @@ function PerusahaanShell({
     }
     if (cleanUrl.startsWith("/perusahaan/siswa")) {
       return {
-        title: "Siswa & Pengawasan",
+        title: "Siswa PKL & Pengawasan",
         subtitle: "Validasi kehadiran, review jurnal harian, izin, dan penilaian 4 TP",
       };
     }
@@ -120,7 +122,7 @@ function PerusahaanShell({
       };
     }
     return {
-      title: "Dashboard",
+      title: "Dashboard Perusahaan",
       subtitle: `Portal Pembimbingan PKL · ${akun?.nama || "Mitra Industri"}`,
     };
   }, [cleanUrl, header, akun?.nama]);
@@ -141,10 +143,16 @@ function PerusahaanShell({
       match: (u) => u === "/perusahaan" || u === "/perusahaan/dashboard",
     },
     {
-      icon: Users,
+      icon: GraduationCap,
       label: "Siswa & Pengawasan",
       path: "/perusahaan/siswa",
       match: (u) => u.startsWith("/perusahaan/siswa"),
+    },
+    {
+      icon: Building2,
+      label: "Profil Perusahaan",
+      path: "/perusahaan/profil",
+      match: (u) => u.startsWith("/perusahaan/profil"),
     },
   ];
 
@@ -162,43 +170,47 @@ function PerusahaanShell({
           onConfirm={keluar}
         />
 
-        {/* Sidebar Dark Forest Green — Identik dengan AdminLayout */}
+        {/* Sidebar Dark Forest Green */}
         <aside
-          className={`fixed inset-y-0 left-0 z-40 flex w-60 flex-col justify-between bg-[#0D3B22] px-3.5 py-5 text-white transition-transform duration-300 ${
+          className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col justify-between bg-[#0D3B22] text-white transition-transform duration-300 ${
             buka ? "translate-x-0" : "-translate-x-full xl:translate-x-0"
           }`}
         >
           <div>
-            <div className="flex items-start justify-between px-2.5 pb-6">
+            <div className="flex items-center justify-between px-6 pb-5 pt-6">
               <Link
                 to="/perusahaan/dashboard"
                 onClick={() => setBuka(false)}
-                className="block"
+                className="flex items-center gap-2.5"
               >
-                <div className="inline-flex items-center gap-1.5 text-xl font-extrabold tracking-tight text-white">
-                  <span>SIPKL</span>
-                  <span className="h-2 w-2 rounded-full bg-[#F5E000]" />
+                <div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xl font-black tracking-tight text-white">SIPKL</span>
+                    <span className="h-2 w-2 rounded-full bg-[#F5E000]" />
+                  </div>
+                  <p className="text-[11px] font-medium text-emerald-200/75 truncate max-w-[175px]">
+                    {akun?.nama || "Mitra Industri"}
+                  </p>
                 </div>
-                <p className="mt-0.5 truncate max-w-[180px] text-xs font-medium text-emerald-300/80">
-                  {akun?.nama || "Mitra Industri"}
-                </p>
               </Link>
 
               <button
                 type="button"
                 onClick={() => setBuka(false)}
                 aria-label="Tutup menu"
-                className="rounded-lg p-1 text-white/70 hover:bg-white/10 xl:hidden"
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg bg-white/10 text-white hover:bg-white/20 xl:hidden"
               >
-                <X className="h-5 w-5" />
+                <X className="h-4 w-4" />
               </button>
             </div>
 
-            <p className="px-3 text-[11px] font-bold uppercase tracking-wider text-emerald-300/55">
-              MENU
-            </p>
+            <div className="px-6 pb-2 pt-2">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-200/50">
+                MENU PERUSAHAAN
+              </p>
+            </div>
 
-            <nav className="mt-2.5 flex flex-col gap-1.5">
+            <nav className="space-y-1 px-3.5">
               {menuPerusahaan.map(({ icon: Icon, label, path, badge, match }) => {
                 const aktif = match(cleanUrl);
                 return (
@@ -206,16 +218,18 @@ function PerusahaanShell({
                     key={label}
                     to={path}
                     onClick={() => setBuka(false)}
-                    className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm transition-all ${
+                    className={`group flex items-center justify-between rounded-xl px-3.5 py-2.5 text-[13px] font-semibold transition-all ${
                       aktif
-                        ? "bg-[#235D3A] font-semibold text-white shadow-2xs"
-                        : "font-medium text-emerald-100/80 hover:bg-white/10 hover:text-white"
+                        ? "bg-[#1B5E3A] text-white shadow-xs"
+                        : "text-emerald-100/80 hover:bg-white/8 hover:text-white"
                     }`}
                   >
                     <div className="flex items-center gap-3">
                       <Icon
-                        className={`h-[18px] w-[18px] shrink-0 ${
-                          aktif ? "text-[#F5E000]" : "text-emerald-200/75"
+                        className={`h-4 w-4 shrink-0 transition-colors ${
+                          aktif
+                            ? "text-[#F5E000]"
+                            : "text-emerald-200/70 group-hover:text-white"
                         }`}
                       />
                       <span>{label}</span>
@@ -231,6 +245,13 @@ function PerusahaanShell({
               })}
             </nav>
           </div>
+
+          <div className="border-t border-white/10 p-4">
+            <div className="rounded-xl bg-white/8 px-3.5 py-2.5">
+              <p className="truncate text-xs font-bold text-white">{akun?.pic_nama || akun?.nama}</p>
+              <p className="truncate text-[11px] text-emerald-200/75">{akun?.email}</p>
+            </div>
+          </div>
         </aside>
 
         {buka && (
@@ -240,8 +261,7 @@ function PerusahaanShell({
           />
         )}
 
-        {/* Main Wrapper */}
-        <div className="xl:pl-60">
+        <div className="xl:pl-64">
           {/* Topbar */}
           <header className="sticky top-0 z-20 border-b border-gray-200/80 bg-white/95 px-4 py-3 backdrop-blur-xs sm:px-6 xl:px-8 xl:py-3.5">
             <div className="mx-auto flex w-full max-w-[1680px] items-center justify-between gap-4">
@@ -278,7 +298,7 @@ function PerusahaanShell({
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Cari nama siswa, kelas, atau pembimbing"
+                    placeholder="Cari nama siswa, kelas, atau pembimbing..."
                     className="w-80 rounded-xl border border-gray-200/90 bg-[#F6F7F5] py-2 pl-9 pr-4 text-xs text-gray-700 placeholder:text-gray-400 focus:border-[#1B5E3A] focus:bg-white focus:outline-none"
                   />
                 </div>
@@ -333,7 +353,7 @@ function PerusahaanShell({
                   )}
                 </div>
 
-                {/* Circular Profile Icon + Dropdown */}
+                {/* Profile Dropdown */}
                 <div className="relative" ref={profileRef}>
                   <button
                     type="button"
@@ -353,12 +373,14 @@ function PerusahaanShell({
                   </button>
 
                   {profileOpen && (
-                    <div className="absolute right-0 mt-2 w-48 rounded-2xl border border-gray-200 bg-white p-1.5 shadow-lg">
+                    <div className="absolute right-0 mt-2 w-56 rounded-2xl border border-gray-200 bg-white p-1.5 shadow-lg">
                       <div className="border-b border-gray-100 px-3 py-2">
                         <p className="truncate text-xs font-bold text-[#111827]">
-                          {akun?.pic_nama || akun?.nama || "Mitra Industri"}
+                          {akun?.nama || "Perusahaan Mitra"}
                         </p>
-                        <p className="truncate text-[11px] text-gray-500">Perusahaan (IDUKA)</p>
+                        <p className="truncate text-[11px] text-gray-500">
+                          {akun?.email || "Akun Perusahaan"}
+                        </p>
                       </div>
 
                       <Link
@@ -366,8 +388,8 @@ function PerusahaanShell({
                         onClick={() => setProfileOpen(false)}
                         className="mt-1 flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50"
                       >
-                        <UserCircle className="h-4 w-4 text-gray-500" />
-                        <span>Profil Saya</span>
+                        <Building2 className="h-4 w-4 text-gray-500" />
+                        <span>Profil Perusahaan</span>
                       </Link>
 
                       <button
@@ -388,7 +410,7 @@ function PerusahaanShell({
             </div>
           </header>
 
-          {/* Mobile & Tablet Sub-Header */}
+          {/* Mobile Sub-Header */}
           <div className="mx-auto w-full max-w-[1680px] px-4 pt-5 sm:px-6 xl:hidden">
             <div className="flex items-center justify-between gap-3">
               <div>
@@ -397,25 +419,44 @@ function PerusahaanShell({
                 </h1>
                 <p className="text-xs text-gray-500">{currentMeta.subtitle}</p>
               </div>
+              {headerAction}
             </div>
 
-            <div className="mt-4 flex items-center gap-2.5">
-              <div className="relative flex-1">
-                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Cari nama siswa, kelas, atau pembimbing"
-                  className="w-full rounded-xl border border-gray-200/90 bg-white py-2.5 pl-10 pr-4 text-xs text-gray-700 placeholder:text-gray-400 focus:border-[#1B5E3A] focus:outline-none"
-                />
-              </div>
+            <div className="relative mt-4">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Cari siswa, kelas, atau pembimbing..."
+                className="w-full rounded-xl border border-gray-200/90 bg-white py-2.5 pl-10 pr-4 text-xs text-gray-700 placeholder:text-gray-400 focus:border-[#1B5E3A] focus:outline-none"
+              />
             </div>
           </div>
 
-          {/* Main Content */}
           <main className="px-4 py-5 sm:px-6 sm:py-6 xl:px-8">
             <div className="mx-auto w-full max-w-[1680px] space-y-5">
+              {akun?.passwordSementara && (
+                <div
+                  role="status"
+                  className="flex flex-col justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950 sm:flex-row sm:items-center"
+                >
+                  <div className="flex items-start gap-2.5 sm:items-center">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 sm:mt-0" />
+                    <p className="leading-relaxed">
+                      <span className="font-bold">Password sementara masih aktif.</span>{" "}
+                      Segera perbarui kata sandi melalui menu Profil Perusahaan.
+                    </p>
+                  </div>
+                  <Link
+                    to="/perusahaan/profil"
+                    className="w-fit shrink-0 rounded-xl bg-amber-600 px-3.5 py-2 text-[11px] font-bold text-white transition-colors hover:bg-amber-700"
+                  >
+                    Ubah Password
+                  </Link>
+                </div>
+              )}
+
               {children === undefined ? (
                 <Outlet />
               ) : (
@@ -431,35 +472,14 @@ function PerusahaanShell({
   );
 }
 
-export default function PerusahaanLayout({
-  title,
-  subtitle,
-  toastEl,
-  pendingJurnalCount = 0,
-  searchQuery,
-  onSearchChange,
-  children,
-}) {
+export default function PerusahaanLayout(props) {
   const sudahAdaKerangka = useContext(ShellContext);
-
   if (sudahAdaKerangka) {
     return (
-      <PerusahaanHalaman title={title} subtitle={subtitle} toastEl={toastEl}>
-        {children}
+      <PerusahaanHalaman title={props.title} subtitle={props.subtitle} toastEl={props.toastEl}>
+        {props.children}
       </PerusahaanHalaman>
     );
   }
-
-  return (
-    <PerusahaanShell
-      title={title}
-      subtitle={subtitle}
-      toastEl={toastEl}
-      pendingJurnalCount={pendingJurnalCount}
-      searchQuery={searchQuery}
-      onSearchChange={onSearchChange}
-    >
-      {children}
-    </PerusahaanShell>
-  );
+  return <PerusahaanShell {...props} />;
 }

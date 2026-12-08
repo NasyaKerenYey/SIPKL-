@@ -75,6 +75,8 @@ export const clearSession = (notice = null) => {
   sessionStorage.removeItem(USER_KEY);
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(USER_KEY);
+  sessionStorage.removeItem("sipkl_perusahaan_session");
+  localStorage.removeItem("sipkl_perusahaan_session");
   notify();
 };
 
@@ -84,8 +86,10 @@ export const getRole = () => getUser()?.role ?? null;
 
 const HOME_BY_ROLE = {
   siswa: "/dashboard",
-  mentor: "/mentor",
-  guru: "/guru",
+  perusahaan: "/perusahaan/dashboard",
+  dudi: "/perusahaan/dashboard",
+  mentor: "/perusahaan/dashboard",
+  guru: "/guru/dashboard",
   admin: "/admin",
 };
 
