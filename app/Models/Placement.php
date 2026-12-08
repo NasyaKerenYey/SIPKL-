@@ -8,7 +8,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
-#[Fillable(['siswa_id', 'pkl_period_id', 'perusahaan_id', 'teacher_id', 'mentor_id', 'start_date', 'end_date', 'status', 'reason'])]
+#[Fillable(['siswa_id', 'pkl_period_id', 'perusahaan_id', 'teacher_id', 'mentor_id',
+        'pembimbing_nama',
+        'pembimbing_jabatan', 'start_date', 'end_date', 'status', 'reason'])]
 class Placement extends Model
 {
     protected $casts = [

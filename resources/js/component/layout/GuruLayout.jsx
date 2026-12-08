@@ -10,7 +10,7 @@ import {
   LogOut,
   Menu,
   Search,
-  UserCircle,
+  User,
   Users,
   X,
 } from "lucide-react";
@@ -221,6 +221,12 @@ function GuruShell({ title, subtitle, toastEl, hideProfile, children }) {
       badge: baru,
       match: (u) => u.startsWith("/guru/laporan"),
     },
+    {
+      icon: User,
+      label: "Profil",
+      path: "/guru/profil",
+      match: (u) => u.startsWith("/guru/profil"),
+    },
   ];
 
   const shell = useMemo(
@@ -239,44 +245,50 @@ function GuruShell({ title, subtitle, toastEl, hideProfile, children }) {
         />
         {/* Sidebar Dark Forest Green */}
         <aside
-          className={`fixed inset-y-0 left-0 z-40 flex w-60 flex-col justify-between bg-[#0D3B22] px-3.5 py-5 text-white transition-transform duration-300 ${
+          className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col justify-between bg-[#0D3B22] text-white transition-transform duration-300 ${
             buka ? "translate-x-0" : "-translate-x-full xl:translate-x-0"
           }`}
         >
           <div>
             {/* Brand Header */}
-            <div className="flex items-start justify-between px-2.5 pb-6">
+            <div className="flex items-center justify-between px-6 pb-5 pt-6">
               <Link
                 to="/guru/dashboard"
                 onClick={() => setBuka(false)}
-                className="block"
+                className="flex items-center gap-2.5"
               >
-                <div className="inline-flex items-center gap-1.5 text-xl font-extrabold tracking-tight text-white">
-                  <span>SIPKL</span>
-                  <span className="h-2 w-2 rounded-full bg-[#F5E000]" />
+                <div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xl font-black tracking-tight text-white">
+                      SIPKL
+                    </span>
+                    <span className="h-2 w-2 rounded-full bg-[#F5E000]" />
+                  </div>
+                  <p className="text-[11px] font-medium text-emerald-200/75">
+                    Guru Pembimbing
+                  </p>
                 </div>
-                <p className="mt-0.5 text-xs font-medium text-emerald-300/80">
-                  Guru Pembimbing
-                </p>
               </Link>
 
               <button
                 type="button"
                 onClick={() => setBuka(false)}
                 aria-label="Tutup menu"
-                className="rounded-lg p-1 text-white/70 hover:bg-white/10 xl:hidden"
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg bg-white/10 text-white hover:bg-white/20 xl:hidden"
               >
-                <X className="h-5 w-5" />
+                <X className="h-4 w-4" />
               </button>
             </div>
 
             {/* Label Menu */}
-            <p className="px-3 text-[11px] font-bold uppercase tracking-wider text-emerald-300/55">
-              MENU
-            </p>
+            <div className="px-6 pb-2 pt-2">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-200/50">
+                MENU
+              </p>
+            </div>
 
             {/* Daftar Menu */}
-            <nav className="mt-2.5 flex flex-col gap-1.5">
+            <nav className="space-y-1 px-3.5">
               {menuGuru.map(({ icon: Icon, label, path, badge, match }) => {
                 const aktif = match(cleanUrl);
                 return (
@@ -284,16 +296,18 @@ function GuruShell({ title, subtitle, toastEl, hideProfile, children }) {
                     key={label}
                     to={path}
                     onClick={() => setBuka(false)}
-                    className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm transition-all ${
+                    className={`group flex items-center justify-between rounded-xl px-3.5 py-2.5 text-[13px] font-semibold transition-all ${
                       aktif
-                        ? "bg-[#235D3A] font-semibold text-white shadow-2xs"
-                        : "font-medium text-emerald-100/80 hover:bg-white/10 hover:text-white"
+                        ? "bg-[#1B5E3A] text-white shadow-xs"
+                        : "text-emerald-100/80 hover:bg-white/8 hover:text-white"
                     }`}
                   >
                     <div className="flex items-center gap-3">
                       <Icon
-                        className={`h-[18px] w-[18px] shrink-0 ${
-                          aktif ? "text-[#F5E000]" : "text-emerald-200/75"
+                        className={`h-4 w-4 shrink-0 transition-colors ${
+                          aktif
+                            ? "text-[#F5E000]"
+                            : "text-emerald-200/70 group-hover:text-white"
                         }`}
                       />
                       <span>{label}</span>
@@ -314,13 +328,13 @@ function GuruShell({ title, subtitle, toastEl, hideProfile, children }) {
         {/* Backdrop Drawer Mobile & Tablet */}
         {buka && (
           <div
-            className="fixed inset-0 z-30 bg-black/40 xl:hidden"
+            className="fixed inset-0 z-30 bg-black/45 backdrop-blur-2xs xl:hidden"
             onClick={() => setBuka(false)}
           />
         )}
 
         {/* Main Wrapper */}
-        <div className="xl:pl-60">
+        <div className="xl:pl-64">
           {/* Topbar */}
           <header className="sticky top-0 z-20 border-b border-gray-200/80 bg-white/95 px-4 py-3 backdrop-blur-xs sm:px-6 xl:px-8 xl:py-3.5">
             <div className="mx-auto flex w-full max-w-[1680px] items-center justify-between gap-4">
@@ -493,8 +507,8 @@ function GuruShell({ title, subtitle, toastEl, hideProfile, children }) {
                         onClick={() => setProfileOpen(false)}
                         className="mt-1 flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50"
                       >
-                        <UserCircle className="h-4 w-4 text-gray-500" />
-                        <span>Profil Saya</span>
+                        <User className="h-4 w-4 text-gray-500" />
+                        <span>Profil</span>
                       </Link>
 
                       <button

@@ -61,7 +61,7 @@ class LeaveService
             ->exists();
 
         if ($hasAttendanceConflict) {
-            abort(409, 'Data presensi atau izin yang disetujui sudah tercatat pada salah satu atau beberapa tanggal yang dipilih.');
+            abort(409, 'Attendance or approved leave already recorded for one or more selected dates.');
         }
 
         $attachment = $this->attachmentService->store(
@@ -109,7 +109,7 @@ class LeaveService
                 ->firstOrFail();
 
             if ($locked->status !== 'pending') {
-                abort(409, 'Pengajuan izin yang sudah diputuskan tidak dapat dibatalkan.');
+                abort(409, 'Cannot cancel a leave request that has already been decided.');
             }
 
             $evidenceId = $locked->evidence_id;
@@ -146,7 +146,7 @@ class LeaveService
                 ->firstOrFail();
 
             if ($locked->status !== 'pending') {
-                abort(409, 'Pengajuan izin ini sudah diputuskan sebelumnya.');
+                abort(409, 'Leave request has already been decided.');
             }
 
             $locked->update([
@@ -188,7 +188,7 @@ class LeaveService
                     $attendance->update([
                         'daily_status' => 'absent',
                         'review_status' => 'validated',
-                        'mentor_note' => "Izin ditolak: {$decisionReason}",
+                        'mentor_note' => "Leave rejected: {$decisionReason}",
                         'reviewed_at' => now(),
                     ]);
                 }
@@ -201,15 +201,15 @@ class LeaveService
     public function submitEarlyLeaveRequest(AttendanceDay $attendanceDay, array $data): EarlyLeaveRequest
     {
         if (!$attendanceDay->check_in_at) {
-            abort(409, 'Tidak dapat mengajukan pulang awal sebelum melakukan presensi masuk.');
+            abort(409, 'Cannot request early leave without check-in.');
         }
 
         if ($attendanceDay->check_out_at) {
-            abort(409, 'Anda sudah melakukan presensi pulang pada tanggal ini.');
+            abort(409, 'Already checked out for this date.');
         }
 
         if ($attendanceDay->daily_status !== 'present') {
-            abort(409, 'Pengajuan pulang awal hanya berlaku pada hari kerja dengan status hadir.');
+            abort(409, 'Early leave is only available on present attendance days.');
         }
 
         $localDate = Carbon::parse($attendanceDay->local_date);
@@ -220,7 +220,7 @@ class LeaveService
             ->exists();
 
         if ($existing) {
-            abort(409, 'Pengajuan pulang awal untuk tanggal ini sudah pernah dikirim.');
+            abort(409, 'Early leave request already exists for this date.');
         }
 
         $attendanceDay->loadMissing('placement');
@@ -262,7 +262,7 @@ class LeaveService
                 ->firstOrFail();
 
             if ($locked->status !== 'pending') {
-                abort(409, 'Pengajuan pulang awal yang sudah diputuskan tidak dapat dibatalkan.');
+                abort(409, 'Cannot cancel an early leave request that has already been decided.');
             }
 
             $locked->delete();
@@ -281,7 +281,7 @@ class LeaveService
                 ->firstOrFail();
 
             if ($locked->status !== 'pending') {
-                abort(409, 'Pengajuan pulang awal ini sudah diputuskan sebelumnya.');
+                abort(409, 'Early leave request has already been decided.');
             }
 
             $locked->update([

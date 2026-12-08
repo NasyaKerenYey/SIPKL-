@@ -10,17 +10,20 @@ class EnsureUserHasRole
 {
     public function handle(Request $request, Closure $next, string ...$roles): Response
     {
+        if (in_array('perusahaan', $roles, true)) {
+            $roles = array_unique(array_merge($roles, ['perusahaan', 'dudi', 'mentor']));
+        }
         if (!$request->user()) {
             return response()->json([
                 'success' => false,
-                'message' => 'Sesi Anda belum terautentikasi. Silakan masuk terlebih dahulu.'
+                'message' => 'Unauthenticated'
             ], 401);
         }
 
         if (!in_array($request->user()->role, $roles)) {
             return response()->json([
                 'success' => false,
-                'message' => 'Anda tidak memiliki hak akses ke halaman atau fitur ini.'
+                'message' => 'Forbidden'
             ], 403);
         }
 

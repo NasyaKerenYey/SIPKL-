@@ -111,9 +111,6 @@ class AssessmentService
             $nextRevisionCount = 0;
             if ($existingScores->isNotEmpty()) {
                 $maxRevision = (int) ($existingScores->max('revision_count') ?? 0);
-                if ($maxRevision >= 1) {
-                    abort(409, 'Batas revisi penilaian (maksimal 1 kali) sudah tercapai dan nilai telah terkunci.');
-                }
                 $nextRevisionCount = $maxRevision + 1;
             }
 

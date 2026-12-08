@@ -42,6 +42,15 @@ use App\Http\Controllers\Api\Teacher\PlacementController as TeacherPlacementCont
 use App\Http\Controllers\Api\Teacher\ReportController as TeacherReportController;
 use App\Http\Controllers\Api\Teacher\ProjectController as TeacherProjectController;
 use Illuminate\Http\Request;
+use App\Http\Controllers\Api\Company\AssessmentController as CompanyAssessmentController;
+use App\Http\Controllers\Api\Company\AttendanceController as CompanyAttendanceController;
+use App\Http\Controllers\Api\Company\DashboardController as CompanyDashboardController;
+use App\Http\Controllers\Api\Company\JournalController as CompanyJournalController;
+use App\Http\Controllers\Api\Company\LeaveController as CompanyLeaveController;
+use App\Http\Controllers\Api\Company\PlacementController as CompanyPlacementController;
+use App\Http\Controllers\Api\Company\ProjectController as CompanyProjectController;
+use App\Http\Controllers\Api\Company\ReportController as CompanyReportController;
+use App\Http\Controllers\Api\Company\ScheduleController as CompanyScheduleController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/user', function (Request $request) {
@@ -147,45 +156,50 @@ Route::middleware(['auth:sanctum', 'active', 'role:siswa'])->prefix('student')->
     Route::get('dashboard', [StudentDashboardController::class, 'index']);
 });
 
-Route::middleware(['auth:sanctum', 'active', 'role:mentor'])->prefix('mentor')->group(function () {
-    Route::get('placements', [MentorPlacementController::class, 'index']);
-    Route::get('attendance', [MentorAttendanceController::class, 'index']);
-    Route::patch('attendance/{attendanceDay}/validate', [MentorAttendanceController::class, 'validate']);
-    Route::post('attendance/bulk-validate', [MentorAttendanceController::class, 'bulkValidate']);
-    Route::patch('attendance/{attendanceDay}/correct', [MentorAttendanceController::class, 'correct']);
+$companyRoutes = function () {
+    Route::get('placements', [CompanyPlacementController::class, 'index']);
+    Route::patch('placements/{placement}/supervisor', [CompanyPlacementController::class, 'updateSupervisor']);
 
-    Route::get('leave-requests', [MentorLeaveController::class, 'index']);
-    Route::get('leave-requests/{leaveRequest}', [MentorLeaveController::class, 'show']);
-    Route::patch('leave-requests/{leaveRequest}/decision', [MentorLeaveController::class, 'decide']);
-    Route::get('early-leave-requests', [MentorLeaveController::class, 'indexEarlyLeave']);
-    Route::patch('early-leave-requests/{earlyLeaveRequest}/decision', [MentorLeaveController::class, 'decideEarlyLeave']);
+    Route::get('attendance', [CompanyAttendanceController::class, 'index'])->middleware('throttle:30,1');
+    Route::patch('attendance/{attendanceDay}/validate', [CompanyAttendanceController::class, 'validate'])->middleware('throttle:10,1');
+    Route::post('attendance/bulk-validate', [CompanyAttendanceController::class, 'bulkValidate']);
+    Route::patch('attendance/{attendanceDay}/correct', [CompanyAttendanceController::class, 'correct'])->middleware('throttle:10,1');
 
-    Route::get('journals', [MentorJournalController::class, 'index']);
-    Route::post('journals/{journal}/review', [MentorJournalController::class, 'review']);
-    Route::post('journals/bulk-review', [MentorJournalController::class, 'bulkReview']);
+    Route::get('leave-requests', [CompanyLeaveController::class, 'index'])->middleware('throttle:30,1');
+    Route::get('leave-requests/{leaveRequest}', [CompanyLeaveController::class, 'show']);
+    Route::patch('leave-requests/{leaveRequest}/decision', [CompanyLeaveController::class, 'decide'])->middleware('throttle:10,1');
+    Route::get('early-leave-requests', [CompanyLeaveController::class, 'indexEarlyLeave']);
+    Route::patch('early-leave-requests/{earlyLeaveRequest}/decision', [CompanyLeaveController::class, 'decideEarlyLeave'])->middleware('throttle:10,1');
 
-    Route::get('assessments', [MentorAssessmentController::class, 'index']);
-    Route::get('placements/{placement}/assessment', [MentorAssessmentController::class, 'showByPlacement']);
-    Route::put('assessments/{assessment}/scores/industry', [MentorAssessmentController::class, 'submitIndustryScores']);
-    Route::post('assessments/{assessment}/finalize', [MentorAssessmentController::class, 'finalize']);
+    Route::get('journals', [CompanyJournalController::class, 'index']);
+    Route::post('journals/{journal}/review', [CompanyJournalController::class, 'review']);
+    Route::post('journals/bulk-review', [CompanyJournalController::class, 'bulkReview']);
 
-    Route::get('company/schedule', [MentorScheduleController::class, 'index']);
-    Route::post('company/schedule', [MentorScheduleController::class, 'store']);
-    Route::patch('company/schedule', [MentorScheduleController::class, 'update']);
-    Route::get('company/holidays', [MentorScheduleController::class, 'indexHolidays']);
-    Route::post('company/holidays', [MentorScheduleController::class, 'storeHoliday']);
-    Route::delete('company/holidays/{holiday}', [MentorScheduleController::class, 'destroyHoliday']);
+    Route::get('assessments', [CompanyAssessmentController::class, 'index']);
+    Route::get('placements/{placement}/assessment', [CompanyAssessmentController::class, 'showByPlacement']);
+    Route::put('assessments/{assessment}/scores/industry', [CompanyAssessmentController::class, 'submitIndustryScores']);
+    Route::post('assessments/{assessment}/finalize', [CompanyAssessmentController::class, 'finalize']);
 
-    Route::get('projects', [MentorProjectController::class, 'index']);
-    Route::get('projects/{project}', [MentorProjectController::class, 'show']);
-    Route::post('projects/{project}/review', [MentorProjectController::class, 'review']);
+    Route::get('company/schedule', [CompanyScheduleController::class, 'index']);
+    Route::post('company/schedule', [CompanyScheduleController::class, 'store']);
+    Route::patch('company/schedule', [CompanyScheduleController::class, 'update']);
+    Route::get('company/holidays', [CompanyScheduleController::class, 'indexHolidays']);
+    Route::post('company/holidays', [CompanyScheduleController::class, 'storeHoliday']);
+    Route::delete('company/holidays/{holiday}', [CompanyScheduleController::class, 'destroyHoliday']);
 
-    Route::get('reports', [MentorReportController::class, 'index']);
-    Route::post('reports', [MentorReportController::class, 'store']);
-    Route::post('reports/{report}/additional-data', [MentorReportController::class, 'sendAdditionalData']);
+    Route::get('projects', [CompanyProjectController::class, 'index']);
+    Route::get('projects/{project}', [CompanyProjectController::class, 'show']);
+    Route::post('projects/{project}/review', [CompanyProjectController::class, 'review']);
 
-    Route::get('dashboard', [MentorDashboardController::class, 'index']);
-});
+    Route::get('reports', [CompanyReportController::class, 'index']);
+    Route::post('reports', [CompanyReportController::class, 'store']);
+    Route::post('reports/{report}/additional-data', [CompanyReportController::class, 'sendAdditionalData']);
+
+    Route::get('dashboard', [CompanyDashboardController::class, 'index'])->middleware('throttle:20,1');
+};
+
+Route::middleware(['auth:sanctum', 'active', 'role:perusahaan,dudi,mentor'])->prefix('company')->group($companyRoutes);
+Route::middleware(['auth:sanctum', 'active', 'role:perusahaan,dudi,mentor'])->prefix('mentor')->group($companyRoutes);
 
 Route::middleware(['auth:sanctum', 'active', 'role:guru'])->prefix('teacher')->group(function () {
     Route::get('placements', [TeacherPlacementController::class, 'index']);

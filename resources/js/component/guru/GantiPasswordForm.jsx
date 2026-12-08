@@ -5,7 +5,7 @@ import { Button, Field, inputCls } from "./ui";
 
 export default function GantiPasswordForm({
   onDone,
-  submitLabel = "Simpan kata sandi baru",
+  submitLabel = "Simpan password baru",
 }) {
   const [lama, setLama] = useState("");
   const [baru, setBaru] = useState("");
@@ -15,7 +15,7 @@ export default function GantiPasswordForm({
 
   const submit = async (e) => {
     e.preventDefault();
-    if (baru !== konfirmasi) return setError("Konfirmasi kata sandi tidak sama.");
+    if (baru !== konfirmasi) return setError("Konfirmasi password tidak sama.");
     const r = await changeGuruPassword(lama, baru);
     if (!r.ok) return setError(r.error);
     setError("");
@@ -28,7 +28,7 @@ export default function GantiPasswordForm({
 
   return (
     <form onSubmit={submit} className="space-y-4">
-      <Field label="Kata sandi lama">
+      <Field label="Password lama">
         <div className="relative">
           <input
             type={show.lama ? "text" : "password"}
@@ -49,8 +49,8 @@ export default function GantiPasswordForm({
         </div>
       </Field>
       <Field
-        label="Kata sandi baru"
-        hint="Minimal 8 karakter dan berbeda dari kata sandi lama."
+        label="Password baru"
+        hint="Minimal 8 karakter dan berbeda dari password lama."
       >
         <div className="relative">
           <input
@@ -71,7 +71,7 @@ export default function GantiPasswordForm({
           </button>
         </div>
       </Field>
-      <Field label="Ulangi kata sandi baru">
+      <Field label="Ulangi password baru">
         <div className="relative">
           <input
             type={show.konfirmasi ? "text" : "password"}

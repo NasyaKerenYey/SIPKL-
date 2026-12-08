@@ -80,7 +80,7 @@ export async function changeGuruPassword(lama, baru) {
   const idx = semua.findIndex((a) => a.email === sesi.email);
   if (idx !== -1) {
     if (baru.length < 8)
-      return { ok: false, error: "Kata sandi baru minimal 8 karakter." };
+      return { ok: false, error: "Password baru minimal 8 karakter." };
     semua[idx] = { ...semua[idx], password: baru, passwordSementara: false };
     saveAkun(semua);
   }

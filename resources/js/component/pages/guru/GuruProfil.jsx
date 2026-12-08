@@ -24,7 +24,6 @@ import { Link } from "../../../utils/router";
 import { getGuruSession } from "../../../utils/guruAuth";
 import { api } from "../../../utils/api";
 import { getToken, setSession } from "../../../utils/auth";
-import { formatPhone62, validatePhone62 } from "../../../utils/formValidation";
 import { fmtTanggal, getSiswaGuru } from "../../../utils/guruData";
 import useToast from "../../../hooks/useToast";
 import GantiPasswordForm from "../../guru/GantiPasswordForm";
@@ -70,7 +69,18 @@ const persen = (periode) => {
   return Math.round(Math.min(1, Math.max(0, (Date.now() - a) / (b - a))) * 100);
 };
 
-const formatWaOtomatis = (nilai) => formatPhone62(nilai, { keepPrefix: true });
+const formatWaOtomatis = (nilai) => {
+  let digits = String(nilai || "").replace(/\D/g, "");
+  if (digits.startsWith("62")) digits = digits.slice(2);
+  if (digits.startsWith("0")) digits = digits.slice(1);
+  digits = digits.slice(0, 13);
+  if (!digits) return "+62 ";
+  const p1 = digits.slice(0, 3);
+  const p2 = digits.slice(3, 7);
+  const p3 = digits.slice(7, 11);
+  const p4 = digits.slice(11);
+  return "+62 " + [p1, p2, p3, p4].filter(Boolean).join("-");
+};
 
 const linkWa = (telp) =>
   "https://wa.me/" + String(telp).replace(/\D/g, "").replace(/^0/, "62");
@@ -392,13 +402,11 @@ export default function GuruProfil() {
     e.preventDefault();
     if (savingTelp) return;
     const formatted = formatWaOtomatis(telp).trim();
-    const telpErr = validatePhone62(formatted, {
-      required: true,
-      label: "Nomor WhatsApp",
-      mustStartWith8: true,
-    });
-    if (telpErr) {
-      return setGalat(telpErr);
+    const localDigits = formatted.replace(/\D/g, "").replace(/^62/, "");
+    if (localDigits.length < 8 || localDigits.length > 13) {
+      return setGalat(
+        "Masukkan nomor WhatsApp yang valid (8–13 digit setelah +62)."
+      );
     }
 
     const token = getToken();
@@ -883,15 +891,8 @@ export default function GuruProfil() {
                   className="h-10 w-full rounded-xl border border-gray-200 bg-[#F6F7F5]/60 px-3.5 text-xs font-bold text-[#111827] transition focus:border-[#1B5E3A] focus:bg-white focus:outline-none"
                   value={telp}
                   onChange={(e) => {
-                    const formatted = formatPhone62(e.target.value, { keepPrefix: true });
-                    setTelp(formatted);
-                    setGalat(
-                      validatePhone62(formatted, {
-                        required: true,
-                        label: "Nomor WhatsApp",
-                        mustStartWith8: true,
-                      })
-                    );
+                    setTelp(formatWaOtomatis(e.target.value));
+                    if (galat) setGalat("");
                   }}
                   onKeyDown={(e) => {
                     if (e.key === "Backspace" && telp.trim() === "+62") {

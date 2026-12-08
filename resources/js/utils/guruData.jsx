@@ -42,7 +42,7 @@ const AKUN_SEED = [
     passwordSementara: false,
   },
   {
-    // Akun ini sengaja belum punya siswa & kata sandi sementara, untuk menguji tampilan kosong dan wajib ganti password.
+    // Akun ini sengaja belum punya siswa & password sementara, untuk menguji tampilan kosong dan wajib ganti password.
     id: "g2",
     nama: "Bpk. Budi Santoso, S.Kom.",
     nip: "198811052012011003",

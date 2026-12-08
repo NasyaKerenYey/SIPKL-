@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { OutletContext } from "./utils/router";
 import ProtectedRoute from "./component/ProtectedRoute";
 import GuruGuard from "./component/GuruGuard";
+import PerusahaanGuard from "./component/PerusahaanGuard";
 import GuruLayout from "./component/layout/GuruLayout";
 import AdminGuard from "./component/AdminGuard";
 import AdminLayout from "./component/layout/AdminLayout";
@@ -28,7 +29,12 @@ const JUDUL_HALAMAN = {
     Journal: "Jurnal Kegiatan",
     Nilai: "Penilaian & Sertifikat",
     Info: "Informasi & Pedoman PKL",
-    "perusahaan/Dashboard": "Portal Perusahaan",
+    "perusahaan/PerusahaanDashboard": "Dashboard Perusahaan",
+    "perusahaan/PerusahaanSiswa": "Siswa PKL",
+    "perusahaan/PerusahaanJurnal": "Catatan Jurnal",
+    "perusahaan/PerusahaanNilai": "Penilaian Siswa (4 TP)",
+    "perusahaan/PerusahaanLapor": "Lapor ke Guru",
+    "perusahaan/PerusahaanProfil": "Profil Perusahaan",
     "guru/GuruDashboard": "Dashboard Guru Pembimbing",
     "guru/GuruSiswa": "Siswa Bimbingan",
     "guru/GuruSiswaDetail": "Detail Monitoring Siswa",
@@ -97,6 +103,13 @@ const SISWA_LAYOUT = (page) => (
     </>
 );
 
+const PERUSAHAAN_LAYOUT = (page) => (
+    <>
+        <PageTitleSync />
+        <PerusahaanGuard>{page}</PerusahaanGuard>
+    </>
+);
+
 const DEFAULT_LAYOUT = (page) => (
     <>
         <PageTitleSync />
@@ -111,7 +124,7 @@ const layoutUntuk = (name) => {
     if (name === "admin/AdminLogin") return DEFAULT_LAYOUT;
     if (name.startsWith("admin/")) return ADMIN_LAYOUT;
     if (name.startsWith("guru/")) return GURU_LAYOUT;
-    if (name.startsWith("perusahaan/")) return DEFAULT_LAYOUT;
+    if (name.startsWith("perusahaan/")) return PERUSAHAAN_LAYOUT;
     if (HALAMAN_SISWA.includes(name)) return SISWA_LAYOUT;
     return null;
 };

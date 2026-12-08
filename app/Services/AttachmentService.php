@@ -52,14 +52,18 @@ class AttachmentService
 
     public function streamResponse(Attachment $attachment)
     {
-        return Storage::disk($attachment->disk)->response(
-            $attachment->key,
-            basename($attachment->key),
-            [
+        $disk = Storage::disk($attachment->disk);
+        $path = $disk->path($attachment->key);
+
+        if (!$disk->exists($attachment->key)) {
+            abort(404, 'File not found');
+        }
+
+        return response()->file($path, [
                 'Content-Type' => $attachment->mime_type,
+                'Content-Disposition' => 'inline; filename="' . basename($attachment->key) . '"',
                 'Cache-Control' => 'private, no-store, max-age=0',
                 'X-Content-Type-Options' => 'nosniff',
-            ]
-        );
+            ]);
     }
 }

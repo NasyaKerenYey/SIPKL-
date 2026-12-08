@@ -1,485 +1,282 @@
-import LogoutConfirmModal from "../LogoutConfirmModal";
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { usePage } from "@inertiajs/react";
+import { useEffect, useRef, useState } from "react";
+import { Link, useLocation, useNavigate } from "../../utils/router";
 import {
-  AlertTriangle,
+  Award,
   Bell,
-  Building2,
-  GraduationCap,
+  BookOpen,
+  Flag,
   LayoutGrid,
   LogOut,
   Menu,
   Search,
-  X,
+  User,
+  Users,
 } from "lucide-react";
-import { Link, Outlet, useNavigate } from "../../utils/router";
+import { isLoggedIn, onAuthChange } from "../../utils/auth";
 import { getPerusahaanSession, logoutPerusahaan } from "../../utils/perusahaanAuth";
-import { onAuthChange } from "../../utils/auth";
+import { countJurnalMenunggu, usePerusahaanLiveSync } from "../../utils/perusahaanData";
+import PerusahaanSidebar from "./PerusahaanSidebar";
+import PeriodFloatingAlert from "../ui/PeriodFloatingAlert";
 
-const ShellContext = createContext(null);
-
-function getInitials(nama) {
-  const parts = String(nama || "")
+const inisial = (nama) => {
+  const parts = String(nama || "Perusahaan")
+    .trim()
     .split(/\s+/)
-    .filter((k) => k && !/^(PT|CV|UD|PD)\.?$/i.test(k));
+    .filter((k) => k && !/\.$|^(Ibu|Bpk|PT|CV)$/i.test(k));
   if (parts.length === 0) return "PR";
-  return parts
-    .slice(0, 2)
-    .map((k) => k[0])
-    .join("")
-    .toUpperCase();
-}
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[1][0]).toUpperCase();
+};
 
-function PerusahaanHalaman({ title, subtitle, toastEl, children }) {
-  const shell = useContext(ShellContext);
-  const setHeader = shell?.setHeader;
-
-  useEffect(() => {
-    if (!setHeader) return undefined;
-    setHeader(title ? { title, subtitle } : null);
-    return () => setHeader(null);
-  }, [setHeader, title, subtitle]);
+function PerusahaanProfileCard({ akun }) {
+  const namaTampil = akun?.pic_nama || akun?.nama || "Pembimbing Industri";
+  const namaPerusahaan = akun?.nama || "Perusahaan Mitra";
 
   return (
-    <>
-      {children}
-      {toastEl}
-    </>
+    <Link
+      to="/perusahaan/profil"
+      className="flex items-center gap-2.5 rounded-xl border border-slate-200/80 bg-white px-2.5 py-1.5 transition hover:border-emerald-300 hover:bg-slate-50"
+    >
+      <div className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-emerald-800 text-xs font-bold text-white">
+        {akun?.foto ? (
+          <img
+            src={akun.foto}
+            alt={namaTampil}
+            className="h-full w-full object-cover"
+          />
+        ) : (
+          inisial(namaTampil)
+        )}
+      </div>
+      <div className="hidden text-left sm:block">
+        <p className="max-w-[140px] truncate text-xs font-bold leading-tight text-slate-900">
+          {namaTampil}
+        </p>
+        <p className="max-w-[140px] truncate text-[10px] font-medium text-slate-500">
+          {namaPerusahaan}
+        </p>
+      </div>
+    </Link>
   );
 }
 
-function PerusahaanShell({
+export default function PerusahaanLayout({
   title,
   subtitle,
   toastEl,
-  pendingJurnalCount = 0,
-  searchQuery: externalSearch,
-  onSearchChange: externalOnSearch,
-  headerAction,
+  avatarOnly = false,
+  hideProfile = false,
+  hideSearch = false,
+  searchValue,
+  onSearchChange,
   children,
 }) {
-  const nav = useNavigate();
-  const { url } = usePage();
-  const cleanUrl = String(url || "").split("?")[0];
+  const navigate = useNavigate();
+  const location = useLocation();
+  const cleanUrl = String(location?.pathname || "").split("?")[0];
+  const isProfilPage =
+    cleanUrl === "/perusahaan/profil" || cleanUrl.startsWith("/perusahaan/profil/");
 
-  const [, setAuthTick] = useState(0);
-  const akun = getPerusahaanSession();
-  const [buka, setBuka] = useState(false);
-
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [internalSearch, setInternalSearch] = useState("");
-  const searchQuery = externalSearch !== undefined ? externalSearch : internalSearch;
-  const setSearchQuery = externalOnSearch || setInternalSearch;
-
   const [notifOpen, setNotifOpen] = useState(false);
-  const [profileOpen, setProfileOpen] = useState(false);
-  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const [, setAuthTick] = useState(0);
+  const searchInputRef = useRef(null);
 
-  const profileRef = useRef(null);
-  const notifRef = useRef(null);
+  useEffect(
+    () =>
+      onAuthChange(() => {
+        if (!isLoggedIn()) {
+          window.location.replace("/login");
+          return;
+        }
+        setAuthTick((t) => t + 1);
+      }),
+    []
+  );
 
-  const [header, setHeader] = useState(() => (title ? { title, subtitle } : null));
+  const akun = getPerusahaanSession();
+  usePerusahaanLiveSync(akun?.id);
+  const pending = countJurnalMenunggu();
 
-  useEffect(() => {
-    const onAuth = () => setAuthTick((t) => t + 1);
-    window.addEventListener("sipkl-auth", onAuth);
-    const off = onAuthChange(onAuth);
-    return () => {
-      window.removeEventListener("sipkl-auth", onAuth);
-      off();
-    };
-  }, []);
-
-  useEffect(() => {
-    const handleClickOutside = (e) => {
-      if (profileRef.current && !profileRef.current.contains(e.target)) {
-        setProfileOpen(false);
-      }
-      if (notifRef.current && !notifRef.current.contains(e.target)) {
-        setNotifOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-
-  const currentMeta = useMemo(() => {
-    if (header?.title) {
-      return {
-        title: header.title,
-        subtitle: header.subtitle || `Portal Mitra Industri · ${akun?.nama || "IDUKA"}`,
-      };
-    }
-    if (cleanUrl.startsWith("/perusahaan/siswa")) {
-      return {
-        title: "Siswa PKL & Pengawasan",
-        subtitle: "Validasi kehadiran, review jurnal harian, izin, dan penilaian 4 TP",
-      };
-    }
-    if (cleanUrl.startsWith("/perusahaan/profil")) {
-      return {
-        title: "Profil Perusahaan",
-        subtitle: "Kelengkapan data perusahaan, PIC penanggung jawab, dan keamanan akun",
-      };
-    }
-    return {
-      title: "Dashboard Perusahaan",
-      subtitle: `Portal Pembimbingan PKL · ${akun?.nama || "Mitra Industri"}`,
-    };
-  }, [cleanUrl, header, akun?.nama]);
-
-  const keluar = () => {
-    setBuka(false);
-    setProfileOpen(false);
-    logoutPerusahaan();
-    nav("/login", { replace: true });
+  const query = searchValue !== undefined ? searchValue : internalSearch;
+  const handleSearchInput = (val) => {
+    if (onSearchChange) onSearchChange(val);
+    else setInternalSearch(val);
   };
 
-  const menuPerusahaan = [
-    {
-      icon: LayoutGrid,
-      label: "Dashboard",
-      path: "/perusahaan/dashboard",
-      badge: pendingJurnalCount,
-      match: (u) => u === "/perusahaan" || u === "/perusahaan/dashboard",
-    },
-    {
-      icon: GraduationCap,
-      label: "Siswa & Pengawasan",
-      path: "/perusahaan/siswa",
-      match: (u) => u.startsWith("/perusahaan/siswa"),
-    },
-    {
-      icon: Building2,
-      label: "Profil Perusahaan",
-      path: "/perusahaan/profil",
-      match: (u) => u.startsWith("/perusahaan/profil"),
-    },
-  ];
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (
+        e.key === "/" &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")
+      ) {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
-  const shell = useMemo(
-    () => ({ akun, buka, toggle: () => setBuka((v) => !v), setHeader }),
-    [akun, buka]
-  );
+  const logout = () => {
+    setIsSidebarOpen(false);
+    logoutPerusahaan();
+    navigate("/login", { replace: true });
+  };
+
+  const menu = [
+    { icon: LayoutGrid, label: "Dashboard", path: "/perusahaan/dashboard" },
+    { icon: Users, label: "Siswa", path: "/perusahaan/siswa" },
+    { icon: BookOpen, label: "Jurnal", path: "/perusahaan/jurnal", badge: pending },
+    { icon: Award, label: "Nilai", path: "/perusahaan/nilai" },
+    { icon: Flag, label: "Lapor", path: "/perusahaan/lapor" },
+    { icon: User, label: "Profil", path: "/perusahaan/profil" },
+  ];
+  const bottom = [{ icon: LogOut, label: "Keluar", onClick: logout }];
+
+  const showSearch = !hideSearch && !isProfilPage;
+  const showProfile = !hideProfile && !isProfilPage;
 
   return (
-    <ShellContext.Provider value={shell}>
-      <div className="min-h-screen bg-[#F6F7F5] text-[#111827] antialiased">
-        <LogoutConfirmModal
-          open={logoutConfirmOpen}
-          onClose={() => setLogoutConfirmOpen(false)}
-          onConfirm={keluar}
+    <div className="min-h-screen bg-slate-50 text-slate-800">
+      {toastEl}
+
+      <PerusahaanSidebar
+        isOpen={isSidebarOpen}
+        onClose={() => setIsSidebarOpen(false)}
+        menu={menu}
+        bottom={bottom}
+        akun={akun}
+      />
+
+      {isSidebarOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-slate-900/40 lg:hidden"
+          onClick={() => setIsSidebarOpen(false)}
         />
+      )}
 
-        {/* Sidebar Dark Forest Green */}
-        <aside
-          className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col justify-between bg-[#0D3B22] text-white transition-transform duration-300 ${
-            buka ? "translate-x-0" : "-translate-x-full xl:translate-x-0"
-          }`}
-        >
-          <div>
-            <div className="flex items-center justify-between px-6 pb-5 pt-6">
-              <Link
-                to="/perusahaan/dashboard"
-                onClick={() => setBuka(false)}
-                className="flex items-center gap-2.5"
-              >
-                <div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-xl font-black tracking-tight text-white">SIPKL</span>
-                    <span className="h-2 w-2 rounded-full bg-[#F5E000]" />
-                  </div>
-                  <p className="text-[11px] font-medium text-emerald-200/75 truncate max-w-[175px]">
-                    {akun?.nama || "Mitra Industri"}
-                  </p>
-                </div>
-              </Link>
-
+      <div className="lg:pl-64">
+        <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/95 px-4 py-3.5 backdrop-blur-xs sm:px-8">
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
+            <div className="flex min-w-0 items-center gap-3">
               <button
                 type="button"
-                onClick={() => setBuka(false)}
-                aria-label="Tutup menu"
-                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg bg-white/10 text-white hover:bg-white/20 xl:hidden"
+                onClick={() => setIsSidebarOpen(true)}
+                aria-label="Buka menu"
+                className="shrink-0 rounded-xl border border-slate-200 bg-slate-50 p-2 text-slate-700 hover:bg-slate-100 lg:hidden"
               >
-                <X className="h-4 w-4" />
+                <Menu className="h-5 w-5" />
               </button>
+              <div className="min-w-0">
+                <h1 className="truncate text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl">
+                  {title}
+                </h1>
+                {subtitle && (
+                  <p className="hidden truncate text-xs text-slate-500 sm:block">
+                    {subtitle}
+                  </p>
+                )}
+              </div>
             </div>
 
-            <div className="px-6 pb-2 pt-2">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-200/50">
-                MENU PERUSAHAAN
-              </p>
-            </div>
+            <div className="flex shrink-0 items-center gap-2.5 sm:gap-3">
+              {showSearch && (
+                <div className="relative hidden md:block">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <input
+                    ref={searchInputRef}
+                    type="text"
+                    value={query}
+                    onChange={(e) => handleSearchInput(e.target.value)}
+                    placeholder="Cari siswa atau jurnal"
+                    aria-label="Cari siswa atau jurnal"
+                    className="w-64 rounded-xl border border-slate-200 bg-slate-50/70 py-2 pl-9 pr-8 text-xs text-slate-700 placeholder:text-slate-400 focus:border-emerald-400 focus:bg-white focus:outline-none xl:w-72"
+                  />
+                  <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-400">
+                    /
+                  </kbd>
+                </div>
+              )}
 
-            <nav className="space-y-1 px-3.5">
-              {menuPerusahaan.map(({ icon: Icon, label, path, badge, match }) => {
-                const aktif = match(cleanUrl);
-                return (
-                  <Link
-                    key={label}
-                    to={path}
-                    onClick={() => setBuka(false)}
-                    className={`group flex items-center justify-between rounded-xl px-3.5 py-2.5 text-[13px] font-semibold transition-all ${
-                      aktif
-                        ? "bg-[#1B5E3A] text-white shadow-xs"
-                        : "text-emerald-100/80 hover:bg-white/8 hover:text-white"
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <Icon
-                        className={`h-4 w-4 shrink-0 transition-colors ${
-                          aktif
-                            ? "text-[#F5E000]"
-                            : "text-emerald-200/70 group-hover:text-white"
-                        }`}
-                      />
-                      <span>{label}</span>
-                    </div>
-
-                    {Number(badge) > 0 && (
-                      <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#F5E000] px-1.5 text-[11px] font-extrabold text-[#0D3B22]">
-                        {badge}
-                      </span>
-                    )}
-                  </Link>
-                );
-              })}
-            </nav>
-          </div>
-
-          <div className="border-t border-white/10 p-4">
-            <div className="rounded-xl bg-white/8 px-3.5 py-2.5">
-              <p className="truncate text-xs font-bold text-white">{akun?.pic_nama || akun?.nama}</p>
-              <p className="truncate text-[11px] text-emerald-200/75">{akun?.email}</p>
-            </div>
-          </div>
-        </aside>
-
-        {buka && (
-          <div
-            className="fixed inset-0 z-30 bg-black/40 xl:hidden"
-            onClick={() => setBuka(false)}
-          />
-        )}
-
-        <div className="xl:pl-64">
-          {/* Topbar */}
-          <header className="sticky top-0 z-20 border-b border-gray-200/80 bg-white/95 px-4 py-3 backdrop-blur-xs sm:px-6 xl:px-8 xl:py-3.5">
-            <div className="mx-auto flex w-full max-w-[1680px] items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
+              <div className="relative">
                 <button
                   type="button"
-                  onClick={() => setBuka(true)}
-                  aria-label="Buka menu"
-                  className="rounded-lg border border-gray-200 bg-white p-2 text-gray-700 hover:bg-gray-50 xl:hidden"
+                  onClick={() => setNotifOpen((prev) => !prev)}
+                  aria-label="Notifikasi validasi jurnal"
+                  className="relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:border-emerald-300 hover:bg-slate-50"
                 >
-                  <Menu className="h-4 w-4" />
+                  <Bell className="h-4 w-4" />
+                  {pending > 0 && (
+                    <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-amber-500 ring-2 ring-white" />
+                  )}
                 </button>
 
-                <Link
-                  to="/perusahaan/dashboard"
-                  className="inline-flex items-center gap-1.5 text-base font-extrabold tracking-tight text-[#111827] xl:hidden"
-                >
-                  <span>SIPKL</span>
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#F5E000]" />
-                </Link>
-
-                <div className="hidden xl:block">
-                  <h1 className="text-xl font-extrabold tracking-tight text-[#111827]">
-                    {currentMeta.title}
-                  </h1>
-                  <p className="text-xs text-gray-500">{currentMeta.subtitle}</p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2.5 sm:gap-3">
-                <div className="relative hidden xl:block">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Cari nama siswa, kelas, atau pembimbing..."
-                    className="w-80 rounded-xl border border-gray-200/90 bg-[#F6F7F5] py-2 pl-9 pr-4 text-xs text-gray-700 placeholder:text-gray-400 focus:border-[#1B5E3A] focus:bg-white focus:outline-none"
-                  />
-                </div>
-
-                {/* Notifikasi */}
-                <div className="relative" ref={notifRef}>
-                  <button
-                    type="button"
-                    onClick={() => setNotifOpen((prev) => !prev)}
-                    aria-label="Notifikasi"
-                    className="relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 transition hover:bg-gray-50"
-                  >
-                    <Bell className="h-4 w-4" />
-                    {Number(pendingJurnalCount) > 0 && (
-                      <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-amber-500" />
-                    )}
-                  </button>
-
-                  {notifOpen && (
-                    <div className="absolute right-0 mt-2 w-80 rounded-2xl border border-gray-200 bg-white p-3.5 shadow-lg">
-                      <div className="flex items-center justify-between border-b border-gray-100 pb-2">
-                        <p className="text-xs font-bold text-gray-900">Notifikasi Pembimbingan</p>
-                        <button
-                          type="button"
-                          onClick={() => setNotifOpen(false)}
-                          className="text-[11px] text-gray-400 hover:text-gray-600"
-                        >
-                          Tutup
-                        </button>
-                      </div>
-                      <div className="mt-2.5">
-                        {Number(pendingJurnalCount) > 0 ? (
-                          <Link
-                            to="/perusahaan/siswa"
-                            onClick={() => setNotifOpen(false)}
-                            className="block rounded-xl bg-amber-50 p-2.5 text-xs hover:bg-amber-100/70"
-                          >
-                            <p className="font-bold text-amber-900">
-                              {pendingJurnalCount} jurnal siswa menunggu validasi
-                            </p>
-                            <p className="mt-0.5 text-[11px] text-amber-700">
-                              Klik untuk memeriksa catatan kegiatan harian siswa
-                            </p>
-                          </Link>
-                        ) : (
-                          <p className="py-3 text-center text-xs text-gray-400">
-                            Semua jurnal harian sudah tervalidasi
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Profile Dropdown */}
-                <div className="relative" ref={profileRef}>
-                  <button
-                    type="button"
-                    onClick={() => setProfileOpen((prev) => !prev)}
-                    aria-label="Menu profil perusahaan"
-                    className="flex h-9 w-9 cursor-pointer items-center justify-center overflow-hidden rounded-full bg-[#0D3B22] text-xs font-extrabold text-[#F5E000] ring-2 ring-transparent transition hover:ring-[#1B5E3A]/30"
-                  >
-                    {akun?.foto ? (
-                      <img
-                        src={akun.foto}
-                        alt={akun?.nama || "Perusahaan"}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      getInitials(akun?.nama)
-                    )}
-                  </button>
-
-                  {profileOpen && (
-                    <div className="absolute right-0 mt-2 w-56 rounded-2xl border border-gray-200 bg-white p-1.5 shadow-lg">
-                      <div className="border-b border-gray-100 px-3 py-2">
-                        <p className="truncate text-xs font-bold text-[#111827]">
-                          {akun?.nama || "Perusahaan Mitra"}
-                        </p>
-                        <p className="truncate text-[11px] text-gray-500">
-                          {akun?.email || "Akun Perusahaan"}
-                        </p>
-                      </div>
-
-                      <Link
-                        to="/perusahaan/profil"
-                        onClick={() => setProfileOpen(false)}
-                        className="mt-1 flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50"
-                      >
-                        <Building2 className="h-4 w-4 text-gray-500" />
-                        <span>Profil Perusahaan</span>
-                      </Link>
-
+                {notifOpen && (
+                  <div className="absolute right-0 mt-2 w-80 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-lg">
+                    <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                      <p className="text-xs font-bold text-slate-900">
+                        Validasi Jurnal ({pending})
+                      </p>
                       <button
                         type="button"
-                        onClick={() => {
-                          setProfileOpen(false);
-                          setLogoutConfirmOpen(true);
-                        }}
-                        className="flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-rose-600 hover:bg-rose-50"
+                        onClick={() => setNotifOpen(false)}
+                        className="text-[11px] font-semibold text-slate-400 hover:text-slate-600"
                       >
-                        <LogOut className="h-4 w-4" />
-                        <span>Keluar</span>
+                        Tutup
                       </button>
                     </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          </header>
-
-          {/* Mobile Sub-Header */}
-          <div className="mx-auto w-full max-w-[1680px] px-4 pt-5 sm:px-6 xl:hidden">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <h1 className="text-xl font-extrabold tracking-tight text-[#111827] sm:text-2xl">
-                  {currentMeta.title}
-                </h1>
-                <p className="text-xs text-gray-500">{currentMeta.subtitle}</p>
-              </div>
-              {headerAction}
-            </div>
-
-            <div className="relative mt-4">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Cari siswa, kelas, atau pembimbing..."
-                className="w-full rounded-xl border border-gray-200/90 bg-white py-2.5 pl-10 pr-4 text-xs text-gray-700 placeholder:text-gray-400 focus:border-[#1B5E3A] focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <main className="px-4 py-5 sm:px-6 sm:py-6 xl:px-8">
-            <div className="mx-auto w-full max-w-[1680px] space-y-5">
-              {akun?.passwordSementara && (
-                <div
-                  role="status"
-                  className="flex flex-col justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950 sm:flex-row sm:items-center"
-                >
-                  <div className="flex items-start gap-2.5 sm:items-center">
-                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 sm:mt-0" />
-                    <p className="leading-relaxed">
-                      <span className="font-bold">Password sementara masih aktif.</span>{" "}
-                      Segera perbarui kata sandi melalui menu Profil Perusahaan.
-                    </p>
+                    <div className="mt-2.5">
+                      {pending === 0 ? (
+                        <p className="py-3 text-center text-xs text-slate-400">
+                          Semua jurnal siswa sudah divalidasi.
+                        </p>
+                      ) : (
+                        <Link
+                          to="/perusahaan/jurnal"
+                          onClick={() => setNotifOpen(false)}
+                          className="block rounded-xl border border-slate-100 bg-slate-50/70 p-2.5 text-xs transition hover:border-emerald-200 hover:bg-emerald-50/40"
+                        >
+                          <p className="font-bold text-slate-900">
+                            {pending} jurnal menunggu persetujuan
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-slate-500">
+                            Klik untuk membuka halaman validasi jurnal siswa.
+                          </p>
+                        </Link>
+                      )}
+                    </div>
                   </div>
+                )}
+              </div>
+
+              {showProfile &&
+                (avatarOnly ? (
                   <Link
                     to="/perusahaan/profil"
-                    className="w-fit shrink-0 rounded-xl bg-amber-600 px-3.5 py-2 text-[11px] font-bold text-white transition-colors hover:bg-amber-700"
+                    aria-label="Profil perusahaan"
+                    className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-50 text-xs font-bold text-emerald-700"
                   >
-                    Ubah Password
+                    {inisial(akun?.pic_nama || akun?.nama)}
                   </Link>
-                </div>
-              )}
-
-              {children === undefined ? (
-                <Outlet />
-              ) : (
-                <PerusahaanHalaman title={title} subtitle={subtitle} toastEl={toastEl}>
-                  {children}
-                </PerusahaanHalaman>
-              )}
+                ) : (
+                  <PerusahaanProfileCard akun={akun} />
+                ))}
             </div>
-          </main>
-        </div>
-      </div>
-    </ShellContext.Provider>
-  );
-}
+          </div>
+        </header>
 
-export default function PerusahaanLayout(props) {
-  const sudahAdaKerangka = useContext(ShellContext);
-  if (sudahAdaKerangka) {
-    return (
-      <PerusahaanHalaman title={props.title} subtitle={props.subtitle} toastEl={props.toastEl}>
-        {props.children}
-      </PerusahaanHalaman>
-    );
-  }
-  return <PerusahaanShell {...props} />;
+        <main className="px-4 py-6 sm:px-8 sm:py-7">
+          <div className="mx-auto max-w-6xl space-y-5 sm:space-y-6">
+            <PeriodFloatingAlert profileHref="/perusahaan/profil" />
+            {children}
+          </div>
+        </main>
+      </div>
+    </div>
+  );
 }

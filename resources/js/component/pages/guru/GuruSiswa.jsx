@@ -1,5 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
-import { ChevronRight, Search, Users } from "lucide-react";
+import {
+  AlertTriangle,
+  Building2,
+  CheckCircle2,
+  ChevronRight,
+  Clock,
+  FileText,
+  Search,
+  Users,
+} from "lucide-react";
 import { getGuruSession } from "../../../utils/guruAuth";
 import {
   fmtTanggal,
@@ -7,263 +16,450 @@ import {
   getSiswaGuru,
 } from "../../../utils/guruData";
 import { Link } from "../../../utils/router";
-import {
-  Badge,
-  btnCls,
-  Card,
-  EmptyState,
-  inputCls,
-  StatusBadge,
-} from "../../guru/ui";
 import GuruLayout from "../../layout/GuruLayout";
 import AvatarSiswa from "../../ui/AvatarSiswa";
 
-const ABSEN_STYLE = {
-  green: "bg-emerald-50/90 text-emerald-700 border-emerald-200/60",
-  amber: "bg-amber-50/90 text-amber-700 border-amber-200/60",
-  blue: "bg-sky-50/90 text-sky-700 border-sky-200/60",
-  red: "bg-rose-50/90 text-rose-600 border-rose-200/60",
+const teksAman = (val, fallback = "-") => {
+  if (val == null) return fallback;
+  if (typeof val === "string" || typeof val === "number") return String(val) || fallback;
+  if (typeof val === "object") {
+    return String(val.nama ?? val.name ?? val.label ?? fallback);
+  }
+  return fallback;
 };
-
-function KotakAbsen({ value, label, tone }) {
-  return (
-    <div
-      className={`rounded-2xl border px-2 py-2.5 text-center transition ${
-        ABSEN_STYLE[tone] || "bg-slate-50 text-slate-700 border-slate-200/60"
-      }`}
-    >
-      <p className="text-base font-extrabold leading-tight sm:text-lg">
-        {value}
-      </p>
-      <p className="mt-0.5 text-[11px] font-semibold opacity-90">{label}</p>
-    </div>
-  );
-}
-
-const inisial = (nama) =>
-  String(nama || "")
-    .split(" ")
-    .filter((k) => k && !/\.$|^(Ibu|Bpk)$/.test(k))
-    .slice(0, 2)
-    .map((k) => k[0])
-    .join("")
-    .toUpperCase();
-
-function KartuSiswa({ s, jumlahLaporan }) {
-  const r = s.absensi?.ringkasan || { hadir: 0, sakit: 0, izin: 0, alpa: 0 };
-
-  return (
-    <article className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs transition hover:border-slate-300/90 sm:p-5">
-      <div className="space-y-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <AvatarSiswa nama={s.nama} foto={s.foto} className="h-10 w-10 rounded-full bg-emerald-50 text-xs font-extrabold text-emerald-700" />
-            <div className="min-w-0">
-              <h3 className="truncate text-sm font-bold text-slate-900">
-                {s.nama}
-              </h3>
-              <p className="truncate text-xs font-medium text-slate-500">
-                {s.kelas} &bull; NISN {s.nisn}
-              </p>
-            </div>
-          </div>
-          <StatusBadge status={s.status} />
-        </div>
-
-        <div className="space-y-1 rounded-2xl bg-slate-50/80 p-3 text-xs font-medium text-slate-600">
-          <p>
-            <span className="text-slate-400">Periode:</span>{" "}
-            {fmtTanggal(s.periode?.mulai)} - {fmtTanggal(s.periode?.selesai)}
-          </p>
-          <p className="truncate">
-            <span className="text-slate-400">Perusahaan:</span>{" "}
-            {s.perusahaan?.nama || "-"}
-          </p>
-          <p className="truncate">
-            <span className="text-slate-400">Mentor:</span>{" "}
-            {s.mentor?.nama || "-"}
-          </p>
-        </div>
-
-        <div className="grid grid-cols-4 gap-2">
-          <KotakAbsen value={r.hadir} label="Hadir" tone="green" />
-          <KotakAbsen value={r.sakit} label="Sakit" tone="amber" />
-          <KotakAbsen value={r.izin} label="Izin" tone="blue" />
-          <KotakAbsen value={r.alpa} label="Alpa" tone="red" />
-        </div>
-
-        {Array.isArray(s.perhatian) && s.perhatian.length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
-            {s.perhatian.map((p) => {
-              const isAlpa = String(p).toLowerCase().includes("alpa");
-              return (
-                <Badge key={String(p)} tone={isAlpa ? "rose" : "amber"}>
-                  {p}
-                </Badge>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      <div className="mt-4 flex flex-col gap-2 border-t border-slate-100 pt-3.5 sm:flex-row sm:items-center sm:justify-between">
-        <Link
-          to={`/guru/siswa/${s.id}`}
-          className={btnCls(
-            "primary",
-            "h-9 w-full sm:w-auto inline-flex items-center gap-1.5",
-          )}
-        >
-          <span>Lihat detail</span>
-          <ChevronRight className="h-3.5 w-3.5" />
-        </Link>
-
-        {jumlahLaporan > 0 && (
-          <Link
-            to={`/guru/laporan?siswa=${s.id}`}
-            className={btnCls(
-              "secondary",
-              "h-9 w-full sm:w-auto inline-flex items-center justify-center gap-1.5",
-            )}
-          >
-            <span>Laporan</span>
-            <Badge tone="amber">{jumlahLaporan}</Badge>
-          </Link>
-        )}
-      </div>
-    </article>
-  );
-}
 
 export default function GuruSiswa() {
   const akun = getGuruSession();
-  const [, setDataTick] = useState(0);
+  const [dataTick, setDataTick] = useState(0);
+
   useEffect(() => {
     const bump = () => setDataTick((t) => t + 1);
     window.addEventListener("guru-data-changed", bump);
     return () => window.removeEventListener("guru-data-changed", bump);
   }, []);
-  const semua = useMemo(() => getSiswaGuru(akun.id), [akun.id]);
-  const laporan = useMemo(() => getLaporanGuru(akun.id), [akun.id]);
-  const [cari, setCari] = useState("");
-  const [tabStatus, setTabStatus] = useState("semua");
 
-  const q = cari.trim().toLowerCase();
-  const tampil = semua.filter(
-    (s) =>
-      !q ||
-      [s.nama, s.nisn, s.kelas, s.perusahaan?.nama, s.mentor?.nama]
-        .filter(Boolean)
-        .some((v) => String(v).toLowerCase().includes(q)),
+  const semua = useMemo(
+    () => (akun?.id ? getSiswaGuru(akun.id) : []),
+    [akun?.id, dataTick]
   );
-  const aktif = tampil.filter((s) => s.status === "Aktif");
-  const riwayat = tampil.filter((s) => s.status !== "Aktif");
-  const jumlahLaporan = (id) => laporan.filter((l) => l.siswaId === id).length;
+  const laporan = useMemo(
+    () => (akun?.id ? getLaporanGuru(akun.id) : []),
+    [akun?.id, dataTick]
+  );
+
+  const [cari, setCari] = useState(() => {
+    if (typeof window === "undefined") return "";
+    const params = new URLSearchParams(window.location.search);
+    return params.get("q") || "";
+  });
+  const [statusFilter, setStatusFilter] = useState("semua");
+  const [perusahaanFilter, setPerusahaanFilter] = useState("semua");
+
+  const daftarPerusahaan = useMemo(() => {
+    const set = new Set();
+    semua.forEach((s) => {
+      const nama = teksAman(s.perusahaan, "");
+      if (nama && nama !== "-") set.add(nama);
+    });
+    return Array.from(set).sort();
+  }, [semua]);
+
+  const stats = useMemo(() => {
+    const total = semua.length;
+    const aktif = semua.filter((s) => s.status === "Aktif").length;
+    const riwayat = semua.filter((s) => s.status !== "Aktif").length;
+    const perhatian = semua.filter(
+      (s) =>
+        s.status === "Aktif" &&
+        ((Array.isArray(s.perhatian) && s.perhatian.length > 0) ||
+          Number(s.jurnal?.menunggu ?? 0) > 0)
+    ).length;
+    return { total, aktif, riwayat, perhatian };
+  }, [semua]);
+
+  const laporanBySiswa = useMemo(() => {
+    const map = {};
+    laporan.forEach((l) => {
+      const key = String(l.siswaId || "");
+      if (key) map[key] = (map[key] || 0) + 1;
+    });
+    return map;
+  }, [laporan]);
+
+  const tampil = useMemo(() => {
+    const q = cari.trim().toLowerCase();
+    return semua.filter((s) => {
+      if (statusFilter === "aktif" && s.status !== "Aktif") return false;
+      if (statusFilter === "riwayat" && s.status === "Aktif") return false;
+
+      const namaPerusahaan = teksAman(s.perusahaan, "-");
+      if (perusahaanFilter !== "semua" && namaPerusahaan !== perusahaanFilter) {
+        return false;
+      }
+
+      if (!q) return true;
+      return [
+        s.nama,
+        s.nisn,
+        s.kelas,
+        namaPerusahaan,
+        teksAman(s.mentor, ""),
+      ]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(q));
+    });
+  }, [semua, cari, statusFilter, perusahaanFilter]);
+
+  const statusPillStyle = (status) => {
+    if (status === "Aktif") return "bg-[#1B5E3A]/10 text-[#1B5E3A]";
+    return "bg-gray-100 text-gray-600";
+  };
 
   return (
     <GuruLayout
       title="Siswa Bimbingan"
-      subtitle="Hanya siswa yang ditetapkan admin sebagai bimbinganmu yang tampil di sini."
+      subtitle="Daftar siswa PKL di bawah bimbingan Anda · TA 2026/2027"
     >
       <div className="space-y-5">
-        <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-2xs sm:flex-row sm:items-center sm:justify-between sm:p-4">
-          <div className="relative w-full sm:max-w-md">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              className={`${inputCls} pl-10`}
-              placeholder="Cari nama, NISN, kelas, perusahaan..."
-              value={cari}
-              onChange={(e) => setCari(e.target.value)}
-              aria-label="Cari siswa"
-            />
+        {/* 1. KPI CARDS */}
+        <section className="grid grid-cols-2 gap-3.5 sm:gap-4 xl:grid-cols-4">
+          <div className="rounded-2xl border border-gray-200/80 bg-white p-4 sm:p-5">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] sm:text-xs font-medium text-gray-500">
+                Total Bimbingan
+              </span>
+              <Users className="h-4 w-4 text-[#1B5E3A]" />
+            </div>
+            <p className="mt-2.5 sm:mt-3 text-2xl sm:text-3xl font-extrabold tracking-tight text-[#111827]">
+              {stats.total}
+            </p>
+            <p className="mt-1.5 text-[11px] sm:text-xs font-semibold text-[#1B5E3A]">
+              siswa ditetapkan admin
+            </p>
           </div>
 
-          <div className="flex items-center gap-1.5 self-start rounded-xl bg-slate-100 p-1 sm:self-auto">
-            {[
-              ["semua", `Semua (${tampil.length})`],
-              ["aktif", `Aktif (${aktif.length})`],
-              ["riwayat", `Riwayat (${riwayat.length})`],
-            ].map(([k, lbl]) => (
-              <button
-                key={k}
-                type="button"
-                onClick={() => setTabStatus(k)}
-                className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                  tabStatus === k
-                    ? "bg-white text-slate-900 shadow-2xs"
-                    : "text-slate-500 hover:text-slate-700"
-                }`}
+          <div className="rounded-2xl border border-gray-200/80 bg-white p-4 sm:p-5">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] sm:text-xs font-medium text-gray-500">
+                Siswa Aktif
+              </span>
+              <CheckCircle2 className="h-4 w-4 text-[#1B5E3A]" />
+            </div>
+            <p className="mt-2.5 sm:mt-3 text-2xl sm:text-3xl font-extrabold tracking-tight text-[#111827]">
+              {stats.aktif}
+            </p>
+            <p className="mt-1.5 text-[11px] sm:text-xs font-semibold text-[#1B5E3A]">
+              sedang berjalan PKL
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-gray-200/80 bg-white p-4 sm:p-5">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] sm:text-xs font-medium text-gray-500">
+                Perlu Perhatian
+              </span>
+              <AlertTriangle className="h-4 w-4 text-amber-600" />
+            </div>
+            <p className="mt-2.5 sm:mt-3 text-2xl sm:text-3xl font-extrabold tracking-tight text-[#111827]">
+              {stats.perhatian}
+            </p>
+            <p className="mt-1.5 text-[11px] sm:text-xs font-semibold text-amber-600">
+              jurnal / laporan tertunda
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-gray-200/80 bg-white p-4 sm:p-5">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] sm:text-xs font-medium text-gray-500">
+                Riwayat / Selesai
+              </span>
+              <Clock className="h-4 w-4 text-gray-500" />
+            </div>
+            <p className="mt-2.5 sm:mt-3 text-2xl sm:text-3xl font-extrabold tracking-tight text-[#111827]">
+              {stats.riwayat}
+            </p>
+            <p className="mt-1.5 text-[11px] sm:text-xs font-semibold text-gray-500">
+              periode sebelumnya
+            </p>
+          </div>
+        </section>
+
+        {/* 2. CONTAINER UTAMA DAFTAR SISWA */}
+        <section className="rounded-2xl border border-gray-200/80 bg-white">
+          <div className="flex flex-col gap-3 border-b border-gray-100 p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
+            <div>
+              <h2 className="text-base font-bold text-[#111827]">
+                Daftar Siswa Bimbingan
+              </h2>
+              <p className="text-xs text-gray-500">
+                Menampilkan {tampil.length} dari {semua.length} siswa bimbingan
+              </p>
+            </div>
+
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+              <div className="relative w-full sm:w-64">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
+                <input
+                  type="text"
+                  value={cari}
+                  onChange={(e) => setCari(e.target.value)}
+                  placeholder="Cari nama, NISN, atau kelas..."
+                  aria-label="Cari siswa bimbingan"
+                  className="h-10 xl:h-9 w-full rounded-xl border border-gray-200/90 bg-[#F6F7F5] pl-9 pr-3.5 text-xs text-gray-700 placeholder:text-gray-400 focus:border-[#1B5E3A] focus:bg-white focus:outline-none"
+                />
+              </div>
+
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                aria-label="Filter status siswa"
+                className="h-10 xl:h-9 rounded-xl border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-700 focus:border-[#1B5E3A] focus:outline-none"
               >
-                {lbl}
-              </button>
-            ))}
-          </div>
-        </div>
+                <option value="semua">Semua Status ({semua.length})</option>
+                <option value="aktif">Aktif ({stats.aktif})</option>
+                <option value="riwayat">Riwayat ({stats.riwayat})</option>
+              </select>
 
-        {semua.length === 0 ? (
-          <Card className="p-4">
-            <EmptyState
-              icon={Users}
-              title="Belum ada siswa bimbingan"
-              desc="Admin belum menetapkan siswa untuk Anda."
-            />
-          </Card>
-        ) : tampil.length === 0 ? (
-          <Card className="p-4">
-            <EmptyState
-              title="Siswa tidak ditemukan"
-              desc="Ubah kata kunci pencarian."
-            />
-          </Card>
-        ) : (
-          <div className="space-y-6">
-            {(tabStatus === "semua" || tabStatus === "aktif") && (
-              <section className="space-y-3.5">
-                <h2 className="text-sm font-bold text-slate-900 sm:text-base">
-                  Siswa aktif ({aktif.length})
-                </h2>
-                {aktif.length === 0 ? (
-                  <p className="text-xs font-medium text-slate-500">
-                    Tidak ada siswa aktif.
-                  </p>
-                ) : (
-                  <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-                    {aktif.map((s) => (
-                      <KartuSiswa
-                        key={s.id}
-                        s={s}
-                        jumlahLaporan={jumlahLaporan(s.id)}
-                      />
-                    ))}
-                  </div>
-                )}
-              </section>
-            )}
-
-            {(tabStatus === "semua" || tabStatus === "riwayat") && (
-              <section className="space-y-3.5">
-                <h2 className="text-sm font-bold text-slate-900 sm:text-base">
-                  Riwayat ({riwayat.length})
-                </h2>
-                {riwayat.length === 0 ? (
-                  <p className="text-xs font-medium text-slate-500">
-                    Belum ada riwayat.
-                  </p>
-                ) : (
-                  <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-                    {riwayat.map((s) => (
-                      <KartuSiswa
-                        key={s.id}
-                        s={s}
-                        jumlahLaporan={jumlahLaporan(s.id)}
-                      />
-                    ))}
-                  </div>
-                )}
-              </section>
-            )}
+              <select
+                value={perusahaanFilter}
+                onChange={(e) => setPerusahaanFilter(e.target.value)}
+                aria-label="Filter perusahaan DUDI"
+                className="h-10 xl:h-9 rounded-xl border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-700 focus:border-[#1B5E3A] focus:outline-none"
+              >
+                <option value="semua">Semua Perusahaan</option>
+                {daftarPerusahaan.map((nama) => (
+                  <option key={nama} value={nama}>
+                    {nama}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
-        )}
+
+          {semua.length === 0 ? (
+            <div className="px-6 py-12 text-center">
+              <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-[#0D3B22]/10 text-[#0D3B22]">
+                <Users className="h-5 w-5" />
+              </div>
+              <p className="mt-3 text-xs font-bold text-[#111827]">
+                Belum ada siswa bimbingan
+              </p>
+              <p className="mt-1 text-[11px] text-gray-500">
+                Admin sekolah belum menetapkan siswa PKL untuk Anda.
+              </p>
+            </div>
+          ) : tampil.length === 0 ? (
+            <div className="px-6 py-12 text-center">
+              <p className="text-xs font-bold text-[#111827]">
+                Siswa tidak ditemukan
+              </p>
+              <p className="mt-1 text-[11px] text-gray-500">
+                Coba ubah kata kunci pencarian atau reset filter dropdown.
+              </p>
+            </div>
+          ) : (
+            <>
+              {/* TABEL DESKTOP & TABLET */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full border-collapse text-left">
+                  <thead>
+                    <tr className="border-b border-gray-100 text-[11px] font-bold uppercase tracking-wider text-gray-400">
+                      <th className="py-3 pl-5 pr-3">Siswa</th>
+                      <th className="px-3 py-3">Perusahaan &amp; Mentor</th>
+                      <th className="px-3 py-3">Periode PKL</th>
+                      <th className="px-3 py-3">Progres Jurnal</th>
+                      <th className="px-3 py-3">Status</th>
+                      <th className="py-3 pl-3 pr-5 text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100 text-xs">
+                    {tampil.map((s) => {
+                      const disetujui = Number(s.jurnal?.disetujui ?? 0);
+                      const menunggu = Number(s.jurnal?.menunggu ?? 0);
+                      const jmlLap = laporanBySiswa[String(s.id)] || 0;
+                      const perhatianList = Array.isArray(s.perhatian)
+                        ? s.perhatian
+                        : [];
+
+                      return (
+                        <tr
+                          key={s.id}
+                          className="transition hover:bg-[#F6F7F5]/60"
+                        >
+                          <td className="py-3.5 pl-5 pr-3">
+                            <div className="flex items-center gap-3">
+                              <AvatarSiswa
+                                nama={s.nama}
+                                foto={s.foto}
+                                className="h-9 w-9 shrink-0 rounded-lg bg-[#0D3B22]/10 text-xs font-extrabold text-[#0D3B22]"
+                              />
+                              <div className="min-w-0">
+                                <p className="truncate font-bold text-[#111827]">
+                                  {s.nama}
+                                </p>
+                                <p className="truncate text-[11px] text-gray-500">
+                                  {s.kelas} &bull; NISN {s.nisn || "-"}
+                                </p>
+                              </div>
+                            </div>
+                          </td>
+
+                          <td className="px-3 py-3.5">
+                            <p className="font-semibold text-gray-800">
+                              {teksAman(s.perusahaan)}
+                            </p>
+                            <p className="mt-0.5 text-[11px] text-gray-500">
+                              Mentor: {teksAman(s.mentor)}
+                            </p>
+                          </td>
+
+                          <td className="px-3 py-3.5 text-[11px] font-medium text-gray-600">
+                            {s.periode?.mulai
+                              ? `${fmtTanggal(s.periode.mulai)} – ${fmtTanggal(
+                                  s.periode.selesai
+                                )}`
+                              : "-"}
+                          </td>
+
+                          <td className="px-3 py-3.5">
+                            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold">
+                              <span className="rounded-md bg-[#1B5E3A]/10 px-2 py-0.5 text-[#1B5E3A]">
+                                {disetujui} Disetujui
+                              </span>
+                              {menunggu > 0 && (
+                                <span className="rounded-md bg-[#F5E000]/35 px-2 py-0.5 text-[#111827]">
+                                  {menunggu} Menunggu
+                                </span>
+                              )}
+                            </div>
+                          </td>
+
+                          <td className="px-3 py-3.5">
+                            <div className="flex flex-col items-start gap-1">
+                              <span
+                                className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-bold ${statusPillStyle(
+                                  s.status
+                                )}`}
+                              >
+                                {s.status || "Aktif"}
+                              </span>
+                              {perhatianList.length > 0 && (
+                                <span className="inline-flex rounded-full bg-[#F5E000]/35 px-2 py-0.5 text-[10px] font-bold text-[#111827]">
+                                  {perhatianList[0]}
+                                </span>
+                              )}
+                            </div>
+                          </td>
+
+                          <td className="py-3.5 pl-3 pr-5 text-right">
+                            <div className="inline-flex items-center justify-end gap-2">
+                              {jmlLap > 0 && (
+                                <Link
+                                  to={`/guru/laporan?siswa=${s.id}`}
+                                  className="inline-flex items-center gap-1 rounded-xl border border-amber-200 bg-amber-50/80 px-2.5 py-1.5 text-[11px] font-bold text-amber-800 hover:bg-amber-100"
+                                >
+                                  <FileText className="h-3 w-3" />
+                                  <span>{jmlLap}</span>
+                                </Link>
+                              )}
+                              <Link
+                                to={`/guru/siswa/${s.id}`}
+                                className="inline-flex items-center gap-1 rounded-xl bg-[#1B5E3A] px-3 py-1.5 text-[11px] font-bold text-white shadow-2xs transition hover:bg-[#154A2E]"
+                              >
+                                <span>Detail</span>
+                                <ChevronRight className="h-3.5 w-3.5" />
+                              </Link>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* DAFTAR MOBILE */}
+              <div className="divide-y divide-gray-100 md:hidden">
+                {tampil.map((s) => {
+                  const disetujui = Number(s.jurnal?.disetujui ?? 0);
+                  const menunggu = Number(s.jurnal?.menunggu ?? 0);
+                  const jmlLap = laporanBySiswa[String(s.id)] || 0;
+
+                  return (
+                    <div key={s.id} className="p-4 space-y-3">
+                      <div className="flex items-start justify-between gap-2.5">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <AvatarSiswa
+                            nama={s.nama}
+                            foto={s.foto}
+                            className="h-9 w-9 shrink-0 rounded-lg bg-[#0D3B22]/10 text-xs font-extrabold text-[#0D3B22]"
+                          />
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-bold text-[#111827]">
+                              {s.nama}
+                            </p>
+                            <p className="truncate text-[11px] text-gray-500">
+                              {s.kelas} &bull; NISN {s.nisn || "-"}
+                            </p>
+                          </div>
+                        </div>
+
+                        <span
+                          className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${statusPillStyle(
+                            s.status
+                          )}`}
+                        >
+                          {s.status || "Aktif"}
+                        </span>
+                      </div>
+
+                      <div className="rounded-xl bg-[#F6F7F5] px-3 py-2 text-[11px] text-gray-600 space-y-0.5">
+                        <p className="flex items-center gap-1.5 font-semibold text-gray-800">
+                          <Building2 className="h-3.5 w-3.5 text-[#1B5E3A]" />
+                          <span className="truncate">{teksAman(s.perusahaan)}</span>
+                        </p>
+                        <p className="text-gray-500">
+                          Mentor: {teksAman(s.mentor)}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-2 text-[11px] font-bold">
+                        <span className="rounded-md bg-[#1B5E3A]/10 px-2.5 py-1 text-[#1B5E3A]">
+                          Jurnal Disetujui: {disetujui}
+                        </span>
+                        {menunggu > 0 && (
+                          <span className="rounded-md bg-[#F5E000]/35 px-2.5 py-1 text-[#111827]">
+                            Menunggu: {menunggu}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2 pt-0.5">
+                        <Link
+                          to={`/guru/siswa/${s.id}`}
+                          className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#1B5E3A] px-4 text-xs font-bold text-white shadow-2xs hover:bg-[#154A2E]"
+                        >
+                          <span>Lihat Detail</span>
+                          <ChevronRight className="h-4 w-4" />
+                        </Link>
+
+                        {jmlLap > 0 && (
+                          <Link
+                            to={`/guru/laporan?siswa=${s.id}`}
+                            className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 text-xs font-bold text-amber-800"
+                          >
+                            <FileText className="h-3.5 w-3.5" />
+                            <span>{jmlLap}</span>
+                          </Link>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </section>
       </div>
     </GuruLayout>
   );

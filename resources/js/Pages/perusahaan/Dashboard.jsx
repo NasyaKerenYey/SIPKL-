@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Head, usePage } from "@inertiajs/react";
 import {
   AlertTriangle,
@@ -32,6 +32,8 @@ function unwrap(res) {
 
 export default function Dashboard() {
   const nav = useNavigate();
+  const navRef = useRef(nav);
+  navRef.current = nav;
   const { url } = usePage();
   const cleanUrl = String(url || "").split("?")[0];
 
@@ -45,7 +47,9 @@ export default function Dashboard() {
 
   useEffect(() => {
     if (cleanUrl.startsWith("/perusahaan/profil")) setActiveTab("profil");
-    else if (cleanUrl.startsWith("/perusahaan/siswa")) setActiveTab("siswa");
+    else if (cleanUrl.startsWith("/perusahaan/absensi") || cleanUrl.startsWith("/perusahaan/jurnal")) setActiveTab("validasi");
+    else if (cleanUrl.startsWith("/perusahaan/siswa") || cleanUrl.startsWith("/perusahaan/penilaian")) setActiveTab("siswa");
+    else if (cleanUrl.startsWith("/perusahaan/laporan")) setReportModal(true);
     else setActiveTab("ringkasan");
   }, [cleanUrl]);
 
@@ -111,7 +115,7 @@ export default function Dashboard() {
 
   const loadAll = useCallback(async () => {
     if (!isLoggedIn()) {
-      nav("/login", { replace: true });
+      navRef.current("/login", { replace: true });
       return;
     }
 
@@ -120,7 +124,7 @@ export default function Dashboard() {
       const me = await syncCurrentUser(true);
       const user = me || getUser();
       if (!user || !["perusahaan", "dudi", "mentor"].includes(String(user.role || "").toLowerCase())) {
-        nav("/login", { replace: true });
+        navRef.current("/login", { replace: true });
         return;
       }
 
@@ -159,7 +163,7 @@ export default function Dashboard() {
     } finally {
       setLoading(false);
     }
-  }, [nav]);
+  }, []);
 
   useEffect(() => {
     loadAll();

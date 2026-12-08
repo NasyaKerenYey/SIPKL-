@@ -19,11 +19,16 @@ Route::inertia('/jurnal', 'Journal');
 Route::inertia('/nilai', 'Nilai');
 Route::inertia('/info', 'Info');
 
-// Perusahaan (Portal Mitra Industri Terpadu)
+// Perusahaan (Portal Mitra Industri Terpadu - 6 Menu tanpa Absensi)
 Route::redirect('/perusahaan', '/perusahaan/dashboard');
-Route::inertia('/perusahaan/dashboard', 'perusahaan/Dashboard');
-Route::inertia('/perusahaan/siswa', 'perusahaan/Dashboard');
-Route::inertia('/perusahaan/profil', 'perusahaan/Dashboard');
+Route::inertia('/perusahaan/dashboard', 'perusahaan/PerusahaanDashboard');
+Route::inertia('/perusahaan/siswa', 'perusahaan/PerusahaanSiswa');
+Route::inertia('/perusahaan/jurnal', 'perusahaan/PerusahaanJurnal');
+Route::inertia('/perusahaan/nilai', 'perusahaan/PerusahaanNilai');
+Route::redirect('/perusahaan/penilaian', '/perusahaan/nilai');
+Route::inertia('/perusahaan/lapor', 'perusahaan/PerusahaanLapor');
+Route::redirect('/perusahaan/laporan', '/perusahaan/lapor');
+Route::inertia('/perusahaan/profil', 'perusahaan/PerusahaanProfil');
 
 // Kompatibilitas route lama /mentor
 Route::redirect('/mentor', '/perusahaan/dashboard');
@@ -34,6 +39,9 @@ Route::redirect('/guru', '/guru/dashboard');
 Route::inertia('/guru/ganti-password', 'guru/GuruGantiPassword');
 Route::inertia('/guru/dashboard', 'guru/GuruDashboard');
 Route::inertia('/guru/siswa', 'guru/GuruSiswa');
+Route::inertia('/guru/nilai', 'guru/GuruNilai');
+Route::inertia('/guru/laporan', 'guru/GuruLapor');
+Route::inertia('/guru/profil', 'guru/GuruProfil');
 Route::get('/guru/siswa/{id}', fn (string $id) => Inertia::render('guru/GuruSiswaDetail', [
     'params' => ['id' => $id],
 ]));
