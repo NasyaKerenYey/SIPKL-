@@ -3,11 +3,13 @@
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
-// Pintu masuk
+// Pintu masuk & Aktivasi
 Route::inertia('/', 'LandingPage');
 Route::inertia('/login', 'Login');
-Route::redirect('/aktivasi', '/login');
+Route::inertia('/activate', 'ActivateAccount');
+Route::inertia('/aktivasi', 'ActivateAccount');
 Route::redirect('/mentor/login', '/login');
+Route::redirect('/perusahaan/login', '/login');
 
 // Siswa
 Route::inertia('/dashboard', 'Dashboard');
@@ -17,14 +19,15 @@ Route::inertia('/jurnal', 'Journal');
 Route::inertia('/nilai', 'Nilai');
 Route::inertia('/info', 'Info');
 
-// Mentor
-Route::inertia('/mentor/dashboard', 'mentor/MentorDashboard');
-Route::inertia('/mentor', 'mentor/MentorSiswa');
-Route::inertia('/mentor/absensi', 'mentor/MentorAbsensi');
-Route::inertia('/mentor/jurnal', 'mentor/MentorJurnal');
-Route::inertia('/mentor/nilai', 'mentor/MentorNilai');
-Route::inertia('/mentor/lapor', 'mentor/MentorLapor');
-Route::inertia('/mentor/profil', 'mentor/MentorProfil');
+// Perusahaan (Portal Mitra Industri Terpadu)
+Route::redirect('/perusahaan', '/perusahaan/dashboard');
+Route::inertia('/perusahaan/dashboard', 'perusahaan/Dashboard');
+Route::inertia('/perusahaan/siswa', 'perusahaan/Dashboard');
+Route::inertia('/perusahaan/profil', 'perusahaan/Dashboard');
+
+// Kompatibilitas route lama /mentor
+Route::redirect('/mentor', '/perusahaan/dashboard');
+Route::redirect('/mentor/dashboard', '/perusahaan/dashboard');
 
 // Guru pembimbing
 Route::redirect('/guru', '/guru/dashboard');
@@ -49,7 +52,7 @@ Route::inertia('/admin/monitoring', 'admin/AdminMonitoring');
 Route::inertia('/admin/periode', 'admin/AdminPeriode');
 Route::inertia('/admin/profil', 'admin/AdminProfil');
 
-// Alamat yang tidak dikenal: halaman 404 yang rapi, URL di address bar tetap apa adanya
+// 404 Fallback
 Route::fallback(fn () => Inertia::render('Error', ['status' => 404])
     ->toResponse(request())
     ->setStatusCode(404));

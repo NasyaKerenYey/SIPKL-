@@ -128,7 +128,6 @@ export default function AdminPerusahaan() {
   const [editingCompany, setEditingCompany] = useState(null);
   const [companyForm, setCompanyForm] = useState(EMPTY_COMPANY_FORM);
   const [companyError, setCompanyError] = useState("");
-  const [companyFieldErrors, setCompanyFieldErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
 
   // Modal Kelola / Buat Akun Login DUDI (1 Perusahaan = 1 Akun DUDI)
@@ -169,7 +168,7 @@ export default function AdminPerusahaan() {
   const accountsByCompany = useMemo(() => {
     const map = {};
     (state.users || []).forEach((u) => {
-      if ((u.role === "mentor" || u.role === "perusahaan" || u.role === "dudi") && u.perusahaan_id) {
+      if (((u.role === "perusahaan" || u.role === "mentor") || u.role === "perusahaan" || u.role === "dudi") && u.perusahaan_id) {
         const key = Number(u.perusahaan_id);
         if (!map[key]) map[key] = [];
         map[key].push(u);
@@ -215,18 +214,14 @@ export default function AdminPerusahaan() {
         comp.latitude !== "" &&
         Number(comp.radius_absensi || 0) > 0;
 
-      const isUnactivated = !String(comp.alamat || "").trim();
-
       return {
         ...comp,
-        email: activeAccount?.email || comp.email || "",
         wilayah,
         accounts,
         primaryAccount: activeAccount,
         activePlacements: placements,
         activeStudentCount: placements.length,
         hasGeofence,
-        isUnactivated,
       };
     });
   }, [state.perusahaans, accountsByCompany, activePlacementsByCompany]);
@@ -234,19 +229,18 @@ export default function AdminPerusahaan() {
   const wilayahOptions = useMemo(() => {
     const set = new Set();
     enrichedCompanies.forEach((c) => {
-      if (!c.isUnactivated && c.wilayah) set.add(c.wilayah);
+      if (c.wilayah) set.add(c.wilayah);
     });
     return Array.from(set).sort();
   }, [enrichedCompanies]);
 
   const stats = useMemo(() => {
     const list = enrichedCompanies;
-    const activatedList = list.filter((c) => !c.isUnactivated);
-    const aktif = activatedList.filter((c) => c.is_active).length;
-    const wfo = activatedList.filter((c) => (c.mode_kerja || "WFO") === "WFO").length;
-    const hybrid = activatedList.filter((c) => c.mode_kerja === "Hybrid").length;
-    const wfh = activatedList.filter((c) => c.mode_kerja === "WFH").length;
-    const akunAktif = activatedList.filter((c) => c.primaryAccount && c.primaryAccount.is_active).length;
+    const aktif = list.filter((c) => c.is_active).length;
+    const wfo = list.filter((c) => (c.mode_kerja || "WFO") === "WFO").length;
+    const hybrid = list.filter((c) => c.mode_kerja === "Hybrid").length;
+    const wfh = list.filter((c) => c.mode_kerja === "WFH").length;
+    const akunAktif = list.filter((c) => c.primaryAccount && c.primaryAccount.is_active).length;
     const tanpaAkun = list.filter((c) => c.is_active && !c.primaryAccount).length;
     const siswaDitempatkan = list.reduce((sum, c) => sum + c.activeStudentCount, 0);
 
@@ -301,10 +295,8 @@ export default function AdminPerusahaan() {
   function openEditCompany(comp) {
     setEditingCompany(comp);
     setCompanyError("");
-    setCompanyFieldErrors({});
     setCompanyForm({
       nama: comp.nama || "",
-      pic_name: comp.primaryAccount?.name || "",
       bidang_usaha: comp.bidang_usaha || "",
       alamat: comp.alamat || "",
       no_telp: formatIndonesianPhone(comp.no_telp || "", true),
@@ -343,20 +335,15 @@ export default function AdminPerusahaan() {
     setCompanyError("");
 
     const nama = companyForm.nama.trim();
-    const picName = (companyForm.pic_name || "").trim();
     const email = companyForm.email.trim().toLowerCase();
-    setCompanyFieldErrors({});
 
     if (!editingCompany) {
-      const fErrs = {};
-      if (!nama) fErrs.nama = "Nama perusahaan wajib diisi.";
-      if (!picName) fErrs.pic_name = "Nama PIC / mentor industri wajib diisi.";
-      if (!email) fErrs.email = "Email perusahaan / login DUDI wajib diisi.";
-      else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        fErrs.email = "Format alamat email tidak valid (contoh: hrd@perusahaan.co.id).";
+      if (!nama || !email) {
+        setCompanyError("Nama perusahaan dan email DUDI wajib diisi.");
+        return;
       }
-      if (Object.keys(fErrs).length > 0) {
-        setCompanyFieldErrors(fErrs);
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        setCompanyError("Format alamat email DUDI tidak valid.");
         return;
       }
 
@@ -364,27 +351,33 @@ export default function AdminPerusahaan() {
       try {
         const res = await adminApi.createPerusahaan({
           nama,
-          pic_name: picName,
           email,
+          pic_name: (companyForm.pic_name || "").trim() || null,
           is_active: true,
         });
         if (!res || !res.ok) {
-          if (res?.status === 422 && res?.data?.errors) {
-            const srvErrs = {};
-            for (const [k, v] of Object.entries(res.data.errors)) {
-              srvErrs[k] = Array.isArray(v) ? v[0] : v;
-            }
-            setCompanyFieldErrors(srvErrs);
-          } else {
-            setCompanyError(
-              res?.data?.message || `Gagal mendaftarkan mitra (HTTP ${res?.status || "Terputus"}).`,
-            );
-          }
+          setCompanyError(
+            res?.data?.message || `Gagal mendaftarkan mitra (HTTP ${res?.status || "Offline"}).`,
+          );
           return;
         }
+        const payload = res.data?.data || {};
         await syncAdminFromApi();
         setCompanyModalOpen(false);
-        showToast(`Mitra ${nama} dan akun login DUDI (${email}) berhasil ditambahkan.`);
+        if (payload.activation_url || payload.activation_code) {
+          setIssuedCredential({
+            company: nama,
+            email,
+            activationUrl: payload.activation_url || "",
+            password: payload.activation_code || "",
+            mailSent: payload.mail_sent !== false,
+          });
+        }
+        showToast(
+          payload.mail_sent === false
+            ? `Mitra ${nama} ditambahkan. Salin tautan aktivasi di banner atas untuk dibagikan ke DUDI.`
+            : `Undangan aktivasi untuk ${nama} berhasil dikirim ke ${email}.`
+        );
       } finally {
         setSubmitting(false);
       }
@@ -392,14 +385,13 @@ export default function AdminPerusahaan() {
     }
 
     const alamat = companyForm.alamat.trim();
-    const editErrs = {};
-    if (!nama) editErrs.nama = "Nama perusahaan wajib diisi.";
-    if (!alamat) editErrs.alamat = "Alamat lengkap kantor wajib diisi.";
-    if (!companyForm.hari_kerja || companyForm.hari_kerja.length === 0) {
-      editErrs.hari_kerja = "Pilih minimal satu hari kerja aktif perusahaan.";
+    if (!nama || !alamat) {
+      setCompanyError("Nama perusahaan dan alamat kantor wajib diisi.");
+      return;
     }
-    if (Object.keys(editErrs).length > 0) {
-      setCompanyFieldErrors(editErrs);
+
+    if (!companyForm.hari_kerja || companyForm.hari_kerja.length === 0) {
+      setCompanyError("Pilih minimal satu hari kerja aktif perusahaan.");
       return;
     }
 
@@ -422,7 +414,6 @@ export default function AdminPerusahaan() {
 
     const companyPayload = {
       nama,
-      pic_name: picName || null,
       bidang_usaha: companyForm.bidang_usaha.trim() || "Teknologi Informasi & Digital",
       alamat,
       no_telp: companyForm.no_telp.trim() || null,
@@ -460,7 +451,7 @@ export default function AdminPerusahaan() {
 
       if (!res || !res.ok) {
         setCompanyError(
-          res?.data?.message || `Gagal menyimpan data perusahaan (HTTP ${res?.status || "Terputus"}).`
+          res?.data?.message || `Gagal menyimpan data perusahaan (HTTP ${res?.status || "Offline"}).`
         );
         return;
       }
@@ -523,12 +514,9 @@ export default function AdminPerusahaan() {
     });
   }
 
-  const [accountFieldErrors, setAccountFieldErrors] = useState({});
-
   // Kelola / Buat Akun Login DUDI (1 Perusahaan = 1 Akun)
   function openAccountModal(comp) {
     setAccountError("");
-    setAccountFieldErrors({});
     setIssuedCredential(null);
     const acc = comp.primaryAccount;
     setAccountForm({
@@ -548,15 +536,8 @@ export default function AdminPerusahaan() {
 
     const name = accountForm.name.trim();
     const email = accountForm.email.trim().toLowerCase();
-    setAccountFieldErrors({});
-    const accErrs = {};
-    if (!name) accErrs.name = "Nama penanggung jawab (PIC) wajib diisi.";
-    if (!email) accErrs.email = "Email login DUDI wajib diisi.";
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      accErrs.email = "Format alamat email tidak valid.";
-    }
-    if (Object.keys(accErrs).length > 0) {
-      setAccountFieldErrors(accErrs);
+    if (!name || !email) {
+      setAccountError("Nama penanggung jawab (PIC) dan email login DUDI wajib diisi.");
       return;
     }
 
@@ -580,7 +561,7 @@ export default function AdminPerusahaan() {
         showToast(`Akun DUDI untuk ${accountModalCompany.nama} diperbarui.`);
       } else {
         const res = await adminApi.createUser({
-          role: "mentor",
+          role: "perusahaan",
           name,
           email,
           no_telp: accountForm.no_telp.trim() || null,
@@ -592,9 +573,17 @@ export default function AdminPerusahaan() {
           setAccountError(res?.data?.message || "Gagal mengirim undangan akun DUDI.");
           return;
         }
+        const apiData = res.data?.data || {};
         await syncAdminFromApi();
         setAccountModalCompany(null);
-        showToast(`Akun login DUDI ${accountModalCompany.nama} berhasil dibuat untuk ${email}.`);
+        setIssuedCredential({
+          company: accountModalCompany.nama,
+          email,
+          activationUrl: apiData.activation_url || "",
+          password: apiData.activation_code || "",
+          mailSent: apiData.mail_sent !== false,
+        });
+        showToast(`Undangan aktivasi DUDI ${accountModalCompany.nama} dikirim ke ${email}.`);
       }
     } finally {
       setSubmitting(false);
@@ -605,19 +594,27 @@ export default function AdminPerusahaan() {
     const acc = comp.primaryAccount;
     if (!acc) return;
     setConfirmDialog({
-      title: `Atur Ulang Kata Sandi Akun ${comp.nama}?`,
-      description: `Kata sandi akun login ${acc.email} akan diatur ulang ke kata sandi bawaan (sipkl12345).`,
-      confirmLabel: "Ya, Atur Ulang",
+      title: `Kirim Ulang Undangan Aktivasi ${comp.nama}?`,
+      description: `Tautan aktivasi baru (berlaku 14 hari) akan dikirim ke email ${acc.email}.`,
+      confirmLabel: "Ya, Kirim Ulang",
       variant: "warning",
       action: async () => {
         const res = await adminApi.resendUserActivation(acc.id);
         if (!res?.ok) {
-          showToast(res?.data?.message || "Gagal mengatur ulang kata sandi.");
+          showToast(res?.data?.message || "Gagal mengirim ulang tautan aktivasi.");
           return;
         }
+        const apiData = res.data?.data || {};
         await syncAdminFromApi();
         setAccountModalCompany(null);
-        showToast(`Kata sandi akun ${acc.email} berhasil diatur ulang ke sipkl12345.`);
+        setIssuedCredential({
+          company: comp.nama,
+          email: acc.email,
+          activationUrl: apiData.activation_url || "",
+          password: apiData.activation_code || "",
+          mailSent: apiData.mail_sent !== false,
+        });
+        showToast(`Tautan aktivasi baru telah dikirim ke ${acc.email}.`);
       },
     });
   }
@@ -634,6 +631,50 @@ export default function AdminPerusahaan() {
           >
             <X className="h-3.5 w-3.5" />
           </button>
+        </div>
+      )}
+
+      {issuedCredential && (
+        <div className="flex flex-col gap-3 rounded-2xl border border-[#1B5E3A]/30 bg-[#1B5E3A]/5 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1 text-xs">
+            <p className="font-bold text-[#1B5E3A]">
+              Undangan Aktivasi DUDI — {issuedCredential.company}
+            </p>
+            <p className="text-gray-700">
+              Email tujuan: <strong>{issuedCredential.email}</strong>
+              {issuedCredential.password ? (
+                <>
+                  {" "}· Kode: <code className="rounded bg-white px-2 py-0.5 font-mono font-bold text-[#111827]">{issuedCredential.password}</code>
+                </>
+              ) : null}
+            </p>
+            {issuedCredential.activationUrl && (
+              <p className="break-all text-[11px] text-gray-500">
+                Tautan: <span className="font-mono text-[#1B5E3A]">{issuedCredential.activationUrl}</span>
+              </p>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {issuedCredential.activationUrl && (
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard?.writeText(issuedCredential.activationUrl);
+                  showToast("Tautan aktivasi DUDI berhasil disalin.");
+                }}
+                className="cursor-pointer rounded-xl bg-[#1B5E3A] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#154A2E]"
+              >
+                Salin Tautan Aktivasi
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setIssuedCredential(null)}
+              className="cursor-pointer rounded-lg p-1.5 text-gray-400 hover:bg-gray-100"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
       )}
 
@@ -777,50 +818,7 @@ export default function AdminPerusahaan() {
             Tidak ada perusahaan mitra yang sesuai filter.
           </div>
         ) : (
-          mobileDisplayedCompanies.map((comp) =>
-            comp.isUnactivated ? (
-              <div
-                key={comp.id}
-                onClick={() => setDetailCompany(comp)}
-                className="cursor-pointer rounded-2xl border border-gray-200/80 bg-white p-4 shadow-2xs transition hover:border-[#1B5E3A]/40"
-              >
-                <div className="flex items-start justify-between gap-2.5">
-                  <div className="flex items-start gap-3">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-sm font-extrabold text-amber-700">
-                      {getCompanyInitial(comp.nama)}
-                    </div>
-                    <div>
-                      <p className="text-xs font-bold text-[#111827]">{comp.nama}</p>
-                      <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-gray-500">
-                        <Mail className="h-3 w-3 shrink-0 text-gray-400" />
-                        <span className="truncate">{comp.email || "-"}</span>
-                      </p>
-                    </div>
-                  </div>
-                  <span className="shrink-0 rounded-full bg-amber-50 px-2.5 py-0.5 text-[10px] font-bold text-amber-700">
-                    Belum Aktivasi •
-                  </span>
-                </div>
-
-                <div className="mt-3 flex items-start gap-2 rounded-xl border border-dashed border-amber-200/90 bg-amber-50/40 p-3 text-[11px] text-amber-800">
-                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
-                  <span>
-                    Menunggu aktivasi — data alamat, bidang usaha, dan jadwal operasional perusahaan belum dilengkapi.
-                  </span>
-                </div>
-
-                <div className="mt-3 flex items-center justify-between border-t border-gray-100 pt-2.5 text-[11px]">
-                  <div className="flex items-center gap-2">
-                    <UserCheck className="h-3.5 w-3.5 shrink-0 text-amber-600" />
-                    <span className="font-bold text-[#111827]">
-                      {comp.primaryAccount?.name || "-"}
-                    </span>
-                    <span className="text-gray-400">· Mentor</span>
-                  </div>
-                  <span className="font-medium text-amber-700">Belum aktivasi</span>
-                </div>
-              </div>
-            ) : (
+          mobileDisplayedCompanies.map((comp) => (
             <div
               key={comp.id}
               onClick={() => setDetailCompany(comp)}
@@ -834,7 +832,7 @@ export default function AdminPerusahaan() {
                   <div>
                     <p className="text-xs font-bold text-[#111827]">{comp.nama}</p>
                     <p className="mt-0.5 text-[11px] text-gray-400">
-                      {[comp.bidang_usaha, comp.wilayah].filter(Boolean).join(" · ") || "Mitra DUDI"}
+                      {comp.bidang_usaha} · {comp.wilayah}
                     </p>
                   </div>
                 </div>
@@ -853,7 +851,7 @@ export default function AdminPerusahaan() {
                         : "bg-amber-50 text-amber-700"
                     }`}
                   >
-                    {comp.is_active ? "Aktif •" : "Nonaktif •"}
+                    {comp.is_active ? "Aktif •" : "Belum Aktif •"}
                   </span>
                 </div>
               </div>
@@ -861,19 +859,12 @@ export default function AdminPerusahaan() {
               <div className="mt-3 space-y-1 text-[11px] text-gray-500">
                 <p className="flex items-center gap-1.5">
                   <MapPin className="h-3.5 w-3.5 shrink-0 text-gray-400" />
-                  <span className="truncate">{comp.alamat || "Alamat kantor belum dilengkapi"}</span>
+                  <span className="truncate">{comp.alamat}</span>
                 </p>
                 <p className="flex items-center gap-1.5">
                   <Mail className="h-3.5 w-3.5 shrink-0 text-gray-400" />
                   <span className="truncate">
-                    {[
-                      comp.email,
-                      (comp.no_telp || comp.primaryAccount?.no_telp)
-                        ? formatIndonesianPhone(comp.no_telp || comp.primaryAccount?.no_telp, true)
-                        : null,
-                    ]
-                      .filter(Boolean)
-                      .join(" • ") || "-"}
+                    {[comp.email, comp.no_telp ? formatIndonesianPhone(comp.no_telp, true) : null].filter(Boolean).join(" • ") || "-"}
                   </span>
                 </p>
               </div>
@@ -906,30 +897,15 @@ export default function AdminPerusahaan() {
                     }`}
                   />
                   <div>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <p
-                        className={`text-xs font-bold ${
-                          comp.primaryAccount ? "text-[#111827]" : "text-amber-600"
-                        }`}
-                      >
-                        {comp.primaryAccount ? comp.primaryAccount.name : "Belum ada PIC DUDI"}
-                      </p>
-                      {comp.primaryAccount && (
-                        <span
-                          className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold ${
-                            comp.primaryAccount.activated_at || !comp.primaryAccount.must_change_password
-                              ? "bg-[#1B5E3A]/10 text-[#1B5E3A]"
-                              : "bg-amber-50 text-amber-700"
-                          }`}
-                        >
-                          {comp.primaryAccount.activated_at || !comp.primaryAccount.must_change_password
-                            ? "Aktif"
-                            : "Aktif"}
-                        </span>
-                      )}
-                    </div>
+                    <p
+                      className={`text-xs font-bold ${
+                        comp.primaryAccount ? "text-[#111827]" : "text-amber-600"
+                      }`}
+                    >
+                      {comp.primaryAccount ? comp.primaryAccount.name : "Belum ada akun"}
+                    </p>
                     <p className="text-[11px] text-gray-400">
-                      PIC / Mentor · {comp.activeStudentCount} siswa aktif
+                      {comp.activeStudentCount} siswa aktif
                     </p>
                   </div>
                 </div>
@@ -944,8 +920,7 @@ export default function AdminPerusahaan() {
                 </button>
               </div>
             </div>
-            )
-          )
+          ))
         )}
 
         {filteredCompanies.length > 3 && !showAllMobile && (
@@ -1063,131 +1038,6 @@ export default function AdminPerusahaan() {
         ) : (
           <div className="mt-5 grid grid-cols-1 gap-4 xl:grid-cols-2">
             {filteredCompanies.map((comp) => {
-              if (comp.isUnactivated) {
-                return (
-                  <div
-                    key={comp.id}
-                    className="flex flex-col justify-between rounded-2xl border border-gray-200/80 bg-white p-5 transition hover:border-[#1B5E3A]/40"
-                  >
-                    <div className="flex flex-1 flex-col">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-start gap-3">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-sm font-extrabold text-amber-700">
-                          {getCompanyInitial(comp.nama)}
-                        </div>
-                        <div>
-                          <h2 className="text-sm font-bold text-[#111827]">{comp.nama}</h2>
-                          <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-gray-500">
-                            <Mail className="h-3.5 w-3.5 shrink-0 text-gray-400" />
-                            <span>{comp.email || "-"}</span>
-                          </p>
-                        </div>
-                      </div>
-
-                      <div
-                        className="relative flex shrink-0 items-center gap-1.5"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[10px] font-bold text-amber-700">
-                          Belum Aktivasi •
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setOpenMenuId((prev) => (prev === comp.id ? null : comp.id))
-                          }
-                          aria-label="Menu opsi perusahaan"
-                          className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-gray-400 transition hover:bg-gray-100 hover:text-gray-700"
-                        >
-                          <MoreVertical className="h-4 w-4" />
-                        </button>
-                        {openMenuId === comp.id && (
-                          <div className="absolute top-8 right-0 z-30 w-44 rounded-xl border border-gray-200 bg-white p-1 text-left text-xs shadow-lg">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setOpenMenuId(null);
-                                openEditCompany(comp);
-                              }}
-                              className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 font-medium text-gray-700 hover:bg-gray-50"
-                            >
-                              <Pencil className="h-3.5 w-3.5 text-gray-400" />
-                              <span>Lengkapi Data</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setOpenMenuId(null);
-                                handleToggleCompanyActive(comp);
-                              }}
-                              className={`flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 font-medium ${
-                                comp.is_active
-                                  ? "text-rose-600 hover:bg-rose-50"
-                                  : "text-[#1B5E3A] hover:bg-[#1B5E3A]/8"
-                              }`}
-                            >
-                              <Power className="h-3.5 w-3.5" />
-                              <span>{comp.is_active ? "Nonaktifkan Mitra" : "Aktifkan Mitra"}</span>
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="my-4 flex flex-1 flex-col justify-center rounded-xl border border-dashed border-amber-200/90 bg-amber-50/40 p-4">
-                      <div className="flex items-start gap-2.5">
-                        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-                        <div className="space-y-1">
-                          <p className="text-xs font-bold text-amber-900">
-                            Menunggu Aktivasi &amp; Kelengkapan Data DUDI
-                          </p>
-                          <p className="text-[11px] leading-relaxed text-amber-800/85">
-                            Detail alamat kantor, bidang usaha, kontak, serta jadwal kerja belum ditampilkan karena akun perusahaan belum melengkapi profilnya.
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-3.5">
-                      <div className="flex items-center gap-2.5">
-                        <UserCheck className="h-4 w-4 shrink-0 text-amber-600" />
-                        <div>
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <p className="text-xs font-bold text-[#111827]">
-                              {comp.primaryAccount?.name || "-"}
-                            </p>
-                            <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700">
-                              Belum Aktivasi
-                            </span>
-                          </div>
-                          <p className="text-[11px] text-gray-400">
-                            Mentor / PIC · Data perusahaan belum dilengkapi
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => openAccountModal(comp)}
-                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-[11px] font-bold text-[#111827] transition hover:bg-gray-50 active:scale-95"
-                        >
-                          <KeyRound className="h-3 w-3 text-[#1B5E3A]" />
-                          <span>Kelola Akun</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDetailCompany(comp)}
-                          className="inline-flex cursor-pointer items-center rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-[11px] font-bold text-gray-600 transition hover:bg-gray-50 active:scale-95"
-                        >
-                          Detail
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                );
-              }
               const mapsUrl = `https://www.google.com/maps?q=${comp.latitude},${comp.longitude}`;
               return (
                 <div
@@ -1204,7 +1054,7 @@ export default function AdminPerusahaan() {
                         <div>
                           <h2 className="text-sm font-bold text-[#111827]">{comp.nama}</h2>
                           <p className="mt-0.5 text-[11px] text-gray-400">
-                            {[comp.bidang_usaha, comp.wilayah].filter(Boolean).join(" · ") || "Mitra DUDI"}
+                            {comp.bidang_usaha} · {comp.wilayah}
                           </p>
                         </div>
                       </div>
@@ -1252,7 +1102,7 @@ export default function AdminPerusahaan() {
                               className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 font-medium text-gray-700 hover:bg-gray-50"
                             >
                               <Pencil className="h-3.5 w-3.5 text-gray-400" />
-                              <span>Ubah Jadwal & GPS</span>
+                              <span>Edit Jadwal & GPS</span>
                             </button>
                             <button
                               type="button"
@@ -1278,23 +1128,16 @@ export default function AdminPerusahaan() {
                     <div className="mt-3 space-y-1.5 text-xs text-gray-500">
                       <p className="flex items-center gap-2">
                         <MapPin className="h-3.5 w-3.5 shrink-0 text-gray-400" />
-                        <span>{comp.alamat || "Alamat kantor belum dilengkapi"}</span>
+                        <span>{comp.alamat}</span>
                       </p>
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-gray-400">
                         <span className="inline-flex items-center gap-1.5">
                           <Mail className="h-3.5 w-3.5 shrink-0" />
-                          <span>{comp.email || "-"}</span>
-                          {comp.email && (
-                            <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold text-gray-500">
-                              Email DUDI
-                            </span>
-                          )}
+                          {comp.email || "-"}
                         </span>
                         <span className="inline-flex items-center gap-1.5">
                           <Phone className="h-3.5 w-3.5 shrink-0" />
-                          {(comp.no_telp || comp.primaryAccount?.no_telp)
-                            ? formatIndonesianPhone(comp.no_telp || comp.primaryAccount?.no_telp, true)
-                            : "-"}
+                          {comp.no_telp ? formatIndonesianPhone(comp.no_telp, true) : "-"}
                         </span>
                       </div>
                     </div>
@@ -1375,30 +1218,15 @@ export default function AdminPerusahaan() {
                         }`}
                       />
                       <div>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <p
-                            className={`text-xs font-bold ${
-                              comp.primaryAccount ? "text-[#111827]" : "text-amber-600"
-                            }`}
-                          >
-                            {comp.primaryAccount ? comp.primaryAccount.name : "Belum ada PIC / Akun DUDI"}
-                          </p>
-                          {comp.primaryAccount && (
-                            <span
-                              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                                comp.primaryAccount.activated_at || !comp.primaryAccount.must_change_password
-                                  ? "bg-[#1B5E3A]/10 text-[#1B5E3A]"
-                                  : "bg-amber-50 text-amber-700"
-                              }`}
-                            >
-                              {comp.primaryAccount.activated_at || !comp.primaryAccount.must_change_password
-                                ? "Akun Aktif"
-                                : "Aktif"}
-                            </span>
-                          )}
-                        </div>
+                        <p
+                          className={`text-xs font-bold ${
+                            comp.primaryAccount ? "text-[#111827]" : "text-amber-600"
+                          }`}
+                        >
+                          {comp.primaryAccount ? comp.primaryAccount.name : "Belum ada akun DUDI"}
+                        </p>
                         <p className="text-[11px] text-gray-400">
-                          PIC / Pembimbing Industri · {comp.activeStudentCount} siswa PKL aktif
+                          {comp.activeStudentCount} siswa PKL aktif
                         </p>
                       </div>
                     </button>
@@ -1442,7 +1270,7 @@ export default function AdminPerusahaan() {
                 <p className="mt-0.5 text-xs text-gray-500">
                   {editingCompany
                     ? "Konfigurasi titik koordinat GPS geofencing, radius absensi, mode kerja, dan jam operasional."
-                    : "Masukkan nama perusahaan, nama PIC, dan email DUDI. Akun login DUDI akan langsung aktif tanpa kode aktivasi."}
+                    : "Masukkan nama perusahaan dan email DUDI. Tautan aktivasi akan dikirim otomatis agar pihak perusahaan dapat melengkapi profil dan membuat kata sandi."}
                 </p>
               </div>
               <button
@@ -1454,7 +1282,7 @@ export default function AdminPerusahaan() {
               </button>
             </div>
 
-            <form onSubmit={handleSaveCompany} noValidate className="mt-4 space-y-4 text-xs">
+            <form onSubmit={handleSaveCompany} className="mt-4 space-y-4 text-xs">
               {companyError && (
                 <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 font-medium text-rose-700">
                   {companyError}
@@ -1469,58 +1297,36 @@ export default function AdminPerusahaan() {
                       <input
                         type="text"
                         value={companyForm.nama}
-                        onChange={(e) => {
-                          setCompanyForm({ ...companyForm, nama: e.target.value });
-                          setCompanyFieldErrors((prev) => ({ ...prev, nama: undefined }));
-                        }}
+                        onChange={(e) => setCompanyForm({ ...companyForm, nama: e.target.value })}
                         placeholder="PT Telkom Indonesia"
-                        className={`w-full rounded-xl border px-3 py-2 text-gray-800 outline-none ${companyFieldErrors.nama ? "border-rose-400 bg-rose-50/30 focus:ring-2 focus:ring-rose-200" : "border-gray-200 focus:border-[#1B5E3A]"}`}
+                        className="w-full rounded-xl border border-gray-200 px-3 py-2 text-gray-800"
+                        required
                       />
-                      {companyFieldErrors.nama && (
-                        <p className="mt-1 text-[11px] font-medium text-rose-600">{companyFieldErrors.nama}</p>
-                      )}
                     </div>
                     <div>
-                      <label className="mb-1 block font-semibold text-gray-700">
-                        Nama PIC / Mentor Industri *
-                      </label>
+                      <label className="mb-1 block font-semibold text-gray-700">Email Perusahaan / PIC DUDI *</label>
                       <input
-                        type="text"
-                        value={companyForm.pic_name || ""}
-                        onChange={(e) => {
-                          setCompanyForm({ ...companyForm, pic_name: e.target.value });
-                          setCompanyFieldErrors((prev) => ({ ...prev, pic_name: undefined }));
-                        }}
-                        placeholder="Budi Santoso"
-                        className={`w-full rounded-xl border px-3 py-2 text-gray-800 outline-none ${companyFieldErrors.pic_name ? "border-rose-400 bg-rose-50/30 focus:ring-2 focus:ring-rose-200" : "border-gray-200 focus:border-[#1B5E3A]"}`}
+                        type="email"
+                        value={companyForm.email}
+                        onChange={(e) => setCompanyForm({ ...companyForm, email: e.target.value })}
+                        placeholder="hrd@perusahaan.co.id"
+                        className="w-full rounded-xl border border-gray-200 px-3 py-2 text-gray-800"
+                        required
                       />
-                      {companyFieldErrors.pic_name && (
-                        <p className="mt-1 text-[11px] font-medium text-rose-600">{companyFieldErrors.pic_name}</p>
-                      )}
                     </div>
                   </div>
 
                   <div>
                     <label className="mb-1 block font-semibold text-gray-700">
-                      Email Perusahaan & Login DUDI *
+                      Nama Penanggung Jawab / PIC (Opsional)
                     </label>
                     <input
-                      type="email"
-                      value={companyForm.email}
-                      onChange={(e) => {
-                        setCompanyForm({ ...companyForm, email: e.target.value });
-                        setCompanyFieldErrors((prev) => ({ ...prev, email: undefined }));
-                      }}
-                      placeholder="hrd@perusahaan.co.id"
-                      className={`w-full rounded-xl border px-3 py-2 text-gray-800 outline-none ${companyFieldErrors.email ? "border-rose-400 bg-rose-50/30 focus:ring-2 focus:ring-rose-200" : "border-gray-200 focus:border-[#1B5E3A]"}`}
+                      type="text"
+                      value={companyForm.pic_name || ""}
+                      onChange={(e) => setCompanyForm({ ...companyForm, pic_name: e.target.value })}
+                      placeholder="Budi Santoso (dapat dilengkapi pihak perusahaan saat aktivasi)"
+                      className="w-full rounded-xl border border-gray-200 px-3 py-2 text-gray-800"
                     />
-                    {companyFieldErrors.email ? (
-                      <p className="mt-1 text-[11px] font-medium text-rose-600">{companyFieldErrors.email}</p>
-                    ) : (
-                      <p className="mt-1 text-[11px] text-gray-500">
-                        Satu email ini dipakai sebagai kontak resmi perusahaan sekaligus akun login mentor industri.
-                      </p>
-                    )}
                   </div>
                 </>
               ) : (
@@ -1567,9 +1373,7 @@ export default function AdminPerusahaan() {
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block font-semibold text-gray-700">
-                    Email Perusahaan & Login DUDI
-                  </label>
+                  <label className="mb-1 block font-semibold text-gray-700">Email Perusahaan</label>
                   <input
                     type="email"
                     value={companyForm.email}
@@ -1577,9 +1381,6 @@ export default function AdminPerusahaan() {
                     placeholder="hrd@perusahaan.co.id"
                     className="w-full rounded-xl border border-gray-200 px-3 py-2 text-gray-800"
                   />
-                  <p className="mt-1 text-[11px] text-gray-500">
-                    Perubahan email otomatis memperbarui email akun login mentor DUDI.
-                  </p>
                 </div>
                 <div>
                   <label className="mb-1 block font-semibold text-gray-700">No. Telepon Kantor</label>
@@ -1706,7 +1507,7 @@ export default function AdminPerusahaan() {
                       ? "Menyimpan..."
                       : editingCompany
                       ? "Simpan Pengaturan"
-                      : "Simpan Perusahaan"}
+                      : "Kirim Undangan Aktivasi"}
                   </span>
                 </button>
               </div>
@@ -1739,7 +1540,21 @@ export default function AdminPerusahaan() {
               </button>
             </div>
 
-            <form onSubmit={handleSaveCompanyAccount} noValidate className="mt-4 space-y-3 text-xs">
+            {issuedCredential && (
+              <div className="mt-4 rounded-xl border border-[#1B5E3A]/30 bg-[#1B5E3A]/8 p-3.5 text-xs">
+                <p className="font-bold text-[#0D3B22]">
+                  Kredensial Akun DUDI Siap Dibagikan
+                </p>
+                <p className="mt-1 text-gray-700">
+                  Email: <strong className="font-mono">{issuedCredential.email}</strong>
+                </p>
+                <p className="mt-0.5 text-gray-700">
+                  Sandi Sementara: <strong className="font-mono">{issuedCredential.password}</strong>
+                </p>
+              </div>
+            )}
+
+            <form onSubmit={handleSaveCompanyAccount} className="mt-4 space-y-3 text-xs">
               {accountError && (
                 <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 font-medium text-rose-700">
                   <AlertCircle className="h-4 w-4 shrink-0" />
@@ -1754,16 +1569,11 @@ export default function AdminPerusahaan() {
                 <input
                   type="text"
                   value={accountForm.name}
-                  onChange={(e) => {
-                    setAccountForm({ ...accountForm, name: e.target.value });
-                    setAccountFieldErrors((prev) => ({ ...prev, name: undefined }));
-                  }}
-                  placeholder="Contoh: Budi Santoso (HRD / Pembimbing)"
-                  className={`w-full rounded-xl border px-3 py-2 text-gray-800 outline-none ${accountFieldErrors.name ? "border-rose-400 bg-rose-50/30 focus:ring-2 focus:ring-rose-200" : "border-gray-200 focus:border-[#1B5E3A]"}`}
+                  onChange={(e) => setAccountForm({ ...accountForm, name: e.target.value })}
+                  placeholder="Contoh: Suguru Geto (HRD / Pembimbing)"
+                  className="w-full rounded-xl border border-gray-200 px-3 py-2 text-gray-800"
+                  required
                 />
-                {accountFieldErrors.name && (
-                  <p className="mt-1 text-[11px] font-medium text-rose-600">{accountFieldErrors.name}</p>
-                )}
               </div>
 
               <div>
@@ -1771,16 +1581,11 @@ export default function AdminPerusahaan() {
                 <input
                   type="email"
                   value={accountForm.email}
-                  onChange={(e) => {
-                    setAccountForm({ ...accountForm, email: e.target.value });
-                    setAccountFieldErrors((prev) => ({ ...prev, email: undefined }));
-                  }}
+                  onChange={(e) => setAccountForm({ ...accountForm, email: e.target.value })}
                   placeholder="hrd@perusahaan.co.id"
-                  className={`w-full rounded-xl border px-3 py-2 text-gray-800 outline-none ${accountFieldErrors.email ? "border-rose-400 bg-rose-50/30 focus:ring-2 focus:ring-rose-200" : "border-gray-200 focus:border-[#1B5E3A]"}`}
+                  className="w-full rounded-xl border border-gray-200 px-3 py-2 text-gray-800"
+                  required
                 />
-                {accountFieldErrors.email && (
-                  <p className="mt-1 text-[11px] font-medium text-rose-600">{accountFieldErrors.email}</p>
-                )}
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -1808,7 +1613,7 @@ export default function AdminPerusahaan() {
 
               {!accountModalCompany.primaryAccount && (
                 <p className="rounded-xl border border-[#1B5E3A]/15 bg-[#F6F7F5] px-3 py-2.5 text-[11px] text-gray-600">
-                  Akun login DUDI akan langsung aktif dan dapat masuk menggunakan email di atas serta kata sandi bawaan (sipkl12345).
+                  Sistem akan mengirimkan tautan aktivasi ke email di atas agar pihak perusahaan dapat melengkapi profil dan membuat kata sandi secara mandiri.
                 </p>
               )}
 
@@ -1819,7 +1624,7 @@ export default function AdminPerusahaan() {
                     onClick={() => handleResetCompanyAccountPassword(accountModalCompany)}
                     className="cursor-pointer rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 font-semibold text-amber-800 hover:bg-amber-100"
                   >
-                    Atur Ulang Kata Sandi
+                    Kirim Ulang Undangan
                   </button>
                 ) : (
                   <span />
@@ -1857,22 +1662,13 @@ export default function AdminPerusahaan() {
           <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-gray-200 bg-white p-6 shadow-xl">
             <div className="flex items-start justify-between border-b border-gray-100 pb-4">
               <div className="flex items-start gap-3">
-                <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-base font-extrabold ${detailCompany.isUnactivated ? "bg-amber-50 text-amber-700" : "bg-[#1B5E3A]/10 text-[#1B5E3A]"}`}>
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#1B5E3A]/10 text-base font-extrabold text-[#1B5E3A]">
                   {getCompanyInitial(detailCompany.nama)}
                 </div>
                 <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-base font-bold text-[#111827]">{detailCompany.nama}</h2>
-                    {detailCompany.isUnactivated && (
-                      <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[10px] font-bold text-amber-700">
-                        Belum Aktivasi
-                      </span>
-                    )}
-                  </div>
+                  <h2 className="text-base font-bold text-[#111827]">{detailCompany.nama}</h2>
                   <p className="mt-0.5 text-xs text-gray-500">
-                    {detailCompany.isUnactivated
-                      ? detailCompany.email || "-"
-                      : [detailCompany.bidang_usaha, detailCompany.wilayah].filter(Boolean).join(" · ")}
+                    {detailCompany.bidang_usaha} · {detailCompany.wilayah}
                   </p>
                 </div>
               </div>
@@ -1885,47 +1681,6 @@ export default function AdminPerusahaan() {
               </button>
             </div>
 
-            {detailCompany.isUnactivated ? (
-              <div className="mt-4 space-y-4 text-xs">
-                <div className="grid grid-cols-1 gap-3 rounded-xl bg-[#F6F7F5] p-4 sm:grid-cols-3">
-                  <div>
-                    <p className="text-[11px] text-gray-400">Nama Perusahaan</p>
-                    <p className="mt-0.5 font-bold text-[#111827]">{detailCompany.nama}</p>
-                  </div>
-                  <div>
-                    <p className="text-[11px] text-gray-400">Email</p>
-                    <p className="mt-0.5 break-all font-bold text-[#111827]">{detailCompany.email || "-"}</p>
-                  </div>
-                  <div>
-                    <p className="text-[11px] text-gray-400">Nama Mentor</p>
-                    <p className="mt-0.5 font-bold text-[#111827]">{detailCompany.primaryAccount?.name || "-"}</p>
-                  </div>
-                </div>
-                <div className="rounded-xl border border-amber-200/80 bg-amber-50/70 px-4 py-3 text-amber-800">
-                  Perusahaan ini <strong>belum aktivasi</strong> karena data profil perusahaan dan jadwal operasional belum dilengkapi.
-                </div>
-                <div className="flex flex-wrap justify-end gap-2 border-t border-gray-100 pt-3">
-                  <button
-                    type="button"
-                    onClick={() => setDetailCompany(null)}
-                    className="cursor-pointer rounded-xl border border-gray-200 px-3.5 py-2 font-semibold text-gray-600 hover:bg-gray-50"
-                  >
-                    Tutup
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const target = detailCompany;
-                      setDetailCompany(null);
-                      openEditCompany(target);
-                    }}
-                    className="cursor-pointer rounded-xl bg-[#1B5E3A] px-4 py-2 font-bold text-white hover:bg-[#154A2E]"
-                  >
-                    Lengkapi Data Perusahaan
-                  </button>
-                </div>
-              </div>
-            ) : (
             <div className="mt-4 space-y-4 text-xs">
               <div className="grid grid-cols-1 gap-3 rounded-xl bg-[#F6F7F5] p-4 sm:grid-cols-2">
                 <div>
@@ -2013,7 +1768,6 @@ export default function AdminPerusahaan() {
                 </button>
               </div>
             </div>
-            )}
           </div>
         </div>
       )}
