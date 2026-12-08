@@ -180,7 +180,7 @@ export default function GuruDashboard() {
         <section className="grid grid-cols-2 gap-3.5 sm:gap-4 xl:grid-cols-4">
           <Link
             to="/guru/siswa"
-            className="rounded-2xl border border-gray-200/80 bg-white p-4 sm:p-5 transition hover:border-[#1B5E3A]/40 hover:shadow-xs"
+            className="rounded-2xl border border-gray-200/80 bg-white p-4 sm:p-5 transition hover:border-[#1B5E3A]/40 hover:shadow-xs border-t-[3px] border-t-[#0D3B22]"
           >
             <div className="flex items-center justify-between">
               <span className="text-[11px] sm:text-xs font-medium text-gray-500">
@@ -200,7 +200,7 @@ export default function GuruDashboard() {
 
           <Link
             to="/guru/laporan"
-            className="rounded-2xl border border-gray-200/80 bg-white p-4 sm:p-5 transition hover:border-amber-400/60 hover:shadow-xs"
+            className="rounded-2xl border border-gray-200/80 bg-white p-4 sm:p-5 transition hover:border-amber-400/60 hover:shadow-xs border-t-[3px] border-t-[#0D3B22]"
           >
             <div className="flex items-center justify-between">
               <span className="text-[11px] sm:text-xs font-medium text-gray-500">
@@ -220,7 +220,7 @@ export default function GuruDashboard() {
 
           <Link
             to="/guru/laporan"
-            className="rounded-2xl border border-gray-200/80 bg-white p-4 sm:p-5 transition hover:border-[#1B5E3A]/40 hover:shadow-xs"
+            className="rounded-2xl border border-gray-200/80 bg-white p-4 sm:p-5 transition hover:border-[#1B5E3A]/40 hover:shadow-xs border-t-[3px] border-t-[#0D3B22]"
           >
             <div className="flex items-center justify-between">
               <span className="text-[11px] sm:text-xs font-medium text-gray-500">
@@ -240,7 +240,7 @@ export default function GuruDashboard() {
 
           <Link
             to="/guru/laporan"
-            className="rounded-2xl border border-gray-200/80 bg-white p-4 sm:p-5 transition hover:border-[#1B5E3A]/40 hover:shadow-xs"
+            className="rounded-2xl border border-gray-200/80 bg-white p-4 sm:p-5 transition hover:border-[#1B5E3A]/40 hover:shadow-xs border-t-[3px] border-t-[#0D3B22]"
           >
             <div className="flex items-center justify-between">
               <span className="text-[11px] sm:text-xs font-medium text-gray-500">
@@ -262,7 +262,7 @@ export default function GuruDashboard() {
         {/* 2. MAIN 2-COLUMN GRID (xl:col-span-8 & xl:col-span-4) — Kembar AdminDashboard */}
         <section className="grid grid-cols-1 gap-5 xl:grid-cols-12">
           {/* Kolom Kiri (8 kolom): Siswa Perlu Perhatian & Ringkasan Mingguan */}
-          <div className="flex flex-col justify-between rounded-2xl border border-gray-200/80 bg-white p-5 sm:p-6 xl:col-span-8">
+          <div className="flex flex-col justify-between rounded-2xl border border-gray-200/80 bg-white p-5 sm:p-6 xl:col-span-8 border-l-[4px] border-l-[#0D3B22]">
             <div>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
@@ -389,7 +389,7 @@ export default function GuruDashboard() {
           </div>
 
           {/* Kolom Kanan (4 kolom): Perlu Tindakan — 100% Kembar AdminDashboard */}
-          <div className="flex flex-col justify-between rounded-2xl border border-gray-200/80 bg-white p-5 sm:p-6 xl:col-span-4">
+          <div className="flex flex-col justify-between rounded-2xl border border-gray-200/80 bg-white p-5 sm:p-6 xl:col-span-4 border-t-[3px] border-t-[#0D3B22]">
             <div>
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-base font-bold text-[#111827]">

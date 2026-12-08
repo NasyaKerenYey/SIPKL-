@@ -38,20 +38,20 @@ function SiswaCard({ p, defaultPic }) {
   const statusLabel = statusPenempatan(p);
 
   return (
-    <article className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs transition hover:border-slate-300/90 sm:p-5">
+    <article className="flex flex-col justify-between rounded-2xl border border-gray-200/80 border-l-[4px] border-l-[#0D3B22] bg-white p-4 transition hover:border-[#1B5E3A]/40 sm:p-5">
       <div className="space-y-4">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <AvatarSiswa
               nama={p.siswa.nama}
               foto={p.siswa.foto}
-              className="h-10 w-10 rounded-full bg-emerald-50 text-xs font-extrabold text-emerald-700"
+              className="h-9 w-9 shrink-0 rounded-lg bg-[#0D3B22]/10 text-xs font-extrabold text-[#0D3B22]"
             />
             <div className="min-w-0">
-              <h3 className="truncate text-sm font-bold text-slate-900">
+              <h3 className="truncate text-sm font-bold text-[#111827]">
                 {p.siswa.nama}
               </h3>
-              <p className="truncate text-xs font-medium text-slate-500">
+              <p className="truncate text-xs font-medium text-gray-500">
                 {p.siswa.kelas} &bull; NISN {p.siswa.nisn}
               </p>
             </div>
@@ -59,56 +59,56 @@ function SiswaCard({ p, defaultPic }) {
           <StatusBadge status={statusLabel} />
         </div>
 
-        <div className="space-y-1 rounded-2xl bg-slate-50/80 p-3 text-xs font-medium text-slate-600">
+        <div className="space-y-1 rounded-xl border border-gray-100 bg-[#F6F7F5]/70 p-3 text-xs font-medium text-gray-600">
           <p>
-            <span className="text-slate-400">Periode:</span>{" "}
+            <span className="text-gray-400">Periode PKL:</span>{" "}
             {formatTanggalPendek(p.mulai)} - {formatTanggalPendek(p.selesai)}
           </p>
           <p className="truncate">
-            <span className="text-slate-400">Guru pembimbing:</span>{" "}
+            <span className="text-gray-400">Guru pembimbing:</span>{" "}
             {p.guruNama || "-"}
           </p>
           <p className="truncate">
-            <span className="text-slate-400">Pembimbing industri:</span>{" "}
+            <span className="text-gray-400">Pembimbing industri:</span>{" "}
             {p.pembimbingNama || defaultPic || "-"}
           </p>
         </div>
 
         <div className="grid grid-cols-3 gap-2">
-          <div className="rounded-2xl border border-emerald-200/60 bg-emerald-50/90 px-2.5 py-2.5 text-center text-emerald-800">
-            <p className="text-base font-extrabold leading-tight sm:text-lg">
+          <div className="rounded-xl border border-emerald-200/70 bg-emerald-50/80 px-2.5 py-2.5 text-center text-[#0D3B22]">
+            <p className="text-lg font-extrabold leading-tight">
               {disetujuiJurnal}
             </p>
-            <p className="mt-0.5 text-[11px] font-semibold opacity-90">
+            <p className="mt-0.5 text-[11px] font-medium opacity-90">
               Jurnal Disetujui
             </p>
           </div>
-          <div className="rounded-2xl border border-amber-200/60 bg-amber-50/90 px-2.5 py-2.5 text-center text-amber-800">
-            <p className="text-base font-extrabold leading-tight sm:text-lg">
+          <div className="rounded-xl border border-amber-200/70 bg-[#F5E000]/25 px-2.5 py-2.5 text-center text-[#111827]">
+            <p className="text-lg font-extrabold leading-tight">
               {pendingJurnal}
             </p>
-            <p className="mt-0.5 text-[11px] font-semibold opacity-90">
+            <p className="mt-0.5 text-[11px] font-medium opacity-90">
               Menunggu Cek
             </p>
           </div>
           <div
-            className={`rounded-2xl border px-2.5 py-2.5 text-center ${
+            className={`rounded-xl border px-2.5 py-2.5 text-center ${
               sudahDinilai
-                ? "border-sky-200/60 bg-sky-50/90 text-sky-800"
-                : "border-slate-200/70 bg-slate-50 text-slate-600"
+                ? "border-sky-200/70 bg-sky-50/80 text-sky-800"
+                : "border-gray-200/70 bg-[#F6F7F5]/70 text-gray-600"
             }`}
           >
             <p className="text-sm font-extrabold leading-tight sm:text-base">
               {sudahDinilai ? "Sudah" : "Belum"}
             </p>
-            <p className="mt-0.5 text-[11px] font-semibold opacity-90">
+            <p className="mt-0.5 text-[11px] font-medium opacity-90">
               Nilai 4 TP
             </p>
           </div>
         </div>
       </div>
 
-      <div className="mt-4 flex flex-col gap-2 border-t border-slate-100 pt-3.5 sm:flex-row sm:flex-wrap sm:items-center">
+      <div className="mt-4 flex flex-col gap-2 border-t border-gray-100 pt-3.5 sm:flex-row sm:flex-wrap sm:items-center">
         <Link
           to={`/perusahaan/nilai?siswa=${p.id}`}
           className={btnCls(
@@ -116,7 +116,7 @@ function SiswaCard({ p, defaultPic }) {
             "h-9 w-full sm:w-auto inline-flex items-center justify-center gap-1.5"
           )}
         >
-          <Award className="h-3.5 w-3.5 text-emerald-700" />
+          <Award className="h-3.5 w-3.5 text-[#0D3B22]" />
           <span>Penilaian 4 TP</span>
           {!sudahDinilai && !p.terkunci && (
             <Badge tone="amber">Belum dinilai</Badge>
@@ -132,13 +132,13 @@ function SiswaCard({ p, defaultPic }) {
           <FileText className="h-3.5 w-3.5" />
           <span>Jurnal</span>
           {pendingJurnal > 0 && (
-            <span className="rounded-full bg-amber-300 px-1.5 py-0.5 text-[10px] font-bold text-slate-900">
+            <span className="rounded-full bg-[#F5E000] px-1.5 py-0.5 text-[10px] font-extrabold text-[#111827]">
               {pendingJurnal} menunggu
             </span>
           )}
         </Link>
         {p.terkunci && (
-          <span className="flex items-center justify-center gap-1 pt-1 text-[11px] font-medium text-slate-400 sm:ml-auto sm:justify-start sm:pt-0">
+          <span className="flex items-center justify-center gap-1 pt-1 text-[11px] font-medium text-gray-400 sm:ml-auto sm:justify-start sm:pt-0">
             <Lock className="h-3 w-3" /> Data terkunci
           </span>
         )}
@@ -172,15 +172,15 @@ export default function PerusahaanSiswa() {
       onSearchChange={setCari}
     >
       <div className="space-y-5">
-        <div className="flex items-start gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs sm:p-5">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+        <div className="flex items-start gap-3 rounded-2xl border border-gray-200/80 border-t-[3px] border-t-[#0D3B22] bg-white p-4 sm:p-5">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0D3B22] text-[#F5E000]">
             <MapPin className="h-4 w-4" />
           </span>
           <div className="min-w-0">
-            <h2 className="text-sm font-bold text-slate-900 break-words">
+            <h2 className="text-sm font-bold text-[#111827] break-words">
               {akun?.nama || "Perusahaan Mitra"}
             </h2>
-            <p className="mt-0.5 text-xs font-medium text-slate-500 break-words">
+            <p className="mt-0.5 text-xs text-gray-500 break-words">
               {akun?.alamat || "-"}
             </p>
           </div>
@@ -188,7 +188,7 @@ export default function PerusahaanSiswa() {
 
         <section className="space-y-3.5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-sm font-bold text-slate-900 sm:text-base">
+            <h2 className="text-base font-bold text-[#111827]">
               Siswa aktif ({aktif.length})
             </h2>
           </div>
@@ -198,7 +198,7 @@ export default function PerusahaanSiswa() {
               <EmptyState
                 icon={Users}
                 title="Belum ada siswa aktif"
-                desc="Siswa muncul otomatis setelah admin sekolah menempatkannya di perusahaan Anda."
+                desc="Siswa muncul otomatis setelah admin sekolah menempatkannya di perusahaan."
               />
             </Card>
           ) : aktif.length === 0 ? (
@@ -223,7 +223,7 @@ export default function PerusahaanSiswa() {
 
         {riwayat.length > 0 && (
           <section className="space-y-3.5">
-            <h2 className="text-sm font-bold text-slate-900 sm:text-base">
+            <h2 className="text-base font-bold text-[#111827]">
               Riwayat ({riwayat.length})
             </h2>
             <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">

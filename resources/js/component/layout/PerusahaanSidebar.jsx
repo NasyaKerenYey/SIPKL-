@@ -85,8 +85,8 @@ export default function PerusahaanSidebar({
   bottom = [],
   akun = null,
 }) {
-  const namaTampil = akun?.pic_nama || akun?.nama || "Pembimbing Industri";
   const namaPerusahaan = akun?.nama || "Perusahaan Mitra";
+  const namaPic = akun?.pic_nama || "Pembimbing Industri";
 
   return (
     <aside
@@ -129,51 +129,6 @@ export default function PerusahaanSidebar({
               <MenuRow key={item.label} item={item} onClose={onClose} />
             ))}
           </nav>
-        </div>
-      </div>
-
-      <div className="space-y-2.5 pt-6">
-        {akun && (
-          <Link
-            to="/perusahaan/profil"
-            onClick={onClose}
-            className="flex items-center gap-2.5 rounded-2xl border border-white/12 bg-white/8 p-2.5 transition hover:border-white/25 hover:bg-white/12"
-          >
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#235D3A] text-xs font-extrabold text-[#F5E000]">
-              {akun?.foto ? (
-                <img
-                  src={akun.foto}
-                  alt={namaTampil}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                inisial(namaTampil)
-              )}
-            </div>
-            <div className="min-w-0 flex-1 text-left">
-              <p className="truncate text-xs font-bold leading-tight text-white">
-                {namaTampil}
-              </p>
-              <p className="mt-0.5 truncate text-[11px] font-medium text-emerald-200/75">
-                {namaPerusahaan}
-              </p>
-            </div>
-          </Link>
-        )}
-
-        <div className="flex flex-col gap-1">
-          {bottom.map((item) => {
-            const isLogout =
-              /keluar|logout/i.test(String(item.label || "")) || !item.path;
-            return (
-              <MenuRow
-                key={item.label}
-                item={item}
-                onClose={onClose}
-                isLogout={isLogout}
-              />
-            );
-          })}
         </div>
       </div>
     </aside>

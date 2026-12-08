@@ -123,7 +123,7 @@ export default function GuruSiswa() {
       <div className="space-y-5">
         {/* 1. KPI CARDS */}
         <section className="grid grid-cols-2 gap-3.5 sm:gap-4 xl:grid-cols-4">
-          <div className="rounded-2xl border border-gray-200/80 bg-white p-4 sm:p-5">
+          <div className="rounded-2xl border border-gray-200/80 bg-white p-4 sm:p-5 border-t-[3px] border-t-[#0D3B22] border-l-[4px] border-l-[#0D3B22]">
             <div className="flex items-center justify-between">
               <span className="text-[11px] sm:text-xs font-medium text-gray-500">
                 Total Bimbingan
@@ -138,7 +138,7 @@ export default function GuruSiswa() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-gray-200/80 bg-white p-4 sm:p-5">
+          <div className="rounded-2xl border border-gray-200/80 bg-white p-4 sm:p-5 border-t-[3px] border-t-[#0D3B22] border-l-[4px] border-l-[#0D3B22]">
             <div className="flex items-center justify-between">
               <span className="text-[11px] sm:text-xs font-medium text-gray-500">
                 Siswa Aktif
@@ -153,7 +153,7 @@ export default function GuruSiswa() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-gray-200/80 bg-white p-4 sm:p-5">
+          <div className="rounded-2xl border border-gray-200/80 bg-white p-4 sm:p-5 border-t-[3px] border-t-[#0D3B22] border-l-[4px] border-l-[#0D3B22]">
             <div className="flex items-center justify-between">
               <span className="text-[11px] sm:text-xs font-medium text-gray-500">
                 Perlu Perhatian
@@ -168,7 +168,7 @@ export default function GuruSiswa() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-gray-200/80 bg-white p-4 sm:p-5">
+          <div className="rounded-2xl border border-gray-200/80 bg-white p-4 sm:p-5 border-t-[3px] border-t-[#0D3B22] border-l-[4px] border-l-[#0D3B22]">
             <div className="flex items-center justify-between">
               <span className="text-[11px] sm:text-xs font-medium text-gray-500">
                 Riwayat / Selesai
@@ -185,7 +185,7 @@ export default function GuruSiswa() {
         </section>
 
         {/* 2. CONTAINER UTAMA DAFTAR SISWA */}
-        <section className="rounded-2xl border border-gray-200/80 bg-white">
+        <section className="rounded-2xl border border-gray-200/80 bg-white border-t-[3px] border-t-[#0D3B22] border-l-[4px] border-l-[#0D3B22]">
           <div className="flex flex-col gap-3 border-b border-gray-100 p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
             <div>
               <h2 className="text-base font-bold text-[#111827]">

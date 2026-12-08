@@ -103,10 +103,12 @@ export default function PerusahaanLapor() {
     }
   };
 
+  const namaPerusahaan = akun?.nama || "Perusahaan Mitra";
+
   return (
     <PerusahaanLayout
       title="Pengajuan Penghentian PKL"
-      subtitle="Ajukan penghentian penempatan PKL siswa ke guru pembimbing. Keputusan akhir ditetapkan oleh admin sekolah."
+      subtitle={`Ajukan penghentian penempatan PKL siswa ke guru pembimbing · ${namaPerusahaan}`}
       searchValue={cari}
       onSearchChange={setCari}
       toastEl={toastEl}
@@ -114,9 +116,9 @@ export default function PerusahaanLapor() {
       <div className="space-y-5">
         <div
           role="status"
-          className="flex items-start gap-3 rounded-2xl border border-amber-200/80 bg-amber-50/80 px-4 py-3 text-xs text-amber-950 shadow-2xs"
+          className="flex items-start gap-3 rounded-2xl border border-amber-200/80 bg-[#F5E000]/20 px-4 py-3 text-xs text-[#111827]"
         >
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
           <p className="font-medium leading-relaxed">
             Fitur ini dikhususkan untuk{" "}
             <span className="font-bold">pengajuan penghentian penempatan PKL</span>{" "}
@@ -127,12 +129,12 @@ export default function PerusahaanLapor() {
         </div>
 
         {/* FORM PENGAJUAN PENGHENTIAN */}
-        <section className="space-y-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs sm:p-5">
-          <h2 className="text-sm font-bold text-slate-900">
+        <section className="space-y-4 rounded-2xl border border-gray-200/80 border-t-[3px] border-t-[#0D3B22] bg-white p-4 sm:p-5">
+          <h2 className="text-base font-bold text-[#111827]">
             Buat pengajuan penghentian PKL
           </h2>
           {aktif.length === 0 ? (
-            <p className="text-xs font-medium text-slate-500">
+            <p className="text-xs font-medium text-gray-500">
               Tidak ada siswa aktif yang dapat diajukan penghentian.
             </p>
           ) : (
@@ -141,7 +143,7 @@ export default function PerusahaanLapor() {
                 <div className="space-y-1.5">
                   <label
                     htmlFor="siswa"
-                    className="block text-xs font-semibold text-slate-700"
+                    className="block text-xs font-bold text-[#111827]"
                   >
                     Siswa PKL
                   </label>
@@ -161,10 +163,10 @@ export default function PerusahaanLapor() {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-semibold text-slate-700">
+                  <label className="block text-xs font-bold text-[#111827]">
                     Jenis Pengajuan
                   </label>
-                  <div className="flex h-10 items-center rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-xs font-semibold text-slate-700">
+                  <div className="flex h-10 items-center rounded-xl border border-gray-200/80 bg-[#F6F7F5] px-3.5 text-xs font-semibold text-gray-700">
                     Pengajuan Penghentian PKL
                   </div>
                 </div>
@@ -173,7 +175,7 @@ export default function PerusahaanLapor() {
               <div className="space-y-1.5">
                 <label
                   htmlFor="uraian"
-                  className="block text-xs font-semibold text-slate-700"
+                  className="block text-xs font-bold text-[#111827]"
                 >
                   Alasan &amp; kronologi penghentian (minimal 10 karakter)
                 </label>
@@ -183,7 +185,7 @@ export default function PerusahaanLapor() {
                   value={form.uraian}
                   onChange={(e) => setForm({ ...form, uraian: e.target.value })}
                   placeholder="Jelaskan alasan pengajuan penghentian PKL beserta kronologi kejadiannya."
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-xs font-medium text-slate-800 placeholder:text-slate-400 transition focus:border-emerald-400 focus:bg-white focus:outline-none"
+                  className="w-full rounded-xl border border-gray-200 bg-[#F6F7F5]/70 px-3.5 py-2.5 text-xs font-medium text-[#111827] placeholder:text-gray-400 transition focus:border-[#1B5E3A] focus:bg-white focus:outline-none"
                 />
               </div>
 
@@ -205,7 +207,7 @@ export default function PerusahaanLapor() {
 
         {/* RIWAYAT PENGAJUAN */}
         <section className="space-y-3.5">
-          <h2 className="text-sm font-bold text-slate-900 sm:text-base">
+          <h2 className="text-base font-bold text-[#111827]">
             Riwayat pengajuan penghentian
           </h2>
 
@@ -214,7 +216,7 @@ export default function PerusahaanLapor() {
               <EmptyState
                 icon={Flag}
                 title="Belum ada pengajuan penghentian"
-                desc="Pengajuan penghentian PKL yang Anda kirim ke guru pembimbing akan tampil di sini."
+                desc="Pengajuan penghentian PKL yang dikirim ke guru pembimbing akan tampil di sini."
               />
             </Card>
           ) : laporan.length === 0 ? (
@@ -229,10 +231,10 @@ export default function PerusahaanLapor() {
               {laporan.map((l) => (
                 <article
                   key={l.id}
-                  className="space-y-3.5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs transition hover:border-slate-300/90 sm:p-5"
+                  className="space-y-3.5 rounded-2xl border border-gray-200/80 border-l-[4px] border-l-[#0D3B22] bg-white p-4 transition hover:border-[#1B5E3A]/40 sm:p-5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="min-w-0 text-xs font-bold text-slate-900 break-words">
+                    <span className="min-w-0 text-xs font-bold text-[#111827] break-words">
                       {l.siswa?.nama} &bull; Pengajuan Penghentian PKL
                     </span>
                     <Badge tone={TONE[l.status] || "slate"} upper>
@@ -240,11 +242,11 @@ export default function PerusahaanLapor() {
                     </Badge>
                   </div>
 
-                  <p className="whitespace-pre-line text-xs font-medium leading-relaxed text-slate-600 break-words">
+                  <p className="whitespace-pre-line text-xs font-medium leading-relaxed text-gray-600 break-words">
                     {l.uraian}
                   </p>
 
-                  <p className="text-[11px] font-medium text-slate-400">
+                  <p className="text-[11px] font-medium text-gray-400">
                     {(KETERANGAN[l.status] || (() => ""))(l)} &bull; Dikirim{" "}
                     {formatWaktu(l.dibuat)}
                   </p>
@@ -290,9 +292,9 @@ export default function PerusahaanLapor() {
           onClose={() => setTambah(null)}
         >
           <div className="space-y-4">
-            <p className="text-xs font-medium text-slate-600">
+            <p className="text-xs font-medium text-gray-600">
               Tambahkan rincian kronologi untuk pengajuan penghentian{" "}
-              <span className="font-bold text-slate-900">
+              <span className="font-bold text-[#111827]">
                 {tambah.siswa?.nama}
               </span>
               .
@@ -302,7 +304,7 @@ export default function PerusahaanLapor() {
               value={teks}
               onChange={(e) => setTeks(e.target.value)}
               placeholder="Tuliskan keterangan tambahan..."
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:border-emerald-400 focus:bg-white focus:outline-none"
+              className="w-full rounded-xl border border-gray-200 bg-[#F6F7F5]/70 px-3.5 py-2.5 text-xs font-medium text-[#111827] placeholder:text-gray-400 focus:border-[#1B5E3A] focus:bg-white focus:outline-none"
             />
             <div className="flex gap-2.5">
               <button

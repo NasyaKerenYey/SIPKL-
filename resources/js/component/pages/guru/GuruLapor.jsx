@@ -435,7 +435,7 @@ export default function GuruLapor() {
         {/* GRID UTAMA: DAFTAR PENGAJUAN DI KIRI & DETAIL TINDAK LANJUT DI KANAN */}
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:items-start">
           {/* Daftar Laporan Pemberhentian */}
-          <div className="min-w-0 overflow-hidden rounded-2xl border border-gray-200/80 bg-white">
+          <div className="min-w-0 overflow-hidden rounded-2xl border border-gray-200/80 bg-white border-t-[3px] border-t-[#0D3B22] border-l-[4px] border-l-[#0D3B22]">
             {siswaId && (
               <div className="border-b border-gray-100 bg-[#1B5E3A]/[0.05] px-5 py-2.5">
                 <button
@@ -547,7 +547,7 @@ export default function GuruLapor() {
           {/* Panel Detail Kanan (Desktop) */}
           <div className="hidden lg:block lg:sticky lg:top-24">
             {terpilih ? (
-              <div className="rounded-2xl border border-gray-200/80 bg-white p-5 sm:p-6">
+              <div className="rounded-2xl border border-gray-200/80 bg-white p-5 sm:p-6 border-t-[3px] border-t-[#0D3B22] border-l-[4px] border-l-[#0D3B22]">
                 <div className="mb-4 flex items-center justify-between border-b border-gray-100 pb-3.5">
                   <div className="flex items-center gap-2">
                     <span className="h-2 w-2 rounded-full bg-[#1B5E3A]" />
@@ -571,7 +571,7 @@ export default function GuruLapor() {
                 />
               </div>
             ) : (
-              <div className="flex min-h-[340px] flex-col items-center justify-center rounded-2xl border border-gray-200/80 bg-white p-10 text-center">
+              <div className="flex min-h-[340px] flex-col items-center justify-center rounded-2xl border border-gray-200/80 bg-white p-10 text-center border-t-[3px] border-t-[#0D3B22] border-l-[4px] border-l-[#0D3B22]">
                 <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#0D3B22]/10 text-[#0D3B22]">
                   <Inbox className="h-5 w-5" />
                 </div>
@@ -595,7 +595,7 @@ export default function GuruLapor() {
           onClick={tutupDetail}
         >
           <div
-            className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-gray-200 bg-white p-5 shadow-xl space-y-4"
+            className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-gray-200 bg-white p-5 shadow-xl space-y-4 border-t-[3px] border-t-[#0D3B22] border-l-[4px] border-l-[#0D3B22]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-gray-100 pb-3">
@@ -622,7 +622,7 @@ export default function GuruLapor() {
           onClick={tutupModal}
         >
           <div
-            className="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-6 shadow-xl space-y-4"
+            className="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-6 shadow-xl space-y-4 border-t-[3px] border-t-[#0D3B22] border-l-[4px] border-l-[#0D3B22]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-2 border-b border-gray-100 pb-3">

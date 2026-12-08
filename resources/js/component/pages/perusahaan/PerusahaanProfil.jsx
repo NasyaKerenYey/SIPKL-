@@ -51,10 +51,10 @@ const TEMA = [
 ];
 
 const IKON = {
-  emerald: "bg-emerald-50 text-emerald-700",
+  emerald: "bg-[#0D3B22]/10 text-[#1B5E3A]",
   sky: "bg-sky-50 text-sky-600",
   amber: "bg-amber-50 text-amber-600",
-  slate: "bg-slate-100 text-slate-500",
+  slate: "bg-gray-100 text-gray-500",
 };
 
 const TABS = [
@@ -67,8 +67,8 @@ const STRENGTH = [
   null,
   { label: "Lemah", bar: "bg-rose-500" },
   { label: "Sedang", bar: "bg-amber-500" },
-  { label: "Kuat", bar: "bg-emerald-500" },
-  { label: "Sangat kuat", bar: "bg-emerald-800" },
+  { label: "Kuat", bar: "bg-[#0D3B22]/100" },
+  { label: "Sangat kuat", bar: "bg-[#0D3B22]" },
 ];
 
 const inisial = (nama) =>
@@ -113,7 +113,7 @@ const bacaTema = (id) => {
 
 function Kotak({ icon: Icon, label, warna = "emerald", aksi, children }) {
   return (
-    <div className="flex min-w-0 items-center gap-3 rounded-2xl bg-slate-50 p-3.5">
+    <div className="flex min-w-0 items-center gap-3 rounded-2xl bg-[#F6F7F5] p-3.5">
       <span
         className={
           "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl " +
@@ -123,8 +123,8 @@ function Kotak({ icon: Icon, label, warna = "emerald", aksi, children }) {
         <Icon className="h-5 w-5" />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="text-[11px] font-medium text-slate-400">{label}</p>
-        <div className="mt-0.5 break-words text-xs font-semibold text-slate-800">
+        <p className="text-[11px] font-medium text-gray-400">{label}</p>
+        <div className="mt-0.5 break-words text-xs font-semibold text-[#111827]">
           {children || "-"}
         </div>
       </div>
@@ -158,7 +158,7 @@ function PasswordInput({
         type="button"
         onClick={onToggle}
         aria-label={show ? "Sembunyikan password" : "Tampilkan password"}
-        className="absolute inset-y-0 right-0 cursor-pointer px-3 text-slate-400 hover:text-slate-700"
+        className="absolute inset-y-0 right-0 cursor-pointer px-3 text-gray-400 hover:text-gray-700"
       >
         {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
       </button>
@@ -177,6 +177,7 @@ export default function PerusahaanProfil() {
   const [tab, setTab] = useState("biodata");
   const [edit, setEdit] = useState(false);
   const [telp, setTelp] = useState("");
+  const [fotoOverride, setFotoOverride] = useState(null);
   const [galat, setGalat] = useState("");
   const [tinggiKiri, setTinggiKiri] = useState(0);
 
@@ -202,46 +203,63 @@ export default function PerusahaanProfil() {
     }
   };
 
-  const handleAvatarChange = async (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
+  const pilihFoto = async (file) => {
     if (!file) return;
-    if (!["image/jpeg", "image/png"].includes(file.type)) {
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) {
       return showToast("Format foto harus JPG atau PNG.", "error");
     }
-    if (file.size > MAX_AVATAR_MB * 1024 * 1024) {
-      return showToast(`Ukuran foto maksimal ${MAX_AVATAR_MB} MB.`, "error");
+    if (file.size > 5 * 1024 * 1024) {
+      return showToast("Ukuran foto maksimal 5 MB.", "error");
     }
 
-    try {
-      const token = getToken();
-      if (token && !token.endsWith(".dev")) {
-        const fd = new FormData();
-        fd.append("avatar", file);
-        const apiRes = await api("/api/v1/profile/avatar", {
-          method: "POST",
-          body: fd,
-        });
-        if (!apiRes?.ok || !apiRes.data?.data) {
-          return showToast(
-            apiRes?.data?.message || "Gagal mengunggah foto profil.",
-            "error"
-          );
-        }
-        setSession(token, apiRes.data.data);
-        updatePerusahaanSession({
-          foto: apiRes.data.avatar_url || apiRes.data.data?.avatar_url || "",
-        });
-        refresh();
-        return showToast("Foto profil diperbarui.");
-      }
-      const dataUrl = await fileToCompressedDataUrl(file);
+    const simpanFotoLokal = (dataUrl) => {
+      setFotoOverride(dataUrl);
+      try {
+        localStorage.setItem("perusahaan_foto_v1_" + (akun.id || "default"), dataUrl);
+      } catch {}
       updatePerusahaanSession({ foto: dataUrl });
       refresh();
-      showToast("Foto profil diperbarui.");
-    } catch {
-      showToast("Gagal memproses foto.", "error");
+      showToast("Foto profil berhasil diperbarui.");
+    };
+
+    const token = getToken();
+    if (token && !token.endsWith(".dev")) {
+      const fd = new FormData();
+      fd.append("avatar", file);
+      const res = await api("/api/v1/profile/avatar", {
+        method: "POST",
+        body: fd,
+      });
+      if (res?.ok && res.data?.data) {
+        setSession(token, res.data.data);
+        const urlBaru =
+          res.data.avatar_url ||
+          res.data.data?.avatar_url ||
+          res.data.data?.foto ||
+          "";
+        if (urlBaru) {
+          setFotoOverride(urlBaru);
+          updatePerusahaanSession({ foto: urlBaru });
+          refresh();
+          return showToast("Foto profil berhasil diperbarui.");
+        }
+      }
     }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const s = Math.min(1, 480 / Math.max(img.width, img.height));
+        const c = document.createElement("canvas");
+        c.width = Math.round(img.width * s);
+        c.height = Math.round(img.height * s);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        simpanFotoLokal(c.toDataURL("image/jpeg", 0.82));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
   };
 
   const hapusFoto = async () => {
@@ -256,6 +274,10 @@ export default function PerusahaanProfil() {
       }
       setSession(token, apiRes.data.data);
     }
+    setFotoOverride(null);
+    try {
+      localStorage.removeItem("perusahaan_foto_v1_" + (akun.id || "default"));
+    } catch {}
     updatePerusahaanSession({ foto: null });
     refresh();
     showToast("Foto profil dihapus.");
@@ -367,9 +389,9 @@ export default function PerusahaanProfil() {
       hideProfile
       hideSearch
     >
-      <div className="space-y-4 sm:space-y-6">
+      <div className="space-y-4 sm:space-y-5 sm:space-y-6">
         {/* Banner Atas Ilustrasi Sekolah */}
-        <div className="relative min-h-[120px] overflow-hidden rounded-2xl border border-slate-200/80 bg-gradient-to-r from-white via-emerald-50/50 to-emerald-100/60 shadow-2xs sm:min-h-[126px] sm:rounded-3xl">
+        <div className="relative min-h-[120px] overflow-hidden rounded-2xl border border-gray-200/80 bg-gradient-to-r from-white via-bg-[#0D3B22]/10/50 to-border-[#0D3B22]/15/60 shadow-2xs sm:min-h-[126px] sm:rounded-3xl">
           <img
             src={SAMPUL_SMK}
             alt="Ilustrasi SMK Negeri 2 Pekanbaru dan siswa"
@@ -381,20 +403,20 @@ export default function PerusahaanProfil() {
             }}
             className="pointer-events-none absolute bottom-0 right-0 h-24 w-auto max-w-[44%] object-contain object-right-bottom opacity-90 sm:h-36 sm:max-w-[52%] sm:opacity-100"
           />
-          <div className="pointer-events-none absolute inset-y-0 left-0 w-[64%] bg-gradient-to-r from-white via-white/95 to-transparent sm:w-3/5 sm:from-white sm:via-emerald-50/40" />
+          <div className="pointer-events-none absolute inset-y-0 left-0 w-[64%] bg-gradient-to-r from-white via-white/95 to-transparent sm:w-3/5 sm:from-white sm:via-bg-[#0D3B22]/10/40" />
 
           <div className="relative px-4 py-4 sm:px-7 sm:py-6">
             <div className="min-w-0 max-w-[58%] sm:max-w-xl">
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100/90 px-2.5 py-1 text-[10px] font-semibold text-emerald-800 sm:gap-2 sm:px-3 sm:text-[11px]">
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-bg-[#F5E000]/25 px-2.5 py-1 text-[10px] font-semibold text-[#0D3B22] sm:gap-2 sm:px-3 sm:text-[11px]">
                 <Building2 className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" />
                 <span className="truncate">
                   Perusahaan Mitra &middot; {namaPerusahaan}
                 </span>
               </div>
-              <h1 className="mt-2 text-lg font-extrabold tracking-tight text-slate-900 sm:mt-2.5 sm:text-2xl">
+              <h1 className="mt-2 text-lg font-extrabold tracking-tight text-[#111827] sm:mt-2.5 sm:text-2xl">
                 Akun &amp; Profil Perusahaan
               </h1>
-              <p className="mt-1 text-[11px] font-medium leading-snug text-slate-600 sm:text-sm">
+              <p className="mt-1 text-[11px] font-medium leading-snug text-gray-600 sm:text-sm">
                 Kelola identitas pembimbing industri, kontak perusahaan, ringkasan
                 siswa PKL, dan keamanan akun.
               </p>
@@ -409,7 +431,7 @@ export default function PerusahaanProfil() {
         >
           {/* Kartu Kiri */}
           <div ref={kiriRef} className="flex flex-col">
-            <div className="relative flex flex-1 flex-col rounded-2xl border border-slate-200/80 bg-white shadow-2xs sm:rounded-3xl">
+            <div className="relative flex flex-1 flex-col rounded-2xl border border-gray-200/80 bg-white shadow-2xs sm:rounded-3xl">
               <div
                 className="relative h-28 overflow-hidden rounded-t-2xl sm:rounded-t-3xl"
                 style={{
@@ -432,14 +454,14 @@ export default function PerusahaanProfil() {
                 onClick={() => setPalet((v) => !v)}
                 aria-label="Ganti warna sampul"
                 title="Ganti warna sampul"
-                className="absolute right-3 top-3 z-20 flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg bg-white/90 text-slate-700 transition hover:bg-white"
+                className="absolute right-3 top-3 z-20 flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg bg-white/90 text-gray-700 transition hover:bg-white"
               >
                 <Palette className="h-4 w-4" />
               </button>
 
               {palet && (
-                <div className="absolute right-3 top-14 z-30 w-60 rounded-2xl border border-slate-200 bg-white p-3">
-                  <p className="mb-2 text-[11px] font-semibold text-slate-500">
+                <div className="absolute right-3 top-14 z-30 w-60 rounded-2xl border border-gray-200 bg-white p-3">
+                  <p className="mb-2 text-[11px] font-semibold text-gray-500">
                     Warna sampul
                   </p>
                   <div className="flex flex-wrap gap-2">
@@ -455,7 +477,7 @@ export default function PerusahaanProfil() {
                           className={
                             "h-8 w-8 cursor-pointer rounded-full transition " +
                             (dipakai
-                              ? "ring-2 ring-slate-800 ring-offset-2"
+                              ? "ring-2 ring-[#111827] ring-offset-2"
                               : "hover:scale-110")
                           }
                           style={{
@@ -471,7 +493,7 @@ export default function PerusahaanProfil() {
                     })}
                     <label
                       title="Warna sendiri"
-                      className="relative h-8 w-8 cursor-pointer overflow-hidden rounded-full border border-dashed border-slate-300 bg-slate-50 text-center text-xs leading-8 text-slate-500"
+                      className="relative h-8 w-8 cursor-pointer overflow-hidden rounded-full border border-dashed border-gray-300 bg-[#F6F7F5] text-center text-xs leading-8 text-gray-500"
                     >
                       +
                       <input
@@ -492,7 +514,7 @@ export default function PerusahaanProfil() {
                   <button
                     type="button"
                     onClick={() => setPalet(false)}
-                    className="mt-3 w-full cursor-pointer rounded-lg bg-slate-100 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-200"
+                    className="mt-3 w-full cursor-pointer rounded-lg bg-gray-100 py-1.5 text-xs font-semibold text-gray-600 hover:bg-gray-200"
                   >
                     Selesai
                   </button>
@@ -503,10 +525,10 @@ export default function PerusahaanProfil() {
                 <div>
                   <div className="relative z-10 -mt-14 flex justify-center">
                     <div className="relative">
-                      <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-full bg-emerald-50 text-3xl font-bold text-emerald-700 ring-4 ring-white">
-                        {akun.foto ? (
+                      <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-full bg-[#EAF3EE] text-3xl font-extrabold text-[#0D3B22] ring-4 ring-white shadow-sm">
+                        {(fotoOverride || akun.foto) ? (
                           <img
-                            src={akun.foto}
+                            src={fotoOverride || akun.foto}
                             alt={namaPic}
                             className="h-full w-full object-cover"
                           />
@@ -518,24 +540,24 @@ export default function PerusahaanProfil() {
                         type="button"
                         onClick={() => fileRef.current && fileRef.current.click()}
                         aria-label="Ubah foto profil"
-                        className="absolute bottom-1 right-1 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-emerald-700 text-white ring-2 ring-white transition hover:bg-emerald-800"
+                        className="absolute bottom-1 right-1 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[#1B5E3A] text-white ring-2 ring-white transition hover:bg-[#0D3B22]"
                       >
                         <Camera className="h-4 w-4" />
                       </button>
                     </div>
                   </div>
 
-                  <h2 className="mt-3 break-words text-base font-bold text-slate-900">
+                  <h2 className="mt-3 break-words text-base font-bold text-[#111827]">
                     {namaPic}
                   </h2>
-                  <p className="mt-2 inline-block self-center rounded-full bg-emerald-50 px-3.5 py-1 text-xs font-semibold text-emerald-700">
+                  <p className="mt-2 inline-block self-center rounded-full bg-[#0D3B22]/10 px-3.5 py-1 text-xs font-semibold text-[#1B5E3A]">
                     {jabatanPic}
                   </p>
-                  <p className="mt-2 text-xs font-medium text-slate-500">
+                  <p className="mt-2 text-xs font-medium text-gray-500">
                     Tahun Ajaran 2026/2027
                   </p>
 
-                  <ul className="mt-4 space-y-2 border-t border-slate-100 pt-4 text-left">
+                  <ul className="mt-4 space-y-2 border-t border-gray-100 pt-4 text-left">
                     {[
                       [Building2, namaPerusahaan],
                       [Phone, telpTampil],
@@ -543,9 +565,9 @@ export default function PerusahaanProfil() {
                     ].map(([Icon, nilai], i) => (
                       <li
                         key={i}
-                        className="flex items-start gap-2.5 text-xs font-medium text-slate-600"
+                        className="flex items-start gap-2.5 text-xs font-medium text-gray-600"
                       >
-                        <Icon className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+                        <Icon className="mt-0.5 h-4 w-4 shrink-0 text-[#1B5E3A]" />
                         <span className="min-w-0 break-words">
                           {nilai || "-"}
                         </span>
@@ -565,12 +587,12 @@ export default function PerusahaanProfil() {
                   <Button
                     variant="secondary"
                     className="w-full text-rose-600 hover:bg-rose-50"
-                    disabled={!akun.foto}
+                    disabled={!(fotoOverride || akun.foto)}
                     onClick={hapusFoto}
                   >
                     <Trash2 className="h-4 w-4" /> Hapus Foto
                   </Button>
-                  <p className="pt-1 text-[11px] font-medium text-slate-400">
+                  <p className="pt-1 text-[11px] font-medium text-gray-400">
                     JPG/PNG, maksimal 5 MB (dikompres otomatis)
                   </p>
                 </div>
@@ -579,7 +601,10 @@ export default function PerusahaanProfil() {
                   ref={fileRef}
                   type="file"
                   accept="image/jpeg,image/png"
-                  onChange={handleAvatarChange}
+                  onChange={(e) => {
+                  pilihFoto(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
                   className="hidden"
                 />
               </div>
@@ -596,7 +621,7 @@ export default function PerusahaanProfil() {
               }
               className="flex flex-1 flex-col overflow-hidden"
             >
-              <div className="grid grid-cols-3 border-b border-slate-100 bg-slate-50/70 p-1.5">
+              <div className="grid grid-cols-3 border-b border-gray-100 bg-[#F6F7F5]/70 p-1.5">
                 {TABS.map(([id, label, Icon]) => {
                   const aktifTab = tab === id;
                   return (
@@ -607,8 +632,8 @@ export default function PerusahaanProfil() {
                       className={
                         "flex cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition " +
                         (aktifTab
-                          ? "bg-white text-emerald-800 shadow-2xs"
-                          : "text-slate-500 hover:text-slate-800")
+                          ? "bg-white text-[#0D3B22] shadow-2xs"
+                          : "text-gray-500 hover:text-[#111827]")
                       }
                     >
                       <Icon className="h-4 w-4 shrink-0" />
@@ -645,7 +670,7 @@ export default function PerusahaanProfil() {
                         warna="slate"
                         aksi={
                           <span className="flex h-8 w-8 shrink-0 items-center justify-center">
-                            <Lock className="h-4 w-4 text-slate-300" />
+                            <Lock className="h-4 w-4 text-gray-300" />
                           </span>
                         }
                       >
@@ -660,7 +685,7 @@ export default function PerusahaanProfil() {
                             type="button"
                             onClick={bukaEdit}
                             aria-label="Ubah nomor WhatsApp"
-                            className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-emerald-700 transition hover:bg-emerald-50"
+                            className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#1B5E3A] transition hover:bg-[#0D3B22]/10"
                           >
                             <SquarePen className="h-4 w-4" />
                           </button>
@@ -677,26 +702,26 @@ export default function PerusahaanProfil() {
                       </Kotak>
                     </div>
 
-                    <p className="rounded-2xl border border-slate-100 p-4 text-xs font-medium leading-relaxed text-slate-500">
+                    <p className="rounded-2xl border border-gray-100 p-4 text-xs font-medium leading-relaxed text-gray-500">
                       Hanya nomor WhatsApp yang dapat Anda ubah sendiri. Nama
                       perusahaan, PIC, dan email login utama dikelola admin
                       sekolah; hubungi admin jika ada yang perlu dikoreksi.
                     </p>
 
-                    <div className="rounded-2xl bg-gradient-to-br from-emerald-50/90 via-slate-50 to-teal-50/70 p-4 ring-1 ring-emerald-100/80">
+                    <div className="rounded-2xl bg-gradient-to-br from-bg-[#F6F7F5] via-slate-50 to-teal-50/70 p-4 ring-1 ring-border-[#0D3B22]/15">
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <div>
-                          <p className="text-xs font-bold text-slate-800">
+                          <p className="text-xs font-bold text-[#111827]">
                             Ringkasan Bimbingan Aktif (Tahun Ajaran 2026/2027)
                           </p>
-                          <p className="mt-0.5 text-[11px] font-medium text-slate-500">
+                          <p className="mt-0.5 text-[11px] font-medium text-gray-500">
                             Membimbing {siswaAktif} siswa aktif di{" "}
                             {namaPerusahaan}.
                           </p>
                         </div>
                         <Link
                           to="/perusahaan/siswa"
-                          className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 self-start rounded-xl bg-white px-3.5 py-2 text-xs font-semibold text-emerald-700 shadow-2xs ring-1 ring-emerald-200/70 transition hover:bg-emerald-50 sm:self-center"
+                          className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 self-start rounded-xl bg-white px-3.5 py-2 text-xs font-semibold text-[#1B5E3A] shadow-2xs ring-1 ring-[#0D3B22]/20 transition hover:bg-[#0D3B22]/10 sm:self-center"
                         >
                           Lihat Siswa PKL <ArrowRight className="h-3.5 w-3.5" />
                         </Link>
@@ -754,14 +779,14 @@ export default function PerusahaanProfil() {
                             }
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                            className="inline-flex items-center justify-center gap-2 rounded-2xl border border-gray-200 bg-white px-4 py-2 text-xs font-semibold text-gray-700 transition hover:bg-[#F6F7F5]"
                           >
                             <ExternalLink className="h-4 w-4" /> Buka di Google
                             Maps
                           </a>
                           <Link
                             to="/perusahaan/siswa"
-                            className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-900"
+                            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#0D3B22] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#0D3B22]"
                           >
                             Lihat Siswa PKL <ArrowRight className="h-3.5 w-3.5" />
                           </Link>
@@ -779,18 +804,18 @@ export default function PerusahaanProfil() {
                               )
                             }
                             loading="lazy"
-                            className="h-56 w-full rounded-2xl border border-slate-100"
+                            className="h-56 w-full rounded-2xl border border-gray-100"
                           />
                         )}
                       </>
                     )}
 
-                    <div className="rounded-2xl bg-emerald-50 p-4">
-                      <p className="mb-3 text-xs font-bold text-emerald-800">
+                    <div className="rounded-2xl bg-[#0D3B22]/10 p-4">
+                      <p className="mb-3 text-xs font-bold text-[#0D3B22]">
                         Siswa PKL aktif di perusahaan
                       </p>
                       {penempatanAktif.length === 0 ? (
-                        <p className="text-xs font-medium text-slate-500">
+                        <p className="text-xs font-medium text-gray-500">
                           Belum ada siswa PKL aktif yang ditempatkan.
                         </p>
                       ) : (
@@ -798,18 +823,18 @@ export default function PerusahaanProfil() {
                           {penempatanAktif.map((p, idx) => (
                             <div
                               key={p.id || idx}
-                              className="flex items-center justify-between gap-3 rounded-xl bg-white p-3 transition hover:bg-slate-50"
+                              className="flex items-center justify-between gap-3 rounded-xl bg-white p-3 transition hover:bg-[#F6F7F5]"
                             >
                               <div className="min-w-0">
-                                <p className="truncate text-xs font-bold text-slate-800">
+                                <p className="truncate text-xs font-bold text-[#111827]">
                                   {p.siswa?.nama || `Siswa ${idx + 1}`}
                                 </p>
-                                <p className="mt-0.5 truncate text-[11px] font-medium text-slate-400">
+                                <p className="mt-0.5 truncate text-[11px] font-medium text-gray-400">
                                   {p.siswa?.kelas || "Peserta PKL"}
                                   {p.guruNama ? ` • Guru: ${p.guruNama}` : ""}
                                 </p>
                               </div>
-                              <span className="shrink-0 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
+                              <span className="shrink-0 rounded-full bg-[#0D3B22]/10 px-2.5 py-1 text-[11px] font-semibold text-[#1B5E3A]">
                                 Aktif
                               </span>
                             </div>
@@ -861,12 +886,12 @@ export default function PerusahaanProfil() {
                                     "h-1.5 rounded-full " +
                                     (strength >= idx
                                       ? STRENGTH[strength].bar
-                                      : "bg-slate-200")
+                                      : "bg-gray-200")
                                   }
                                 />
                               ))}
                             </div>
-                            <p className="mt-1 text-[11px] font-medium text-slate-500">
+                            <p className="mt-1 text-[11px] font-medium text-gray-500">
                               Kekuatan: {STRENGTH[strength].label}
                             </p>
                           </div>
@@ -895,12 +920,12 @@ export default function PerusahaanProfil() {
                     </form>
 
                     <div className="space-y-3">
-                      <div className="rounded-2xl bg-slate-50 p-4">
-                        <p className="flex items-center gap-2 text-xs font-bold text-slate-700">
-                          <ShieldCheck className="h-4 w-4 text-emerald-700" />
+                      <div className="rounded-2xl bg-[#F6F7F5] p-4">
+                        <p className="flex items-center gap-2 text-xs font-bold text-gray-700">
+                          <ShieldCheck className="h-4 w-4 text-[#1B5E3A]" />
                           Tips kata sandi aman
                         </p>
-                        <ul className="mt-2 list-disc space-y-1 pl-4 text-xs font-medium text-slate-500">
+                        <ul className="mt-2 list-disc space-y-1 pl-4 text-xs font-medium text-gray-500">
                           <li>Minimal 8 karakter</li>
                           <li>Gabungkan huruf dan angka</li>
                           <li>Jangan pakai tanggal lahir</li>
@@ -908,13 +933,13 @@ export default function PerusahaanProfil() {
                         </ul>
                       </div>
 
-                      <div className="rounded-2xl bg-emerald-50/70 p-4 ring-1 ring-emerald-100">
-                        <p className="text-xs font-bold text-emerald-800">
+                      <div className="rounded-2xl bg-bg-[#F6F7F5] p-4 ring-1 ring-border-[#0D3B22]/15">
+                        <p className="text-xs font-bold text-[#0D3B22]">
                           Status Akun Perusahaan
                         </p>
-                        <p className="mt-1 text-[11px] font-medium leading-relaxed text-slate-600">
+                        <p className="mt-1 text-[11px] font-medium leading-relaxed text-gray-600">
                           Akun aktif untuk{" "}
-                          <span className="font-bold text-slate-800">
+                          <span className="font-bold text-[#111827]">
                             {namaPerusahaan}
                           </span>
                           . Perubahan email login utama dan nama perusahaan

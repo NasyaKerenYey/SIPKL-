@@ -62,7 +62,7 @@ export default function GuruSiswaDetail() {
         title="Detail Siswa"
         subtitle="Informasi kehadiran, jurnal, dan laporan siswa bimbingan"
       >
-        <div className="rounded-2xl border border-gray-200/80 bg-white px-6 py-12 text-center">
+        <div className="rounded-2xl border border-gray-200/80 bg-white px-6 py-12 text-center border-t-[3px] border-t-[#0D3B22] border-l-[4px] border-l-[#0D3B22]">
           <p className="text-sm font-bold text-[#111827]">
             Siswa ini tidak ditemukan di daftar bimbingan Anda
           </p>
@@ -127,7 +127,7 @@ export default function GuruSiswaDetail() {
 
         <div className="grid items-start gap-5 xl:grid-cols-[320px_1fr]">
           {/* KOLOM KIRI: PROFIL SISWA */}
-          <aside className="rounded-2xl border border-gray-200/80 bg-white p-5 sm:p-6">
+          <aside className="rounded-2xl border border-gray-200/80 bg-white p-5 sm:p-6 border-t-[3px] border-t-[#0D3B22] border-l-[4px] border-l-[#0D3B22]">
             <div className="flex flex-col items-center text-center">
               <AvatarSiswa
                 nama={siswa.nama}
@@ -211,7 +211,7 @@ export default function GuruSiswaDetail() {
           </aside>
 
           {/* KOLOM KANAN: TAB ABSENSI, JURNAL, & LAPORAN */}
-          <section className="rounded-2xl border border-gray-200/80 bg-white">
+          <section className="rounded-2xl border border-gray-200/80 bg-white border-t-[3px] border-t-[#0D3B22] border-l-[4px] border-l-[#0D3B22]">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 p-4 sm:px-6">
               <div className="inline-flex rounded-xl bg-[#F6F7F5] p-1">
                 {TABS.map((item) => {
@@ -480,7 +480,7 @@ export default function GuruSiswaDetail() {
           onClick={() => setBuktiModal(null)}
         >
           <div
-            className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl border border-gray-200 bg-white p-5 shadow-xl space-y-4"
+            className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl border border-gray-200 bg-white p-5 shadow-xl space-y-4 border-t-[3px] border-t-[#0D3B22] border-l-[4px] border-l-[#0D3B22]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-2 border-b border-gray-100 pb-3">

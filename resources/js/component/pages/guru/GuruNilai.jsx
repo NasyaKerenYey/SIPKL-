@@ -247,7 +247,7 @@ export default function GuruNilai() {
 
         {/* DAFTAR KARTU PENILAIAN SISWA */}
         {semua.length === 0 ? (
-          <div className="rounded-2xl border border-gray-200/80 bg-white px-6 py-12 text-center">
+          <div className="rounded-2xl border border-gray-200/80 bg-white px-6 py-12 text-center border-t-[3px] border-t-[#0D3B22] border-l-[4px] border-l-[#0D3B22]">
             <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-[#0D3B22]/10 text-[#0D3B22]">
               <BarChart3 className="h-5 w-5" />
             </div>
@@ -259,7 +259,7 @@ export default function GuruNilai() {
             </p>
           </div>
         ) : daftar.length === 0 ? (
-          <div className="rounded-2xl border border-gray-200/80 bg-white px-6 py-12 text-center">
+          <div className="rounded-2xl border border-gray-200/80 bg-white px-6 py-12 text-center border-t-[3px] border-t-[#0D3B22] border-l-[4px] border-l-[#0D3B22]">
             <p className="text-xs font-bold text-[#111827]">
               Siswa tidak ditemukan
             </p>
@@ -325,7 +325,7 @@ export default function GuruNilai() {
               return (
                 <article
                   key={s.id}
-                  className="rounded-2xl border border-gray-200/80 bg-white p-5 sm:p-6"
+                  className="rounded-2xl border border-gray-200/80 bg-white p-5 sm:p-6 border-t-[3px] border-t-[#0D3B22] border-l-[4px] border-l-[#0D3B22]"
                 >
                   {/* HEADER SISWA */}
                   <div className="flex flex-wrap items-start justify-between gap-3 pb-4">
@@ -723,7 +723,7 @@ export default function GuruNilai() {
         )}
 
         {/* SKALA SKOR & KETERANGAN */}
-        <div className="rounded-2xl border border-gray-200/80 bg-white p-4 sm:p-5">
+        <div className="rounded-2xl border border-gray-200/80 bg-white p-4 sm:p-5 border-t-[3px] border-t-[#0D3B22] border-l-[4px] border-l-[#0D3B22]">
           <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
             Skala Skor &amp; Keterangan
           </p>

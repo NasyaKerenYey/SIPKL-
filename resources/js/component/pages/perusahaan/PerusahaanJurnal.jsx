@@ -38,12 +38,12 @@ import {
 function Row({ label, bold = false, children }) {
   return (
     <div>
-      <span className="block text-[11px] font-semibold text-slate-400">
+      <span className="block text-[11px] font-bold uppercase tracking-wider text-gray-400">
         {label}
       </span>
       <p
         className={`mt-1 text-xs leading-relaxed break-words ${
-          bold ? "font-bold text-slate-900" : "font-medium text-slate-700"
+          bold ? "font-bold text-[#111827]" : "font-medium text-gray-700"
         }`}
       >
         {children}
@@ -53,10 +53,10 @@ function Row({ label, bold = false, children }) {
 }
 
 const TAB_CLS = (active) =>
-  `cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition whitespace-nowrap ${
+  `cursor-pointer rounded-lg px-3 py-1.5 text-xs font-bold transition whitespace-nowrap ${
     active
-      ? "bg-white text-slate-900 shadow-2xs"
-      : "text-slate-500 hover:text-slate-700"
+      ? "bg-[#0D3B22] text-[#F5E000] shadow-2xs"
+      : "text-gray-500 hover:text-[#111827]"
   }`;
 
 export default function PerusahaanJurnal() {
@@ -139,7 +139,10 @@ export default function PerusahaanJurnal() {
       closeApprove();
       refresh();
     } else {
-      showToast(res.message || JURNAL_ERRORS[res.reason] || "Gagal menyetujui jurnal.", "error");
+      showToast(
+        res.message || JURNAL_ERRORS[res.reason] || "Gagal menyetujui jurnal.",
+        "error"
+      );
     }
   };
 
@@ -164,14 +167,14 @@ export default function PerusahaanJurnal() {
   return (
     <PerusahaanLayout
       title="Catatan Jurnal"
-      subtitle="Periksa dan setujui jurnal harian maupun jurnal project siswa PKL."
+      subtitle="Periksa dan setujui jurnal harian maupun jurnal project siswa penempatan di perusahaan."
       searchValue={cari}
       onSearchChange={setCari}
       toastEl={toastEl}
     >
       <div className="space-y-5">
         {/* BAR FILTER */}
-        <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-2xs sm:p-4 lg:flex-row lg:flex-wrap lg:items-center">
+        <div className="flex flex-col gap-3 rounded-2xl border border-gray-200/80 border-t-[3px] border-t-[#0D3B22] bg-white p-3.5 sm:p-4 lg:flex-row lg:flex-wrap lg:items-center">
           <div className="w-full sm:w-56">
             <SelectField
               id="filter-siswa-jurnal"
@@ -187,7 +190,7 @@ export default function PerusahaanJurnal() {
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-1 self-start rounded-xl bg-slate-100 p-1 sm:self-auto">
+          <div className="flex flex-wrap items-center gap-1 self-start rounded-xl border border-gray-200/70 bg-[#F6F7F5] p-1 sm:self-auto">
             {[
               ["semua", "Semua"],
               ["harian", "Harian"],
@@ -204,21 +207,17 @@ export default function PerusahaanJurnal() {
             ))}
           </div>
 
-          <div className="flex flex-wrap items-center gap-1 self-start rounded-xl bg-slate-100 p-1 sm:self-auto">
-            {[
-              ["Menunggu", `Menunggu (${jumlahMenunggu})`],
-              ["Disetujui", "Disetujui"],
-              ["semua", "Semua status"],
-            ].map(([k, lbl]) => (
-              <button
-                key={k}
-                type="button"
-                className={TAB_CLS(status === k)}
-                onClick={() => setStatus(k)}
-              >
-                {lbl}
-              </button>
-            ))}
+          <div className="w-full sm:w-48">
+            <SelectField
+              id="filter-status-jurnal"
+              value={status}
+              onChange={setStatus}
+              options={[
+                { value: "Menunggu", label: `Menunggu (${jumlahMenunggu})` },
+                { value: "Disetujui", label: "Disetujui" },
+                { value: "semua", label: "Semua status" },
+              ]}
+            />
           </div>
 
           {pendingFiltered.length > 0 && (
@@ -252,7 +251,7 @@ export default function PerusahaanJurnal() {
                     ? "Tidak ada jurnal yang menunggu"
                     : "Belum ada jurnal"
                 }
-                desc="Jurnal baru dari siswa akan muncul di sini."
+                desc="Jurnal harian dan project dari siswa penempatan akan muncul di sini."
               />
             </Card>
           )}
@@ -263,14 +262,14 @@ export default function PerusahaanJurnal() {
             return (
               <article
                 key={`${j.tipe}-${j.id}`}
-                className="space-y-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs transition hover:border-slate-300/90 sm:p-5"
+                className="space-y-4 rounded-2xl border border-gray-200/80 border-l-[4px] border-l-[#0D3B22] bg-white p-4 transition hover:border-[#1B5E3A]/40 sm:p-5"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-3">
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0D3B22]/10 text-[#0D3B22]">
                       <Calendar className="h-4 w-4" />
                     </span>
-                    <span className="text-xs font-bold text-slate-900">
+                    <span className="text-xs font-bold text-[#111827]">
                       {formatTanggal(j.tanggal)}
                     </span>
                   </div>
@@ -282,17 +281,17 @@ export default function PerusahaanJurnal() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3 rounded-2xl bg-slate-50/80 px-3.5 py-2.5">
+                <div className="flex items-center gap-3 rounded-xl border border-gray-100 bg-[#F6F7F5]/70 px-3.5 py-2.5">
                   <AvatarSiswa
                     nama={j.penempatan?.siswa?.nama || "Siswa PKL"}
                     foto={j.penempatan?.siswa?.foto}
-                    className="h-9 w-9 rounded-full bg-emerald-50 text-xs font-extrabold text-emerald-700"
+                    className="h-8 w-8 shrink-0 rounded-lg bg-[#0D3B22]/10 text-xs font-extrabold text-[#0D3B22]"
                   />
                   <div className="min-w-0">
-                    <p className="truncate text-xs font-bold text-slate-900">
+                    <p className="truncate text-xs font-bold text-[#111827]">
                       {j.penempatan?.siswa?.nama || "Siswa PKL"}
                     </p>
-                    <p className="truncate text-[11px] font-medium text-slate-500">
+                    <p className="truncate text-[11px] font-medium text-gray-500">
                       {j.penempatan?.siswa?.kelas || "-"}
                     </p>
                   </div>
@@ -319,20 +318,20 @@ export default function PerusahaanJurnal() {
                               src={f.url}
                               alt={`Foto ${i + 1}`}
                               onClick={() => setGaleri(j)}
-                              className="h-16 w-16 cursor-pointer rounded-xl border border-slate-200/80 object-cover transition hover:opacity-90"
+                              className="h-16 w-16 cursor-pointer rounded-xl border border-gray-200/80 object-cover transition hover:opacity-90"
                             />
                           ))}
                         </div>
                         <button
                           type="button"
                           onClick={() => setGaleri(j)}
-                          className="cursor-pointer text-xs font-semibold text-emerald-800 hover:underline"
+                          className="cursor-pointer text-xs font-bold text-[#1B5E3A] hover:underline"
                         >
                           Lihat semua foto ({j.fotos.length}) &rarr;
                         </button>
                       </div>
                     ) : (
-                      <span className="block text-[11px] font-medium text-slate-400">
+                      <span className="block text-[11px] font-medium text-gray-400">
                         Tidak ada dokumentasi foto
                       </span>
                     )}
@@ -340,20 +339,20 @@ export default function PerusahaanJurnal() {
                 )}
 
                 {disetujui ? (
-                  <div className="space-y-1 rounded-2xl border border-emerald-200/70 bg-emerald-50/70 px-3.5 py-2.5 text-xs text-emerald-900 break-words">
+                  <div className="space-y-1 rounded-xl border border-emerald-200/70 bg-emerald-50/70 px-3.5 py-2.5 text-xs text-emerald-900 break-words">
                     <p className="flex flex-wrap items-center gap-1.5 font-bold">
-                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700" />
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-[#0D3B22]" />
                       <span>Disetujui {formatWaktu(j.disetujuiPada)}</span>
-                      <Lock className="ml-0.5 h-3 w-3 shrink-0 text-emerald-700" />
+                      <Lock className="ml-0.5 h-3 w-3 shrink-0 text-[#0D3B22]" />
                     </p>
                     {j.catatanMentor && (
                       <p className="font-medium text-emerald-800">
-                        Catatan Anda: {j.catatanMentor}
+                        Catatan pembimbing industri: {j.catatanMentor}
                       </p>
                     )}
                   </div>
                 ) : bisaDisetujui ? (
-                  <div className="flex justify-end border-t border-slate-100 pt-3.5">
+                  <div className="flex justify-end border-t border-gray-100 pt-3.5">
                     <button
                       type="button"
                       onClick={() => setTarget(j)}
@@ -366,7 +365,7 @@ export default function PerusahaanJurnal() {
                     </button>
                   </div>
                 ) : (
-                  <p className="flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
+                  <p className="flex items-center gap-1.5 text-[11px] font-medium text-gray-400">
                     <Lock className="h-3.5 w-3.5 shrink-0" /> Periode PKL siswa
                     ini sudah berakhir, jurnal tidak bisa disetujui lagi.
                   </p>
@@ -380,17 +379,17 @@ export default function PerusahaanJurnal() {
       {target && (
         <Modal title="Setujui jurnal" onClose={closeApprove}>
           <div className="space-y-4">
-            <div className="space-y-1 rounded-2xl bg-slate-50/80 p-3.5 text-xs text-slate-700">
-              <p className="font-bold text-slate-900">
+            <div className="space-y-1 rounded-xl border border-gray-100 bg-[#F6F7F5]/70 p-3.5 text-xs text-gray-700">
+              <p className="font-bold text-[#111827]">
                 {target.penempatan?.siswa?.nama} &bull;{" "}
                 {formatTanggal(target.tanggal)}
               </p>
-              <p className="font-medium leading-relaxed text-slate-600 break-words">
+              <p className="font-medium leading-relaxed text-gray-600 break-words">
                 {target.tipe === "project" ? target.pelaksanaan : target.uraian}
               </p>
             </div>
 
-            <div className="flex items-start gap-2.5 rounded-2xl border border-amber-200/80 bg-amber-50/70 p-3.5 text-xs text-amber-900">
+            <div className="flex items-start gap-2.5 rounded-xl border border-amber-200/80 bg-[#F5E000]/20 p-3.5 text-xs text-[#111827]">
               <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
               <p className="font-medium leading-relaxed">
                 Setelah disetujui, jurnal langsung terkunci dan tidak bisa
@@ -399,7 +398,7 @@ export default function PerusahaanJurnal() {
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-slate-700">
+              <label className="block text-xs font-bold text-[#111827]">
                 Catatan untuk siswa (opsional)
               </label>
               <textarea
@@ -443,7 +442,7 @@ export default function PerusahaanJurnal() {
                 key={f.id}
                 src={f.url}
                 alt={`Foto ${i + 1}`}
-                className="w-full rounded-2xl border border-slate-200/80"
+                className="w-full rounded-xl border border-gray-200/80"
               />
             ))}
           </div>
