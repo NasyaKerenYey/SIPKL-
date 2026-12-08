@@ -52,6 +52,40 @@ const inputClass = (hasError) =>
       : "border-slate-200 focus:border-emerald-600 focus:ring-emerald-200"
   }`;
 
+function formatIndonesianPhone(raw, isBlur = false) {
+  const value = String(raw || "");
+  let digits = value.replace(/\D/g, "");
+  if (!digits) return "";
+  if (digits.startsWith("62")) {
+    digits = digits.slice(0, 14);
+    if (/^628\d{9,12}$/.test(digits)) {
+      const local = digits.slice(2);
+      return `+62 ${local.slice(0, 3)}-${local.slice(3, 7)}-${local.slice(7)}`;
+    }
+    if (isBlur && /^628\d{8,12}$/.test(digits)) {
+      const local = digits.slice(2);
+      return `+62 ${local.slice(0, 3)}-${local.slice(3, 7)}-${local.slice(7)}`;
+    }
+    return value.trim().startsWith("+") ? `+${digits}` : digits;
+  }
+  digits = digits.slice(0, 13);
+  if (/^08\d{9,11}$/.test(digits)) {
+    const local = digits.slice(1);
+    return `+62 ${local.slice(0, 3)}-${local.slice(3, 7)}-${local.slice(7)}`;
+  }
+  if (isBlur && /^08\d{8,11}$/.test(digits)) {
+    const local = digits.slice(1);
+    return `+62 ${local.slice(0, 3)}-${local.slice(3, 7)}-${local.slice(7)}`;
+  }
+  if (/^0[1-79]\d{2,11}$/.test(digits) && value.includes("-")) {
+    const dashIdx = value.indexOf("-");
+    if (dashIdx > 0 && dashIdx <= 5) {
+      return `${digits.slice(0, dashIdx)}-${digits.slice(dashIdx)}`;
+    }
+  }
+  return digits;
+}
+
 export default function ActivateAccount() {
   const initialQuery = useMemo(() => {
     if (typeof window === "undefined") return { email: "", token: "" };
@@ -139,7 +173,7 @@ export default function ActivateAccount() {
     setForm((prev) => ({
       ...prev,
       name: info.name || "",
-      no_telp: p.no_telp || "",
+      no_telp: formatIndonesianPhone(p.no_telp || "", true),
       alamat: p.alamat || "",
       nisn: p.nisn || "",
       kelas: p.kelas || "",
@@ -151,7 +185,7 @@ export default function ActivateAccount() {
       nama_perusahaan: comp.nama || "",
       bidang_usaha: comp.bidang_usaha || "",
       alamat_perusahaan: comp.alamat || "",
-      no_telp_perusahaan: comp.no_telp || "",
+      no_telp_perusahaan: formatIndonesianPhone(comp.no_telp || "", true),
       website: comp.website || "",
     }));
 
@@ -512,8 +546,16 @@ export default function ActivateAccount() {
                             type="text"
                             required
                             value={form.no_telp}
-                            onChange={updateField("no_telp")}
-                            placeholder="0812xxxxxxxx"
+                            onChange={(e) => {
+                              const formatted = formatIndonesianPhone(e.target.value, false);
+                              setForm((prev) => ({ ...prev, no_telp: formatted }));
+                              setFieldErrors((prev) => ({ ...prev, no_telp: "" }));
+                            }}
+                            onBlur={(e) => {
+                              const formatted = formatIndonesianPhone(e.target.value, true);
+                              setForm((prev) => ({ ...prev, no_telp: formatted }));
+                            }}
+                            placeholder="+62 812-xxxx-xxxx"
                             className={inputClass(!!fieldErrors.no_telp)}
                           />
                           {fieldErrors.no_telp && (
@@ -597,8 +639,16 @@ export default function ActivateAccount() {
                             type="text"
                             required
                             value={form.no_telp}
-                            onChange={updateField("no_telp")}
-                            placeholder="0812xxxxxxxx"
+                            onChange={(e) => {
+                              const formatted = formatIndonesianPhone(e.target.value, false);
+                              setForm((prev) => ({ ...prev, no_telp: formatted }));
+                              setFieldErrors((prev) => ({ ...prev, no_telp: "" }));
+                            }}
+                            onBlur={(e) => {
+                              const formatted = formatIndonesianPhone(e.target.value, true);
+                              setForm((prev) => ({ ...prev, no_telp: formatted }));
+                            }}
+                            placeholder="+62 812-xxxx-xxxx"
                             className={inputClass(!!fieldErrors.no_telp)}
                           />
                           {fieldErrors.no_telp && (
@@ -655,8 +705,16 @@ export default function ActivateAccount() {
                             type="text"
                             required
                             value={form.no_telp}
-                            onChange={updateField("no_telp")}
-                            placeholder="0812xxxxxxxx"
+                            onChange={(e) => {
+                              const formatted = formatIndonesianPhone(e.target.value, false);
+                              setForm((prev) => ({ ...prev, no_telp: formatted }));
+                              setFieldErrors((prev) => ({ ...prev, no_telp: "" }));
+                            }}
+                            onBlur={(e) => {
+                              const formatted = formatIndonesianPhone(e.target.value, true);
+                              setForm((prev) => ({ ...prev, no_telp: formatted }));
+                            }}
+                            placeholder="+62 812-xxxx-xxxx"
                             className={inputClass(!!fieldErrors.no_telp)}
                           />
                           {fieldErrors.no_telp && (
@@ -721,8 +779,9 @@ export default function ActivateAccount() {
                           <input
                             type="text"
                             value={form.no_telp_perusahaan}
-                            onChange={updateField("no_telp_perusahaan")}
-                            placeholder="0761-xxxxxx"
+                            onChange={(e) => setForm((prev) => ({ ...prev, no_telp_perusahaan: formatIndonesianPhone(e.target.value, false) }))}
+                            onBlur={(e) => setForm((prev) => ({ ...prev, no_telp_perusahaan: formatIndonesianPhone(e.target.value, true) }))}
+                            placeholder="+62 812-xxxx-xxxx / 0761-xxxxxx"
                             className={inputClass(false)}
                           />
                         </div>
@@ -764,8 +823,16 @@ export default function ActivateAccount() {
                         <input
                           type="text"
                           value={form.no_telp}
-                          onChange={updateField("no_telp")}
-                          placeholder="0812xxxxxxxx"
+                          onChange={(e) => {
+                            const formatted = formatIndonesianPhone(e.target.value, false);
+                            setForm((prev) => ({ ...prev, no_telp: formatted }));
+                            setFieldErrors((prev) => ({ ...prev, no_telp: "" }));
+                          }}
+                          onBlur={(e) => {
+                            const formatted = formatIndonesianPhone(e.target.value, true);
+                            setForm((prev) => ({ ...prev, no_telp: formatted }));
+                          }}
+                          placeholder="+62 812-xxxx-xxxx"
                           className={inputClass(false)}
                         />
                       </div>

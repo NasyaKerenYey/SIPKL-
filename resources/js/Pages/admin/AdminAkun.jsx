@@ -104,6 +104,40 @@ function UserAvatar({ user, size = "md" }) {
   );
 }
 
+function formatIndonesianPhone(raw, isBlur = false) {
+  const value = String(raw || "");
+  let digits = value.replace(/\D/g, "");
+  if (!digits) return "";
+  if (digits.startsWith("62")) {
+    digits = digits.slice(0, 14);
+    if (/^628\d{9,12}$/.test(digits)) {
+      const local = digits.slice(2);
+      return `+62 ${local.slice(0, 3)}-${local.slice(3, 7)}-${local.slice(7)}`;
+    }
+    if (isBlur && /^628\d{8,12}$/.test(digits)) {
+      const local = digits.slice(2);
+      return `+62 ${local.slice(0, 3)}-${local.slice(3, 7)}-${local.slice(7)}`;
+    }
+    return value.trim().startsWith("+") ? `+${digits}` : digits;
+  }
+  digits = digits.slice(0, 13);
+  if (/^08\d{9,11}$/.test(digits)) {
+    const local = digits.slice(1);
+    return `+62 ${local.slice(0, 3)}-${local.slice(3, 7)}-${local.slice(7)}`;
+  }
+  if (isBlur && /^08\d{8,11}$/.test(digits)) {
+    const local = digits.slice(1);
+    return `+62 ${local.slice(0, 3)}-${local.slice(3, 7)}-${local.slice(7)}`;
+  }
+  if (/^0[1-79]\d{2,11}$/.test(digits) && value.includes("-")) {
+    const dashIdx = value.indexOf("-");
+    if (dashIdx > 0 && dashIdx <= 5) {
+      return `${digits.slice(0, dashIdx)}-${digits.slice(dashIdx)}`;
+    }
+  }
+  return digits;
+}
+
 export default function AdminAkun() {
   const { url } = usePage();
   const [admin] = useState(() => getAdminSession());
@@ -478,7 +512,7 @@ export default function AdminAkun() {
       name: user.name || "",
       email: user.email || "",
       role: user.role || "siswa",
-      no_telp: user.no_telp || "",
+      no_telp: formatIndonesianPhone(user.no_telp || "", true),
       alamat: user.alamat || "",
       nisn: user.nisn || "",
       kelas: user.kelas || "XI PPLG 1",
@@ -1215,7 +1249,7 @@ export default function AdminAkun() {
 
                 {isAdminCard ? (
                   <div className="mt-3 flex items-center justify-between border-t border-gray-100 pt-3 text-[11px] text-gray-500">
-                    <span>{student.no_telp || "No. WhatsApp belum diisi"}</span>
+                    <span>{student.no_telp ? formatIndonesianPhone(student.no_telp, true) : "No. WhatsApp belum diisi"}</span>
                     <span className="font-semibold text-[#1B5E3A]">Lihat Profil →</span>
                   </div>
                 ) : isGuruCard ? (
@@ -1601,7 +1635,7 @@ export default function AdminAkun() {
                     <td className="px-4 py-4">
                       {isAdminView ? (
                         <span className="text-xs font-medium text-gray-600">
-                          {student.no_telp || "Belum diisi"}
+                          {student.no_telp ? formatIndonesianPhone(student.no_telp, true) : "Belum diisi"}
                         </span>
                       ) : roleFilter === "guru" ? (
                         (() => {
@@ -1827,8 +1861,9 @@ export default function AdminAkun() {
                       <input
                         type="text"
                         value={form.no_telp}
-                        onChange={(e) => setForm({ ...form, no_telp: e.target.value })}
-                        placeholder="0812xxxxxxxx"
+                        onChange={(e) => setForm({ ...form, no_telp: formatIndonesianPhone(e.target.value, false) })}
+                        onBlur={(e) => setForm({ ...form, no_telp: formatIndonesianPhone(e.target.value, true) })}
+                        placeholder="+62 812-xxxx-xxxx"
                         className="w-full rounded-xl border border-gray-200 px-3 py-2 text-xs"
                       />
                     </div>
@@ -2102,7 +2137,7 @@ export default function AdminAkun() {
                 </div>
                 <div>
                   <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">No. HP / WhatsApp</p>
-                  <p className="mt-0.5 font-semibold text-gray-800">{detailRelations.user.no_telp || "Belum diisi"}</p>
+                  <p className="mt-0.5 font-semibold text-gray-800">{detailRelations.user.no_telp ? formatIndonesianPhone(detailRelations.user.no_telp, true) : "Belum diisi"}</p>
                 </div>
                 {detailRelations.user.role === "siswa" && (
                   <>

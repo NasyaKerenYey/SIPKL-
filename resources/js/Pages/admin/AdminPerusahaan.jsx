@@ -76,6 +76,40 @@ function modePillStyle(mode) {
   return "bg-[#1B5E3A]/10 text-[#1B5E3A]";
 }
 
+function formatIndonesianPhone(raw, isBlur = false) {
+  const value = String(raw || "");
+  let digits = value.replace(/\D/g, "");
+  if (!digits) return "";
+  if (digits.startsWith("62")) {
+    digits = digits.slice(0, 14);
+    if (/^628\d{9,12}$/.test(digits)) {
+      const local = digits.slice(2);
+      return `+62 ${local.slice(0, 3)}-${local.slice(3, 7)}-${local.slice(7)}`;
+    }
+    if (isBlur && /^628\d{8,12}$/.test(digits)) {
+      const local = digits.slice(2);
+      return `+62 ${local.slice(0, 3)}-${local.slice(3, 7)}-${local.slice(7)}`;
+    }
+    return value.trim().startsWith("+") ? `+${digits}` : digits;
+  }
+  digits = digits.slice(0, 13);
+  if (/^08\d{9,11}$/.test(digits)) {
+    const local = digits.slice(1);
+    return `+62 ${local.slice(0, 3)}-${local.slice(3, 7)}-${local.slice(7)}`;
+  }
+  if (isBlur && /^08\d{8,11}$/.test(digits)) {
+    const local = digits.slice(1);
+    return `+62 ${local.slice(0, 3)}-${local.slice(3, 7)}-${local.slice(7)}`;
+  }
+  if (/^0[1-79]\d{2,11}$/.test(digits) && value.includes("-")) {
+    const dashIdx = value.indexOf("-");
+    if (dashIdx > 0 && dashIdx <= 5) {
+      return `${digits.slice(0, dashIdx)}-${digits.slice(dashIdx)}`;
+    }
+  }
+  return digits;
+}
+
 export default function AdminPerusahaan() {
   const [state, setState] = useState(() => loadAdminState());
   const [modeFilter, setModeFilter] = useState("all");
@@ -265,7 +299,7 @@ export default function AdminPerusahaan() {
       nama: comp.nama || "",
       bidang_usaha: comp.bidang_usaha || "",
       alamat: comp.alamat || "",
-      no_telp: comp.no_telp || "",
+      no_telp: formatIndonesianPhone(comp.no_telp || "", true),
       email: comp.email || "",
       latitude:
         comp.latitude !== undefined && comp.latitude !== null ? String(comp.latitude) : "",
@@ -488,7 +522,7 @@ export default function AdminPerusahaan() {
     setAccountForm({
       name: acc?.name || `Admin ${comp.nama}`,
       email: acc?.email || comp.email || "",
-      no_telp: acc?.no_telp || comp.no_telp || "",
+      no_telp: formatIndonesianPhone(acc?.no_telp || comp.no_telp || "", true),
       jabatan: acc?.jabatan || "PIC / Pembimbing Industri",
       password: "",
     });
@@ -830,7 +864,7 @@ export default function AdminPerusahaan() {
                 <p className="flex items-center gap-1.5">
                   <Mail className="h-3.5 w-3.5 shrink-0 text-gray-400" />
                   <span className="truncate">
-                    {[comp.email, comp.no_telp].filter(Boolean).join(" • ") || "-"}
+                    {[comp.email, comp.no_telp ? formatIndonesianPhone(comp.no_telp, true) : null].filter(Boolean).join(" • ") || "-"}
                   </span>
                 </p>
               </div>
@@ -1103,7 +1137,7 @@ export default function AdminPerusahaan() {
                         </span>
                         <span className="inline-flex items-center gap-1.5">
                           <Phone className="h-3.5 w-3.5 shrink-0" />
-                          {comp.no_telp || "-"}
+                          {comp.no_telp ? formatIndonesianPhone(comp.no_telp, true) : "-"}
                         </span>
                       </div>
                     </div>
@@ -1353,8 +1387,9 @@ export default function AdminPerusahaan() {
                   <input
                     type="text"
                     value={companyForm.no_telp}
-                    onChange={(e) => setCompanyForm({ ...companyForm, no_telp: e.target.value })}
-                    placeholder="021-555-0198"
+                    onChange={(e) => setCompanyForm({ ...companyForm, no_telp: formatIndonesianPhone(e.target.value, false) })}
+                    onBlur={(e) => setCompanyForm({ ...companyForm, no_telp: formatIndonesianPhone(e.target.value, true) })}
+                    placeholder="+62 812-xxxx-xxxx / 0761-xxxxxx"
                     className="w-full rounded-xl border border-gray-200 px-3 py-2 text-gray-800"
                   />
                 </div>
@@ -1559,8 +1594,9 @@ export default function AdminPerusahaan() {
                   <input
                     type="text"
                     value={accountForm.no_telp}
-                    onChange={(e) => setAccountForm({ ...accountForm, no_telp: e.target.value })}
-                    placeholder="0812-xxxx-xxxx"
+                    onChange={(e) => setAccountForm({ ...accountForm, no_telp: formatIndonesianPhone(e.target.value, false) })}
+                    onBlur={(e) => setAccountForm({ ...accountForm, no_telp: formatIndonesianPhone(e.target.value, true) })}
+                    placeholder="+62 812-xxxx-xxxx"
                     className="w-full rounded-xl border border-gray-200 px-3 py-2 text-gray-800"
                   />
                 </div>
